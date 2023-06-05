@@ -46,7 +46,7 @@ namespace BugseePlugin.Internals
 
             var wrapperInfo = new Dictionary<string, object>
             {
-                { "type", "XAMARIN" },
+                { "type", "DOTNET" },
                 { "version", BugseeVersions.BugseePluginVersion },
                 { "build", BugseeVersions.BugseePluginBuild }
             };
