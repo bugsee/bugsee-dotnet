@@ -1,0 +1,70 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>net6.0-ios</TargetFrameworks>
+    <SupportedOSPlatformVersion>9.0</SupportedOSPlatformVersion>
+    <IsBindingProject>true</IsBindingProject>
+    <MtouchNoSymbolStrip>true</MtouchNoSymbolStrip>
+    <AppDesignerFolder>Properties</AppDesignerFolder>
+
+    <!-- <IsPackable>false</IsPackable> -->
+    <LangVersion>9.0</LangVersion>
+    <Nullable>enable</Nullable>
+
+    <RootNamespace>BugseePlugin.iOS</RootNamespace>
+    <AssemblyName>Bugsee.iOS.Bindings</AssemblyName>
+
+    <Copyright>Copyright 2023 (c) Bugsee, Inc</Copyright>
+    <Owners>Bugsee Inc</Owners>
+    <Title>Bugsee for .NET</Title>
+    <PackageProjectUrl>https://www.bugsee.com</PackageProjectUrl>
+    <Description>Bugsee is a mobile SDK that adds crucial information to your bug and crash reports. Bugsee reports include video of user actions, network traffic, console logs and many other important traces from your app. Now you know what exactly led to the unexpected behavior.</Description>
+    <Authors>Bugsee Inc</Authors>
+
+    <PackageIconUrl />
+		<PackageIcon>icon.png</PackageIcon>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+
+    <!-- <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <OutputType>Library</OutputType>
+    <IPhoneResourcePrefix>Resources</IPhoneResourcePrefix>
+    <RestoreProjectStyle>PackageReference</RestoreProjectStyle> -->
+
+    <!--
+      This is required to generate separate ".resources" folder which will contain
+      the ".xcframework" bundle. This bundle will be used when original DLL is
+      referenced and loaded. Embedded XCFramework does not work at the moment
+     -->
+    <NoBindingEmbedding>true</NoBindingEmbedding>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
+    <DebugSymbols>true</DebugSymbols>
+    <DebugType>portable</DebugType>
+    <Optimize>false</Optimize>
+    <OutputPath>bin\Debug</OutputPath>
+    <DefineConstants>DEBUG;</DefineConstants>
+    <ErrorReport>prompt</ErrorReport>
+    <WarningLevel>4</WarningLevel>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <CreatePackage>false</CreatePackage>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
+    <DebugType>portable</DebugType>
+    <Optimize>true</Optimize>
+    <OutputPath>bin\Release</OutputPath>
+    <ErrorReport>prompt</ErrorReport>
+    <WarningLevel>4</WarningLevel>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <CreatePackage>false</CreatePackage>
+  </PropertyGroup>
+  <ItemGroup>
+		<None Include="..\assets\icon.png" Pack="true" PackagePath="\" />
+    <None Include="..\assets\README.md" Pack="true" PackagePath="\" />
+	</ItemGroup>
+  <ItemGroup>
+    <ObjcBindingApiDefinition Include="ApiDefinition.cs" />
+    <ObjcBindingCoreSource Include="Structs.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <NativeReference Include="..\dependencies\dynamic\ios\Bugsee.xcframework" Kind="Framework" SmartLink="False" LinkerFlags="-ObjC -lc++" Frameworks="Accelerate AVKit AssetsLibrary CoreMedia CoreFoundation SystemConfiguration CoreMotion Foundation AVFoundation CoreTelephony QuartzCore CoreGraphics CoreVideo CoreImage Security Metal" />
+  </ItemGroup>
+</Project>

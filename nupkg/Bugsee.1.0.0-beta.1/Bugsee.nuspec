@@ -1,0 +1,27 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd">
+  <metadata>
+    <id>Bugsee</id>
+    <version>1.0.0-beta.1</version>
+    <title>Bugsee for .NET</title>
+    <authors>Bugsee Inc</authors>
+    <icon>icon.png</icon>
+    <readme>README.md</readme>
+    <projectUrl>https://www.bugsee.com/</projectUrl>
+    <description>Bugsee is a mobile SDK that adds crucial information to your bug and crash reports. Bugsee reports include video of user actions, network traffic, console logs and many other important traces from your app. Now you know what exactly led to the unexpected behavior.</description>
+    <copyright>Copyright 2023 (c) Bugsee, Inc</copyright>
+    <dependencies>
+      <group targetFramework="net6.0-android31.0">
+        <dependency id="Bugsee.Android.Bindings" version="1.0.0-beta.1" exclude="Build,Analyzers" />
+      </group>
+      <group targetFramework="net6.0-ios16.1">
+        <dependency id="Bugsee.iOS.Bindings" version="1.0.0-beta.1" exclude="Build,Analyzers" />
+        <dependency id="System.Runtime.InteropServices.NFloat.Internal" version="6.0.1" exclude="Build,Analyzers" />
+      </group>
+      <group targetFramework=".NETStandard2.0">
+        <dependency id="System.Reflection.Metadata" version="5.0.0" exclude="Build,Analyzers" />
+        <dependency id="System.Text.Json" version="7.0.2" exclude="Build,Analyzers" />
+      </group>
+    </dependencies>
+  </metadata>
+</package>

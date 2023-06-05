@@ -1,0 +1,79 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<PropertyGroup>
+		<TargetFrameworks>netstandard2.0;net6.0-ios;net6.0-android</TargetFrameworks>
+		<RootNamespace>BugseePlugin</RootNamespace>
+		<PackageId>Bugsee</PackageId>
+		<GenerateDocumentationFile>true</GenerateDocumentationFile>
+		<!-- <RestoreProjectStyle>PackageReference</RestoreProjectStyle> -->
+
+		<LangVersion>9.0</LangVersion>
+		<Nullable>enable</Nullable>
+
+		<!-- Do not warn about missing XML comment -->
+		<NoWarn>$(NoWarn);1591</NoWarn>
+	
+		<Copyright>Copyright 2023 (c) Bugsee, Inc</Copyright>
+		<Owners>Bugsee Inc</Owners>
+		<Title>Bugsee for .NET</Title>
+		<PackageProjectUrl>https://www.bugsee.com</PackageProjectUrl>
+		<Description>Bugsee is a mobile SDK that adds crucial information to your bug and crash reports. Bugsee reports include video of user actions, network traffic, console logs and many other important traces from your app. Now you know what exactly led to the unexpected behavior.</Description>
+		<Authors>Bugsee Inc</Authors>
+		<PackageOutputPath>../nupkg</PackageOutputPath>
+		<PackageIconUrl />
+		<PackageIcon>icon.png</PackageIcon>
+		<PackageReadmeFile>README.md</PackageReadmeFile>
+	</PropertyGroup>
+
+	<PropertyGroup Condition="'$(TargetPlatformIdentifier)' == 'ios' Or '$(TargetPlatformIdentifier)' == 'maccatalyst' Or '$(TargetPlatformIdentifier)' == 'android'">
+		<DefineConstants>$(DefineConstants);NATIVE_PROCESSOR</DefineConstants>
+	</PropertyGroup>
+
+	<ItemGroup>	
+		<Compile Remove="Internals\**\*.netstandard*.cs" />
+		<Compile Remove="Internals\**\*.droid*.cs" />
+		<Compile Remove="Internals\**\*.ios*.cs" />
+
+		<None Include="Internals\**\*.netstandard*.cs" />
+		<None Include="Internals\**\*.ios*.cs" />
+		<None Include="Internals\**\*.droid*.cs" />
+		<None Include="..\assets\LICENSE" Pack="true" PackagePath="">
+		  <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+		</None>
+		<None Include="..\assets\icon.png"  Pack="true" PackagePath="\" />
+		<None Include="..\assets\README.md" Pack="true" PackagePath="\" />
+	</ItemGroup>
+
+	<ItemGroup Condition="'$(TargetPlatformIdentifier)' == 'ios' Or '$(TargetPlatformIdentifier)' == 'maccatalyst'">
+		<Compile Include="Internals\**\*.ios*.cs" />
+		<ProjectReference Include="..\Bugsee.iOS.Bindings\Bugsee.iOS.Bindings.csproj" />
+	</ItemGroup>
+
+	<ItemGroup Condition="'$(TargetPlatformIdentifier)' == 'android'">
+		<Compile Include="Internals\**\*.droid*.cs" />
+		<ProjectReference Include="..\Bugsee.Android.Bindings\Bugsee.Android.Bindings.csproj" />
+	</ItemGroup>
+
+	<ItemGroup Condition="$(TargetFramework.StartsWith('netstandard'))">
+		<Compile Include="Internals\**\*.netstandard*.cs" />
+	</ItemGroup>
+
+	<!--
+		Ben.Demystifier is compiled directly into Bugsee.
+		Note: It uses Microsoft.Bcl.AsyncInterfaces, which we get transitively from System.Text.Json.
+	-->
+	<ItemGroup>
+		<Compile Include="..\modules\Ben.Demystifier\src\**\*.cs">
+		  <Link>%(RecursiveDir)\%(Filename)%(Extension)</Link>
+		</Compile>
+	</ItemGroup>
+
+	<!-- .NET 5 and above has System.Text.Json built in -->
+	<ItemGroup Condition="!$(TargetFramework.StartsWith('net5')) and !$(TargetFramework.StartsWith('net6'))">
+		<PackageReference Include="System.Text.Json" Version="7.0.2" />
+	</ItemGroup>
+
+	<!-- Ben.Demystifier also needs System.Reflection.Metadata 5.0.0 or higher on all platforms. -->
+	<ItemGroup Condition="$(TargetFramework.StartsWith('netstandard')) or $(TargetFramework.StartsWith('net4')) or $(TargetFramework.StartsWith('netcoreapp'))">
+		<PackageReference Include="System.Reflection.Metadata" Version="5.0.0" />
+	</ItemGroup>
+</Project>

@@ -1,0 +1,4040 @@
+<?xml version="1.0"?>
+<doc>
+    <assembly>
+        <name>Bugsee</name>
+    </assembly>
+    <members>
+        <member name="T:BugseePlugin.Bugsee">
+            <summary>
+            Bugsee
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Bugsee.HandleTaskExceptions">
+            <summary>
+            Flag that indicates whether Bugsee handles task exceptions. If set to <code>true</code>
+            Bugsee will handle them as crashes.
+            </summary>
+            <value><c>true</c> if unobserved task exceptions are handled; otherwise, <c>false</c>.</value>
+        </member>
+        <member name="M:BugseePlugin.Bugsee.GetInstance">
+            <summary>
+            Returns instance of Bugsee which can be used in IoC and Dependency Injection.
+            </summary>
+            <returns></returns>
+        </member>
+        <member name="P:BugseePlugin.Bugsee.Email">
+            <summary>
+            Gets or sets the email.
+            </summary>
+            <value>The email</value>
+        </member>
+        <member name="P:BugseePlugin.Bugsee.Appearance">
+            <summary>
+            Gets the object that lets you configure the appearance of built-in
+            Bugsee UI elements.
+            </summary>
+            <value>The appearance.</value>
+        </member>
+        <member name="M:BugseePlugin.Bugsee.Assert(System.Boolean,System.String,System.String)">
+            <summary>
+            Assert the specified condition, description and location.
+            </summary>
+            <returns>The assert.</returns>
+            <param name="condition">Condition to assert</param>
+            <param name="description">Description for assertion</param>
+            <param name="location">Assertion location</param>
+        </member>
+        <member name="M:BugseePlugin.Bugsee.ClearAllAttributes">
+            <summary>
+            Clears all previously set attributes.
+            </summary>
+            <returns><c>true</c>, if all attributes was cleared, <c>false</c> otherwise.</returns>
+        </member>
+        <member name="M:BugseePlugin.Bugsee.ClearAttribute(System.String)">
+            <summary>
+            Clears the specified attribute.
+            </summary>
+            <returns><c>true</c>, if attribute was cleared, <c>false</c> otherwise.</returns>
+            <param name="name">Attribute name</param>
+        </member>
+        <member name="M:BugseePlugin.Bugsee.Event(System.String,System.Collections.Generic.IDictionary{System.String,System.Object})">
+            <summary>
+            Register specified event
+            </summary>
+            <param name="name">Event name</param>
+            <param name="parameters">Optional event parameters</param>
+        </member>
+        <member name="M:BugseePlugin.Bugsee.GetAttribute(System.String)">
+            <summary>
+            Get specified attribute value
+            </summary>
+            <returns>Value associated with provided attribute name</returns>
+            <param name="name">Attribute name</param>
+        </member>
+        <member name="M:BugseePlugin.Bugsee.GetAttribute``1(System.String,``0@)">
+            <summary>
+            Attempts to get and cast specified attribute value to provided type.
+            </summary>
+            <returns><c>true</c>, if attribute was gotten and casted, <c>false</c> otherwise.</returns>
+            <param name="name">Attribute name</param>
+            <param name="result">Attribute value casted to provided type</param>
+            <typeparam name="T">The type atrribute value must be casted to</typeparam>
+        </member>
+        <member name="M:BugseePlugin.Bugsee.Launch(System.String,BugseePlugin.BugseeLaunchOptions)">
+            <summary>
+            Launch Bugsee with provided application token and launch options.
+            </summary>
+            <param name="appToken">Application token</param>
+            <param name="options">Launch options. Provide IOSLaunchOptions instance for iOS app and AndroidLaunchOptions for Android app.</param>
+        </member>
+        <member name="M:BugseePlugin.Bugsee.Stop">
+            <summary>
+            Stops previously launched/re-launched session.
+            </summary>
+            <returns>The stop.</returns>
+        </member>
+        <member name="M:BugseePlugin.Bugsee.Relaunch(BugseePlugin.BugseeLaunchOptions)">
+            <summary>
+            Stops previously launched/re-launched session and starts
+            a new one with the provided options.
+            </summary>
+            <param name="options">Options.</param>
+        </member>
+        <member name="M:BugseePlugin.Bugsee.Log(System.String,BugseePlugin.BugseeLogLevel)">
+            <summary>
+            Log specified message. It will be available in "Console" tab in Bugsee dashboard.
+            </summary>
+            <param name="message">Message to log</param>
+            <param name="level">Logging level for the message</param>
+        </member>
+        <member name="M:BugseePlugin.Bugsee.LogException(System.Exception)">
+            <summary>
+            Log specified handled exception.
+            </summary>
+            <param name="e">Exception to log</param>
+        </member>
+        <member name="M:BugseePlugin.Bugsee.SetLogFilter(BugseePlugin.BugseeLogEventFilterHandler)">
+            <summary>
+            Sets the log filter.
+            </summary>
+            <param name="handler">Handler.</param>
+        </member>
+        <member name="M:BugseePlugin.Bugsee.SetLifecycleEventHandler(BugseePlugin.BugseeLifecycleEventHandler)">
+            <summary>
+            Sets the lifecycle events handler
+            </summary>
+            <param name="handler"></param>
+        </member>
+        <member name="M:BugseePlugin.Bugsee.Pause">
+            <summary>
+            Stop video recording.
+            </summary>
+        </member>
+        <member name="M:BugseePlugin.Bugsee.Resume">
+            <summary>
+            Resume video recording.
+            </summary>
+        </member>
+        <member name="M:BugseePlugin.Bugsee.SetAttachmentsHandler(BugseePlugin.BugseeAttachmentsHandler)">
+            <summary>
+            Register attachments handler that will be called each time report is about to be sent.
+            </summary>
+            <param name="handler">Handler to register</param>
+        </member>
+        <member name="M:BugseePlugin.Bugsee.SetAttribute(System.String,System.Object)">
+            <summary>
+            Creates custom attribute with specified name and value, if it does not exist,
+            or overwrites existing one.
+            </summary>
+            <returns><c>true</c>, if attribute was set, <c>false</c> otherwise.</returns>
+            <param name="name">Attribute name</param>
+            <param name="value">Attribute value</param>
+        </member>
+        <member name="M:BugseePlugin.Bugsee.SetFeedbackGreetingMessage(System.String)">
+            <summary>
+            Replaces default greeting message for feedback feature with provided one.
+            </summary>
+            <param name="message">Message.</param>
+        </member>
+        <member name="M:BugseePlugin.Bugsee.SetNetworkEventFilter(BugseePlugin.BugseeNetworkEventFilterHandler)">
+            <summary>
+            Registers user handler to process all captured network events. It's quite handy when
+            you need to filter or redact particular requests and/or their attributes.
+            </summary>
+            <param name="handler">Handler.</param>
+        </member>
+        <member name="M:BugseePlugin.Bugsee.ShowFeedbackUI">
+            <summary>
+            Displays Bugsee feedback UI.
+            </summary>
+        </member>
+        <member name="M:BugseePlugin.Bugsee.SetNewFeedbackMessagesHandler(BugseePlugin.BugseeNewFeedbackMessagesHandler)">
+            <summary>
+            Register handler that is invoked when there are unread messages in feedback chat.
+            </summary>
+            <param name="handler">Handler to register</param>
+        </member>
+        <member name="M:BugseePlugin.Bugsee.ShowReport(System.String,System.String,System.Nullable{BugseePlugin.BugseeSeverityLevel})">
+            <summary>
+            Display the send report UI.
+            </summary>
+            <param name="summary">Summary to prefill</param>
+            <param name="description">Description to prefill</param>
+            <param name="severity">Severity to prefill</param>
+        </member>
+        <member name="M:BugseePlugin.Bugsee.Trace(System.String,System.Object)">
+            <summary>
+            Add new value to the specified trace
+            </summary>
+            <param name="name">Name of the trace</param>
+            <param name="value">New value for the specified trace</param>
+        </member>
+        <member name="M:BugseePlugin.Bugsee.Upload(System.String,System.String,BugseePlugin.BugseeSeverityLevel)">
+            <summary>
+            Schedules report uploading without displaying reporting UI to the user. Can
+            be used with your own UI.
+            </summary>
+            <param name="summary">Report summary</param>
+            <param name="description">Report description</param>
+            <param name="severity">Report severity</param>
+        </member>
+        <member name="M:BugseePlugin.Bugsee.GetHttpMessageHandler">
+            <summary>
+            Provides special implementation of HttpMessageHandler that allows Bugsee
+            to capture all passing network requests.
+            </summary>
+            <returns>Special Bugsee wrapped HttpMessageHandler</returns>
+        </member>
+        <member name="M:BugseePlugin.Bugsee.GetHttpMessageHandler(System.Net.Http.HttpMessageHandler)">
+            <summary>
+            Wraps passed HttpMessageHandler instance and returns it.
+            </summary>
+            <returns>The http message handler.</returns>
+            <param name="handlerToWrap">Handler to wrap.</param>
+        </member>
+        <member name="M:BugseePlugin.Bugsee.AddSecureRect(BugseePlugin.IBugseeSecureRect)">
+            <summary>
+            Adds the secure rect.
+            </summary>
+            <param name="rect">Rect.</param>
+        </member>
+        <member name="M:BugseePlugin.Bugsee.RemoveSecureRect(BugseePlugin.IBugseeSecureRect)">
+            <summary>
+            Removes the secure rect.
+            </summary>
+            <param name="rect">Rect.</param>
+        </member>
+        <member name="M:BugseePlugin.Bugsee.GetAllSecureRects">
+            <summary>
+            Gets all secure rects.
+            </summary>
+            <returns>The all secure rects.</returns>
+        </member>
+        <member name="M:BugseePlugin.Bugsee.RemoveAllSecureRects">
+            <summary>
+            Removes all secure rects.
+            </summary>
+        </member>
+        <member name="M:BugseePlugin.Bugsee.SetKeyboardVisibility(System.Boolean)">
+            <summary>
+            Set the flags that controls whether keyboard is reocrded on video.
+            </summary>
+            <param name="isVisible">If set to <c>true</c> is visible.</param>
+        </member>
+        <member name="T:BugseePlugin.Internals.AppearanceBase">
+            <summary>
+            Base class for appearance properties containers
+            </summary>
+        </member>
+        <member name="T:BugseePlugin.Internals.BugseeAppearance">
+            <summary>
+            Intermediate class of Bugsee UI configuration/appearance
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Internals.BugseeAppearance.Report">
+            <inheritdoc />
+        </member>
+        <member name="P:BugseePlugin.Internals.BugseeAppearance.Feedback">
+            <inheritdoc />
+        </member>
+        <member name="P:BugseePlugin.Internals.BugseeFeedbackAppearance.BackgroundColor">
+            <summary>
+            Gets or sets the color of the background.
+            </summary>
+            <value>The color of the background.</value>
+        </member>
+        <member name="P:BugseePlugin.Internals.BugseeFeedbackAppearance.IncomingBubbleColor">
+            <summary>
+            Gets or sets the color of the incoming bubble.
+            </summary>
+            <value>The color of the incoming bubble.</value>
+        </member>
+        <member name="P:BugseePlugin.Internals.BugseeFeedbackAppearance.OutgoingBubbleColor">
+            <summary>
+            Gets or sets the color of the outgoing bubble.
+            </summary>
+            <value>The color of the outgoing bubble.</value>
+        </member>
+        <member name="P:BugseePlugin.Internals.BugseeFeedbackAppearance.IncomingTextColor">
+            <summary>
+            Gets or sets the color of the incoming text.
+            </summary>
+            <value>The color of the incoming text.</value>
+        </member>
+        <member name="P:BugseePlugin.Internals.BugseeFeedbackAppearance.OutgoingTextColor">
+            <summary>
+            Gets or sets the color of the outgoing text.
+            </summary>
+            <value>The color of the outgoing text.</value>
+        </member>
+        <member name="P:BugseePlugin.Internals.BugseeFeedbackAppearance.TitleTextColor">
+            <summary>
+            Gets or sets the color of the title text.
+            </summary>
+            <value>The color of the title text.</value>
+        </member>
+        <member name="P:BugseePlugin.Internals.BugseeFeedbackAppearance.EmailSkipColor">
+            <summary>
+            Ask for email popup skip button text color
+            </summary>
+            <value>The color of the email skip.</value>
+        </member>
+        <member name="P:BugseePlugin.Internals.BugseeFeedbackAppearance.EmailBackgroundColor">
+            <summary>
+            Ask for email popup background color
+            </summary>
+            <value>The color of the email background.</value>
+        </member>
+        <member name="P:BugseePlugin.Internals.BugseeFeedbackAppearance.EmailContinueNotActiveColor">
+            <summary>
+            Ask for email continue not active button background color
+            </summary>
+            <value>The color of the email continue not active.</value>
+        </member>
+        <member name="P:BugseePlugin.Internals.BugseeFeedbackAppearance.EmailContinueActiveColor">
+            <summary>
+            Ask for email continue button background color
+            </summary>
+            <value>The color of the email continue active.</value>
+        </member>
+        <member name="P:BugseePlugin.Internals.BugseeFeedbackAppearance.BarsColor">
+            <summary>
+            iOS: Navigation bar and bottom bar colors
+            </summary>
+            <value>The color of the bars.</value>
+        </member>
+        <member name="P:BugseePlugin.Internals.BugseeFeedbackAppearance.InputTextColor">
+            <summary>
+            iOS: Gets or sets the color of the input text.
+            </summary>
+            <value>The color of the input text.</value>
+        </member>
+        <member name="P:BugseePlugin.Internals.BugseeFeedbackAppearance.CloseButtonColor">
+            <summary>
+            iOS: Gets or sets the color of the close button.
+            </summary>
+            <value>The color of the close button.</value>
+        </member>
+        <member name="P:BugseePlugin.Internals.BugseeFeedbackAppearance.NavigationBarColor">
+            <summary>
+            iOS: Gets or sets the color of the navigation bar.
+            </summary>
+            <value>The color of the navigation bar.</value>
+        </member>
+        <member name="P:BugseePlugin.Internals.BugseeFeedbackAppearance.ActionBarColor">
+            <summary>
+            Android: Action bar background color in Feedback UI
+            </summary>
+            <value>The color of the action bar.</value>
+        </member>
+        <member name="P:BugseePlugin.Internals.BugseeFeedbackAppearance.ActionBarButtonBackgroundClickedColor">
+            <summary>
+            Android: Action bar buttons background color in clicked state in Feedback UI
+            </summary>
+            <value>The color of the action bar button background clicked.</value>
+        </member>
+        <member name="P:BugseePlugin.Internals.BugseeFeedbackAppearance.DateTextColor">
+            <summary>
+            Android: Message date text color in Feedback UI
+            </summary>
+            <value>The color of the date text.</value>
+        </member>
+        <member name="P:BugseePlugin.Internals.BugseeFeedbackAppearance.EmailSkipTextColor">
+            <summary>
+            Android: Ask for email dialog "Skip" button text color in Feedback UI
+            </summary>
+            <value>The color of the email skip text.</value>
+        </member>
+        <member name="P:BugseePlugin.Internals.BugseeFeedbackAppearance.EmailSkipBackgroundClickedColor">
+            <summary>
+            Android: Ask for email dialog "Skip" button background color in clicked state in Feedback UI
+            </summary>
+            <value>The color of the email skip background clicked.</value>
+        </member>
+        <member name="P:BugseePlugin.Internals.BugseeFeedbackAppearance.EmailContinueClickedColor">
+            <summary>
+            Android: Ask for email dialog "Continue" button background color in clicked state in Feedback UI
+            </summary>
+            <value>The color of the email continue clicked.</value>
+        </member>
+        <member name="P:BugseePlugin.Internals.BugseeFeedbackAppearance.InputTextHintColor">
+            <summary>
+            Android: Input message hint text color in Feedback UI
+            </summary>
+            <value>The color of the input text hint.</value>
+        </member>
+        <member name="P:BugseePlugin.Internals.BugseeFeedbackAppearance.BottomDelimiterColor">
+            <summary>
+            Android: Color of delimiter between message list and EditText for new message inputting in Feedback UI
+            </summary>
+            <value>The color of the bottom delimiter.</value>
+        </member>
+        <member name="P:BugseePlugin.Internals.BugseeFeedbackAppearance.LoadingBarBackgroundColor">
+            <summary>
+            Android: Background color of a bar in Feedback UI, which indicates loading state and shows error information if any
+            </summary>
+            <value>The color of the loading bar background.</value>
+        </member>
+        <member name="P:BugseePlugin.Internals.BugseeFeedbackAppearance.LoadingTextColor">
+            <summary>
+            Android: Text color in a bar, which indicates loading state in Feedback UI
+            </summary>
+            <value>The color of the loading text.</value>
+        </member>
+        <member name="P:BugseePlugin.Internals.BugseeFeedbackAppearance.ErrorTextColor">
+            <summary>
+            Android: Error description text color in Feedback UI
+            </summary>
+            <value>The color of the error text.</value>
+        </member>
+        <member name="P:BugseePlugin.Internals.BugseeFeedbackAppearance.VersionChangedBackgroundColor">
+            <summary>
+            Android: Background color of a bar in Feedback UI, which indicates that app version has changed
+            </summary>
+            <value>The color of the version changed background.</value>
+        </member>
+        <member name="P:BugseePlugin.Internals.BugseeFeedbackAppearance.FeedbackVersionChangedTextColor">
+            <summary>
+            Android: Text color in a bar in Feedback UI, which indicates that app version has changed
+            </summary>
+            <value>The color of the feedback version changed text.</value>
+        </member>
+        <member name="P:BugseePlugin.Internals.BugseeReportAppearance.VersionColor">
+            <summary>
+            Color of the label with version number in Report UI
+            </summary>
+            <value>The color of the version.</value>
+        </member>
+        <member name="P:BugseePlugin.Internals.BugseeReportAppearance.TextColor">
+            <summary>
+            Color of the text displayed in Report UI
+            </summary>
+            <value>The color of the text.</value>
+        </member>
+        <member name="P:BugseePlugin.Internals.BugseeReportAppearance.BackgroundColor">
+            <summary>
+            Background color of the Report UI
+            </summary>
+            <value>The color of the background.</value>
+        </member>
+        <member name="P:BugseePlugin.Internals.BugseeReportAppearance.CellBackgroundColor">
+            <summary>
+            iOS: UITableView cells background color
+            </summary>
+            <value>The color of the cell background.</value>
+        </member>
+        <member name="P:BugseePlugin.Internals.BugseeReportAppearance.SendButtonColor">
+            <summary>
+            iOS: Send UIButton text color
+            </summary>
+            <value>The color of the send button.</value>
+        </member>
+        <member name="P:BugseePlugin.Internals.BugseeReportAppearance.PlaceholderColor">
+            <summary>
+            iOS: UIInputFields placeholder color
+            </summary>
+            <value>The color of the placeholder.</value>
+        </member>
+        <member name="P:BugseePlugin.Internals.BugseeReportAppearance.NavigationBarColor">
+            <summary>
+            iOS: UINavigation bar background color
+            </summary>
+            <value>The color of the navigation bar.</value>
+        </member>
+        <member name="P:BugseePlugin.Internals.BugseeReportAppearance.CloseButtonColor">
+            <summary>
+            Close UIButton color
+            </summary>
+            <value>The color of the close button.</value>
+        </member>
+        <member name="P:BugseePlugin.Internals.BugseeReportAppearance.ActionBarColor">
+            <summary>
+            Android: Action bar background color in Report UI
+            </summary>
+            <value>The color of the action bar.</value>
+        </member>
+        <member name="P:BugseePlugin.Internals.BugseeReportAppearance.ActionBarTextColor">
+            <summary>
+            Android: Action bar buttons text color in Report UI
+            </summary>
+            <value>The color of the action bar text.</value>
+        </member>
+        <member name="P:BugseePlugin.Internals.BugseeReportAppearance.ActionBarButtonBackgroundClickedColor">
+            <summary>
+            Android: Action bar buttons background color in clicked state in Report UI
+            </summary>
+            <value>The color of the action bar button background clicked.</value>
+        </member>
+        <member name="P:BugseePlugin.Internals.BugseeReportAppearance.EditTextBackgroundColor">
+            <summary>
+            Android: EditTexts background color in Report UI
+            </summary>
+            <value>The color of the edit text background.</value>
+        </member>
+        <member name="P:BugseePlugin.Internals.BugseeReportAppearance.HintColor">
+            <summary>
+            Android: EditTexts hint text color in Report UI
+            </summary>
+            <value>The color of the hint.</value>
+        </member>
+        <member name="P:BugseePlugin.Internals.BugseeReportAppearance.SeverityLabelActiveColor">
+            <summary>
+            Android: Issue severity label text color in active state in Report UI
+            </summary>
+            <value>The color of the severity label active.</value>
+        </member>
+        <member name="P:BugseePlugin.Internals.BugseeReportAppearance.SummaryPlaceholder">
+            <summary>
+            
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Internals.BugseeReportAppearance.DescriptionPlaceholder">
+            <summary>
+            
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Internals.BugseeReportAppearance.LabelsPlaceholder">
+            <summary>
+            
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Internals.BugseeReportAppearance.EmailPlaceholder">
+            <summary>
+            
+            </summary>
+        </member>
+        <member name="T:BugseePlugin.Internals.KnownColor">
+            <summary>
+            Enumeration of known colors (named colors)
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.ActiveBorder">
+            <summary>
+            ActiveBorder color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.ActiveCaption">
+            <summary>
+            ActiveCaption color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.ActiveCaptionText">
+            <summary>
+            ActiveCaptionText color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.AppWorkspace">
+            <summary>
+            AppWorkspace color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.Control">
+            <summary>
+            Control color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.ControlDark">
+            <summary>
+            ControlDark color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.ControlDarkDark">
+            <summary>
+            ControlDarkDark color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.ControlLight">
+            <summary>
+            ControlLight color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.ControlLightLight">
+            <summary>
+            ControlLightLight color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.ControlText">
+            <summary>
+            ControlText color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.Desktop">
+            <summary>
+            Desktop color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.GrayText">
+            <summary>
+            GrayText color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.Highlight">
+            <summary>
+            Highlight color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.HighlightText">
+            <summary>
+            HighlightText color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.HotTrack">
+            <summary>
+            HotTrack color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.InactiveBorder">
+            <summary>
+            InactiveBorder color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.InactiveCaption">
+            <summary>
+            InactiveCaption color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.InactiveCaptionText">
+            <summary>
+            InactiveCaptionText color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.Info">
+            <summary>
+            Info color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.InfoText">
+            <summary>
+            InfoText color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.Menu">
+            <summary>
+            Menu color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.MenuText">
+            <summary>
+            MenuText color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.ScrollBar">
+            <summary>
+            ScrollBar color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.Window">
+            <summary>
+            Window color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.WindowFrame">
+            <summary>
+            WindowFrame color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.WindowText">
+            <summary>
+            WindowText color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.Transparent">
+            <summary>
+            Transparent color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.AliceBlue">
+            <summary>
+            AliceBlue color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.AntiqueWhite">
+            <summary>
+            AntiqueWhite color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.Aqua">
+            <summary>
+            Aqua color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.Aquamarine">
+            <summary>
+            Aquamarine color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.Azure">
+            <summary>
+            Azure color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.Beige">
+            <summary>
+            Beige color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.Bisque">
+            <summary>
+            Bisque color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.Black">
+            <summary>
+            Black color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.BlanchedAlmond">
+            <summary>
+            BlanchedAlmond color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.Blue">
+            <summary>
+            Blue color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.BlueViolet">
+            <summary>
+            BlueViolet color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.Brown">
+            <summary>
+            Brown color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.BurlyWood">
+            <summary>
+            BurlyWood color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.CadetBlue">
+            <summary>
+            CadetBlue color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.Chartreuse">
+            <summary>
+            Chartreuse color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.Chocolate">
+            <summary>
+            Chocolate color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.Coral">
+            <summary>
+            Coral color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.CornflowerBlue">
+            <summary>
+            CornflowerBlue color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.Cornsilk">
+            <summary>
+            Cornsilk color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.Crimson">
+            <summary>
+            Crimson color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.Cyan">
+            <summary>
+            Cyan color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.DarkBlue">
+            <summary>
+            DarkBlue color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.DarkCyan">
+            <summary>
+            DarkCyan color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.DarkGoldenrod">
+            <summary>
+            DarkGoldenrod color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.DarkGray">
+            <summary>
+            DarkGray color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.DarkGreen">
+            <summary>
+            DarkGreen color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.DarkKhaki">
+            <summary>
+            DarkKhaki color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.DarkMagenta">
+            <summary>
+            DarkMagenta color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.DarkOliveGreen">
+            <summary>
+            DarkOliveGreen color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.DarkOrange">
+            <summary>
+            DarkOrange color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.DarkOrchid">
+            <summary>
+            DarkOrchid color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.DarkRed">
+            <summary>
+            DarkRed color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.DarkSalmon">
+            <summary>
+            DarkSalmon color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.DarkSeaGreen">
+            <summary>
+            DarkSeaGreen color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.DarkSlateBlue">
+            <summary>
+            DarkSlateBlue color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.DarkSlateGray">
+            <summary>
+            DarkSlateGray color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.DarkTurquoise">
+            <summary>
+            DarkTurquoise color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.DarkViolet">
+            <summary>
+            DarkViolet color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.DeepPink">
+            <summary>
+            DeepPink color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.DeepSkyBlue">
+            <summary>
+            DeepSkyBlue color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.DimGray">
+            <summary>
+            DimGray color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.DodgerBlue">
+            <summary>
+            DodgerBlue color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.Firebrick">
+            <summary>
+            Firebrick color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.FloralWhite">
+            <summary>
+            FloralWhite color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.ForestGreen">
+            <summary>
+            ForestGreen color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.Fuchsia">
+            <summary>
+            Fuchsia color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.Gainsboro">
+            <summary>
+            Gainsboro color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.GhostWhite">
+            <summary>
+            GhostWhite color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.Gold">
+            <summary>
+            Gold color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.Goldenrod">
+            <summary>
+            Goldenrod color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.Gray">
+            <summary>
+            Gray color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.Green">
+            <summary>
+            Green color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.GreenYellow">
+            <summary>
+            GreenYellow color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.Honeydew">
+            <summary>
+            Honeydew color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.HotPink">
+            <summary>
+            HotPink color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.IndianRed">
+            <summary>
+            IndianRed color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.Indigo">
+            <summary>
+            Indigo color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.Ivory">
+            <summary>
+            Ivory color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.Khaki">
+            <summary>
+            Khaki color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.Lavender">
+            <summary>
+            Lavender color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.LavenderBlush">
+            <summary>
+            LavenderBlush color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.LawnGreen">
+            <summary>
+            LawnGreen color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.LemonChiffon">
+            <summary>
+            LemonChiffon color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.LightBlue">
+            <summary>
+            LightBlue color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.LightCoral">
+            <summary>
+            LightCoral color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.LightCyan">
+            <summary>
+            LightCyan color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.LightGoldenrodYellow">
+            <summary>
+            LightGoldenrodYellow color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.LightGray">
+            <summary>
+            LightGray color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.LightGreen">
+            <summary>
+            LightGreen color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.LightPink">
+            <summary>
+            LightPink color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.LightSalmon">
+            <summary>
+            LightSalmon color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.LightSeaGreen">
+            <summary>
+            LightSeaGreen color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.LightSkyBlue">
+            <summary>
+            LightSkyBlue color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.LightSlateGray">
+            <summary>
+            LightSlateGray color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.LightSteelBlue">
+            <summary>
+            LightSteelBlue color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.LightYellow">
+            <summary>
+            LightYellow color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.Lime">
+            <summary>
+            Lime color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.LimeGreen">
+            <summary>
+            LimeGreen color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.Linen">
+            <summary>
+            Linen color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.Magenta">
+            <summary>
+            Magenta color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.Maroon">
+            <summary>
+            Maroon color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.MediumAquamarine">
+            <summary>
+            MediumAquamarine color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.MediumBlue">
+            <summary>
+            MediumBlue color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.MediumOrchid">
+            <summary>
+            MediumOrchid color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.MediumPurple">
+            <summary>
+            MediumPurple color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.MediumSeaGreen">
+            <summary>
+            MediumSeaGreen color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.MediumSlateBlue">
+            <summary>
+            MediumSlateBlue color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.MediumSpringGreen">
+            <summary>
+            MediumSpringGreen color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.MediumTurquoise">
+            <summary>
+            MediumTurquoise color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.MediumVioletRed">
+            <summary>
+            MediumVioletRed color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.MidnightBlue">
+            <summary>
+            MidnightBlue color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.MintCream">
+            <summary>
+            MintCream color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.MistyRose">
+            <summary>
+            MistyRose color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.Moccasin">
+            <summary>
+            Moccasin color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.NavajoWhite">
+            <summary>
+            NavajoWhite color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.Navy">
+            <summary>
+            Navy color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.OldLace">
+            <summary>
+            OldLace color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.Olive">
+            <summary>
+            Olive color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.OliveDrab">
+            <summary>
+            OliveDrab color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.Orange">
+            <summary>
+            Orange color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.OrangeRed">
+            <summary>
+            OrangeRed color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.Orchid">
+            <summary>
+            Orchid color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.PaleGoldenrod">
+            <summary>
+            PaleGoldenrod color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.PaleGreen">
+            <summary>
+            PaleGreen color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.PaleTurquoise">
+            <summary>
+            PaleTurquoise color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.PaleVioletRed">
+            <summary>
+            PaleVioletRed color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.PapayaWhip">
+            <summary>
+            PapayaWhip color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.PeachPuff">
+            <summary>
+            PeachPuff color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.Peru">
+            <summary>
+            Peru color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.Pink">
+            <summary>
+            Pink color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.Plum">
+            <summary>
+            Plum color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.PowderBlue">
+            <summary>
+            PowderBlue color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.Purple">
+            <summary>
+            Purple color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.Red">
+            <summary>
+            Red color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.RosyBrown">
+            <summary>
+            RosyBrown color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.RoyalBlue">
+            <summary>
+            RoyalBlue color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.SaddleBrown">
+            <summary>
+            SaddleBrown color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.Salmon">
+            <summary>
+            Salmon color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.SandyBrown">
+            <summary>
+            SandyBrown color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.SeaGreen">
+            <summary>
+            SeaGreen color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.SeaShell">
+            <summary>
+            SeaShell color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.Sienna">
+            <summary>
+            Sienna color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.Silver">
+            <summary>
+            Silver color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.SkyBlue">
+            <summary>
+            SkyBlue color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.SlateBlue">
+            <summary>
+            SlateBlue color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.SlateGray">
+            <summary>
+            SlateGray color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.Snow">
+            <summary>
+            Snow color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.SpringGreen">
+            <summary>
+            SpringGreen color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.SteelBlue">
+            <summary>
+            SteelBlue color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.Tan">
+            <summary>
+            Tan color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.Teal">
+            <summary>
+            Teal color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.Thistle">
+            <summary>
+            Thistle color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.Tomato">
+            <summary>
+            Tomato color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.Turquoise">
+            <summary>
+            Turquoise color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.Violet">
+            <summary>
+            Violet color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.Wheat">
+            <summary>
+            Wheat color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.White">
+            <summary>
+            White color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.WhiteSmoke">
+            <summary>
+            WhiteSmoke color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.Yellow">
+            <summary>
+            Yellow color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.YellowGreen">
+            <summary>
+            YellowGreen color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.ButtonFace">
+            <summary>
+            ButtonFace color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.ButtonHighlight">
+            <summary>
+            ButtonHighlight color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.ButtonShadow">
+            <summary>
+            ButtonShadow color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.GradientActiveCaption">
+            <summary>
+            GradientActiveCaption color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.GradientInactiveCaption">
+            <summary>
+            GradientInactiveCaption color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.MenuBar">
+            <summary>
+            MenuBar color
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Internals.KnownColor.MenuHighlight">
+            <summary>
+            MenuHighlight color
+            </summary>
+        </member>
+        <member name="M:BugseePlugin.Internals.Exceptions.ExceptionSerializerMono.GetAsyncMethod(System.Reflection.MethodBase)">
+            <summary>
+            Checks whether specified method is async/await method and returns its
+            non-async compiler generated MoveNext() method from nested type
+            </summary>
+            <param name="method"></param>
+            <returns></returns>
+        </member>
+        <member name="M:BugseePlugin.Internals.Net.ManagedBugseeNetworkEvent.#ctor(BugseePlugin.Internals.Net.ManagedBugseeNetworkEvent)">
+            <summary>
+            Makes shallow copy of members except of (*changed) members.
+            </summary>
+            <param name="instance"></param>
+        </member>
+        <member name="M:BugseePlugin.Internals.Platform.RuntimeParser.GetRuntime">
+            <summary>
+            Gets the current runtime.
+            </summary>
+            <returns>A new instance for the current runtime</returns>
+        </member>
+        <member name="T:BugseePlugin.BugseeAttachmentsHandler">
+            <summary>
+            Attachments handler delegate.
+            </summary>
+        </member>
+        <member name="T:BugseePlugin.BugseeNetworkEventFilterDecisionHandler">
+            <summary>
+            Network event filter decision handler delegate.
+            </summary>
+        </member>
+        <member name="T:BugseePlugin.BugseeNetworkEventFilterHandler">
+            <summary>
+            Network event filter handler delegate.
+            </summary>
+        </member>
+        <member name="T:BugseePlugin.BugseeLogEventFilterDecisionHandler">
+            <summary>
+            Bugsee log event filter decision handler.
+            </summary>
+        </member>
+        <member name="T:BugseePlugin.BugseeLogEventFilterHandler">
+            <summary>
+            Bugsee log event filter handler.
+            </summary>
+        </member>
+        <member name="T:BugseePlugin.BugseeNewFeedbackMessagesHandler">
+            <summary>
+            New feedback messages handler.
+            </summary>
+        </member>
+        <member name="T:BugseePlugin.BugseeLifecycleEventHandler">
+            <summary>
+            Bugsee lifecycle event handler
+            </summary>
+            <param name="eventType"></param>
+        </member>
+        <member name="T:BugseePlugin.BugseeNetworkEventBodyCapturedHandler">
+            <summary>
+            Used to notify listeners about network request/response data availablity
+            </summary>
+        </member>
+        <member name="T:BugseePlugin.BugseeLogLevel">
+            <summary>
+            Bugsee log level
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.BugseeLogLevel.Invalid">
+            <summary>
+            Invalid logging level
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.BugseeLogLevel.Error">
+            <summary>
+            Error
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.BugseeLogLevel.Warning">
+            <summary>
+            Warning
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.BugseeLogLevel.Info">
+            <summary>
+            Informational message (default)
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.BugseeLogLevel.Debug">
+            <summary>
+            Debug message
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.BugseeLogLevel.Verbose">
+            <summary>
+            Verboase
+            </summary>
+        </member>
+        <member name="T:BugseePlugin.BugseeSeverityLevel">
+            <summary>
+            Bugsee issue severity level
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.BugseeSeverityLevel.Low">
+            <summary>
+            Low
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.BugseeSeverityLevel.Medium">
+            <summary>
+            Medium
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.BugseeSeverityLevel.High">
+            <summary>
+            High
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.BugseeSeverityLevel.Critical">
+            <summary>
+            Critical
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.BugseeSeverityLevel.Blocker">
+            <summary>
+            Blocker
+            </summary>
+        </member>
+        <member name="T:BugseePlugin.BugseeFrameRate">
+            <summary>
+            Bugsee frame rate.
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.BugseeFrameRate.Low">
+            <summary>
+            Low frame rate
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.BugseeFrameRate.Medium">
+            <summary>
+            Medium frame rate
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.BugseeFrameRate.High">
+            <summary>
+            High frame rate
+            </summary>
+        </member>
+        <member name="T:BugseePlugin.BugseeIssueType">
+            <summary>
+            Type of issue
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.BugseeIssueType.Bug">
+            <summary>
+            Issue is a bug
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.BugseeIssueType.Error">
+            <summary>
+            Issue is error
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.BugseeIssueType.Crash">
+            <summary>
+            Issue is crash
+            </summary>
+        </member>
+        <member name="T:BugseePlugin.BugseeNetworkEventType">
+            <summary>
+            Type of network event
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.BugseeNetworkEventType.Before">
+            <summary>
+            Event fired before request is being made (start of the reqeust)
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.BugseeNetworkEventType.Complete">
+            <summary>
+            Request is completed
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.BugseeNetworkEventType.Cancel">
+            <summary>
+            Request was cancelled
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.BugseeNetworkEventType.Error">
+            <summary>
+            Request completed with error (or failed wihtout being sent)
+            </summary>
+        </member>
+        <member name="T:BugseePlugin.BugseeNetworkEventNoBodyReason">
+            <summary>
+            Bugsee network event no body reason.
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.BugseeNetworkEventNoBodyReason.None">
+            <summary>
+            No reason. Body must be available.
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.BugseeNetworkEventNoBodyReason.SizeTooLarge">
+            <summary>
+            Body size is too large to be captured
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.BugseeNetworkEventNoBodyReason.UnsupportedContentType">
+            <summary>
+            Request conten type is not supported
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.BugseeNetworkEventNoBodyReason.NoContentType">
+            <summary>
+            Request/Reponse was not bundled with content type information
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.BugseeNetworkEventNoBodyReason.CantReadData">
+            <summary>
+            Body can't be read
+            </summary>
+        </member>
+        <member name="T:BugseePlugin.BugseeIosVisualStyle">
+            <summary>
+            Visual style options for UI on iOS
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.BugseeIosVisualStyle.Default">
+            <summary>
+            Use default color scheme
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.BugseeIosVisualStyle.Dark">
+            <summary>
+            Use fark color scheme
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.BugseeIosVisualStyle.BasedOnStatusBar">
+            <summary>
+            Color scheme is based on status bar
+            </summary>
+        </member>
+        <member name="T:BugseePlugin.BugseeLifecycleEventType">
+            <summary>
+            Contains lifecycle event types
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.BugseeLifecycleEventType.Launched">
+            Event is dispatched when Bugsee was successfully launched
+        </member>
+        <member name="F:BugseePlugin.BugseeLifecycleEventType.Started">
+            Event is dispatched when Bugsee is started after being stopped
+        </member>
+        <member name="F:BugseePlugin.BugseeLifecycleEventType.Stopped">
+            Event is dispatched when Bugsee is stopped
+        </member>
+        <member name="F:BugseePlugin.BugseeLifecycleEventType.Resumed">
+            Event is dispatched when Bugsee recording is resumed after being paused
+        </member>
+        <member name="F:BugseePlugin.BugseeLifecycleEventType.Paused">
+            Event is dispatched when Bugsee recording is paused
+        </member>
+        <member name="F:BugseePlugin.BugseeLifecycleEventType.RelaunchedAfterCrash">
+            Event is dispatched when Bugsee is launched and pending crash report is
+            discovered. That usually means that app was relaunched after crash.
+        </member>
+        <member name="F:BugseePlugin.BugseeLifecycleEventType.BeforeReportShown">
+            Event is dispatched before the reporting UI is shown
+        </member>
+        <member name="F:BugseePlugin.BugseeLifecycleEventType.AfterReportShown">
+            Event is dispatched when reporting UI is shown
+        </member>
+        <member name="F:BugseePlugin.BugseeLifecycleEventType.BeforeReportUploaded">
+            Event is dispatched when report is about to be uploaded to the server
+        </member>
+        <member name="F:BugseePlugin.BugseeLifecycleEventType.AfterReportUploaded">
+            Event is dispatched when report was successfully uploaded to the server
+        </member>
+        <member name="F:BugseePlugin.BugseeLifecycleEventType.BeforeFeedbackShown">
+            Event is dispatched before the Feedback controller is shown
+        </member>
+        <member name="F:BugseePlugin.BugseeLifecycleEventType.AfterFeedbackShown">
+            Event is dispatched after the Feedback controller is shown
+        </member>
+        <member name="F:BugseePlugin.BugseeLifecycleEventType.BeforeReportAssembled">
+            Event is dispatched right before bug/error/crash report is about to be assembled
+        </member>
+        <member name="F:BugseePlugin.BugseeLifecycleEventType.AfterReportAssembled">
+            Event is dispatched right after bug/error/crash report is assembled
+        </member>
+        <member name="T:BugseePlugin.BugseeAndroidVideoMode">
+            <summary>
+            Video capturing modes
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.BugseeAndroidVideoMode.None">
+            <summary>
+            No video
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.BugseeAndroidVideoMode.V1">
+            <summary>
+            User is not asked to allow video recording, but frame rate is
+            lower comparing to {@link VideoMode#V2} mode and some special views
+            like status bar, soft keyboard and views, which contain Surface
+            (MapView, VideoView, GlSurfaceView, etc.) are not recorded.
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.BugseeAndroidVideoMode.V2">
+            <summary>
+            All types of views are recorded, but user is asked to allow
+            video recording.
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.BugseeAndroidVideoMode.V3">
+            <summary>
+            User is not asked to allow video recording, but frame rate is lower
+            comparing to {@link VideoMode#V2} and system views like status bar
+            and soft keyboard are not recorded. This mode is <b>experimental</b>
+            and works only on Android API level 24 and higher. On lower API
+            levels video mode is automatically switched to {@link VideoMode#V1}.
+            </summary>
+        </member>
+        <member name="T:BugseePlugin.IBugsee">
+            <summary>
+            Bugsee
+            </summary>
+        </member>
+        <member name="M:BugseePlugin.IBugsee.Launch(System.String,BugseePlugin.IBugseeLaunchOptions)">
+            <summary>
+            Launch Bugsee with provided application token and launch options.
+            </summary>
+            <param name="appToken">Application token</param>
+            <param name="options">Launch options. Provide IOSLaunchOptions instance for iOS app and AndroidLaunchOptions for Android app.</param>
+        </member>
+        <member name="M:BugseePlugin.IBugsee.Pause">
+            <summary>
+            Stop video recording.
+            </summary>
+        </member>
+        <member name="M:BugseePlugin.IBugsee.Resume">
+            <summary>
+            Resume video recording.
+            </summary>
+        </member>
+        <member name="M:BugseePlugin.IBugsee.Stop">
+            <summary>
+            Stops previously launched/re-launched session.
+            </summary>
+            <returns>Task that is completed once the session is stopped internally</returns>
+        </member>
+        <member name="M:BugseePlugin.IBugsee.Relaunch(BugseePlugin.IBugseeLaunchOptions)">
+            <summary>
+            Stops previously launched/re-launched session and starts
+            a new one with the provided options.
+            </summary>
+            <param name="options">Options.</param>
+        </member>
+        <member name="M:BugseePlugin.IBugsee.ShowReport(System.String,System.String,System.Nullable{BugseePlugin.BugseeSeverityLevel})">
+            <summary>
+            Display the send report UI.
+            </summary>
+            <param name="summary">Summary to prefill</param>
+            <param name="description">Description to prefill</param>
+            <param name="severity">Severity to prefill</param>
+        </member>
+        <member name="M:BugseePlugin.IBugsee.Upload(System.String,System.String,System.Nullable{BugseePlugin.BugseeSeverityLevel})">
+            <summary>
+            Schedules report uploading without displaying reporting UI to the user. Can
+            be used with your own UI.
+            </summary>
+            <param name="summary">Report summary</param>
+            <param name="description">Report description</param>
+            <param name="severity">Report severity</param>
+        </member>
+        <member name="M:BugseePlugin.IBugsee.AddSecureRect(BugseePlugin.IBugseeSecureRect)">
+            <summary>
+            Adds the secure rect.
+            </summary>
+            <param name="rect">Rect.</param>
+        </member>
+        <member name="M:BugseePlugin.IBugsee.RemoveSecureRect(BugseePlugin.IBugseeSecureRect)">
+            <summary>
+            Removes the secure rect.
+            </summary>
+            <param name="rect">Rect.</param>
+        </member>
+        <member name="M:BugseePlugin.IBugsee.GetAllSecureRects">
+            <summary>
+            Gets all secure rects.
+            </summary>
+            <returns>The all secure rects.</returns>
+        </member>
+        <member name="M:BugseePlugin.IBugsee.RemoveAllSecureRects">
+            <summary>
+            Removes all secure rects.
+            </summary>
+        </member>
+        <member name="M:BugseePlugin.IBugsee.SetKeyboardVisibility(System.Boolean)">
+            <summary>
+            Set the flags that controls whether keyboard is reocrded on video
+            </summary>
+            <param name="isVisible">If set to <c>true</c> is visible.</param>
+        </member>
+        <member name="M:BugseePlugin.IBugsee.Event(System.String,System.Collections.Generic.IDictionary{System.String,System.Object})">
+            <summary>
+            Register specified event
+            </summary>
+            <param name="name">Event name</param>
+            <param name="parameters">Optional event parameters</param>
+        </member>
+        <member name="M:BugseePlugin.IBugsee.Trace(System.String,System.Object)">
+            <summary>
+            Add new value to the specified trace
+            </summary>
+            <param name="name">Name of the trace</param>
+            <param name="value">New value for the specified trace</param>
+        </member>
+        <member name="M:BugseePlugin.IBugsee.Log(System.String,BugseePlugin.BugseeLogLevel)">
+            <summary>
+            Log specified message. It will be available in "Console" tab in Bugsee dashboard.
+            </summary>
+            <param name="message">Message to log</param>
+            <param name="level">Logging level for the message</param>
+        </member>
+        <member name="M:BugseePlugin.IBugsee.LogException(System.Exception)">
+            <summary>
+            Log specified handled exception.
+            </summary>
+            <param name="e">Exception to log</param>
+        </member>
+        <member name="M:BugseePlugin.IBugsee.SetLogFilter(BugseePlugin.BugseeLogEventFilterHandler)">
+            <summary>
+            Sets the log filter.
+            </summary>
+            <param name="handler">Handler.</param>
+        </member>
+        <member name="M:BugseePlugin.IBugsee.SetLifecycleEventHandler(BugseePlugin.BugseeLifecycleEventHandler)">
+            <summary>
+            Sets the lifecycle events handler
+            </summary>
+            <param name="handler"></param>
+        </member>
+        <member name="M:BugseePlugin.IBugsee.ShowFeedbackUI">
+            <summary>
+            Displays Bugsee feedback UI.
+            </summary>
+        </member>
+        <member name="M:BugseePlugin.IBugsee.SetFeedbackGreetingMessage(System.String)">
+            <summary>
+            Replaces default greeting message for feedback feature with provided one.
+            </summary>
+            <param name="message">Message.</param>
+        </member>
+        <member name="M:BugseePlugin.IBugsee.SetNewFeedbackMessagesHandler(BugseePlugin.BugseeNewFeedbackMessagesHandler)">
+            <summary>
+            Register handler that is invoked when there are unread messages in feedback chat.
+            </summary>
+            <param name="handler">Handler to register</param>
+        </member>
+        <member name="M:BugseePlugin.IBugsee.Assert(System.Boolean,System.String,System.String)">
+            <summary>
+            Assert the specified condition, description and location.
+            </summary>
+            <returns>The assert.</returns>
+            <param name="condition">Condition to assert</param>
+            <param name="description">Description for assertion</param>
+            <param name="location">Assertion location</param>
+        </member>
+        <member name="M:BugseePlugin.IBugsee.SetAttribute(System.String,System.Object)">
+            <summary>
+            Creates custom attribute with specified name and value, if it does not exist,
+            or overwrites existing one.
+            </summary>
+            <returns><c>true</c>, if attribute was set, <c>false</c> otherwise.</returns>
+            <param name="name">Attribute name</param>
+            <param name="value">Attribute value</param>
+        </member>
+        <member name="M:BugseePlugin.IBugsee.ClearAttribute(System.String)">
+            <summary>
+            Clears the specified attribute.
+            </summary>
+            <returns><c>true</c>, if attribute was cleared, <c>false</c> otherwise.</returns>
+            <param name="name">Attribute name</param>
+        </member>
+        <member name="M:BugseePlugin.IBugsee.GetAttribute(System.String)">
+            <summary>
+            Get specified attribute value
+            </summary>
+            <returns>Value associated with provided attribute name</returns>
+            <param name="name">Attribute name</param>
+        </member>
+        <member name="M:BugseePlugin.IBugsee.GetAttribute``1(System.String,``0@)">
+            <summary>
+            Attempts to get and cast specified attribute value to provided type.
+            </summary>
+            <returns><c>true</c>, if attribute was gotten and casted, <c>false</c> otherwise.</returns>
+            <param name="name">Attribute name</param>
+            <param name="result">Attribute value casted to provided type</param>
+            <typeparam name="T">The type atrribute value must be casted to</typeparam>
+        </member>
+        <member name="M:BugseePlugin.IBugsee.ClearAllAttributes">
+            <summary>
+            Clears all previously set attributes.
+            </summary>
+            <returns><c>true</c>, if all attributes was cleared, <c>false</c> otherwise.</returns>
+        </member>
+        <member name="M:BugseePlugin.IBugsee.SetAttachmentsHandler(BugseePlugin.BugseeAttachmentsHandler)">
+            <summary>
+            Register attachments handler that will be called each time report is about to be sent.
+            </summary>
+            <param name="handler">Handler to register</param>
+        </member>
+        <member name="M:BugseePlugin.IBugsee.SetNetworkEventFilter(BugseePlugin.BugseeNetworkEventFilterHandler)">
+            <summary>
+            Registers user handler to process all captured network events. It's quite handy when
+            you need to filter or redact particular requests and/or their attributes.
+            </summary>
+            <param name="handler">Handler.</param>
+        </member>
+        <member name="P:BugseePlugin.IBugsee.Email">
+            <summary>
+            Gets or sets the email.
+            </summary>
+            <value>The email.</value>
+        </member>
+        <member name="P:BugseePlugin.IBugsee.Appearance">
+            <summary>
+            Appearance settings for the built-in Bugsee UI
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugsee.HandleTaskExceptions">
+            <summary>
+            Option which controls whether Bugsee intercepts unahdled task
+            exceptions
+            </summary>
+        </member>
+        <member name="T:BugseePlugin.IBugseeAppearance">
+            <summary>
+            Appearance properties wrapper
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeAppearance.Report">
+            <summary>
+            Reporting UI appearance options
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeAppearance.Feedback">
+            <summary>
+            Feedback UI appearance options
+            </summary>
+        </member>
+        <member name="T:BugseePlugin.IBugseeAttachment">
+            <summary>
+            Attachment for the report
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeAttachment.Name">
+            <summary>
+            Name of the attachment
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeAttachment.FileName">
+            <summary>
+            Name of the file this attachment will be represented when
+            downloaded
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeAttachment.DataBytes">
+            <summary>
+            Raw bytes (contents) of the attachment
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeAttachment.DataPath">
+            <summary>
+            Path to the file containing the data to be attached to the report
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeAttachment.DataString">
+            <summary>
+            Attachments contents represented as string
+            </summary>
+        </member>
+        <member name="T:BugseePlugin.IBugseeColor">
+            <summary>
+            
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeColor.A">
+            <summary>
+            Gets the alpha component of this color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeColor.R">
+            <summary>
+            Gets the red component of this color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeColor.G">
+            <summary>
+            Gets the green component of this color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeColor.B">
+            <summary>
+            Gets the blue component of this color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeColor.Name">
+            <summary>
+            Gets the name of this color (if it's listed in the known colors)
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeColor.IsKnownColor">
+            <summary>
+            Indicates whether this is a known color (listed in the known
+            colors)
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeColor.IsSystemColor">
+            <summary>
+            Indicates whether this is a system color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeColor.IsNamedColor">
+            <summary>
+            Indicates whether this color has predefined name
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeColor.IsEmpty">
+            <summary>
+            Indicates whether this is an empty color
+            </summary>
+        </member>
+        <member name="M:BugseePlugin.IBugseeColor.Equals(System.Object)">
+            <summary>
+            Checks whether specified color is equal to this color
+            </summary>
+            <param name="obj"></param>
+            <returns></returns>
+        </member>
+        <member name="M:BugseePlugin.IBugseeColor.GetBrightness">
+            <summary>
+            Gets brightness of this color
+            </summary>
+            <returns></returns>
+        </member>
+        <member name="M:BugseePlugin.IBugseeColor.GetHashCode">
+            <summary>
+            Gets has code for this color
+            </summary>
+            <returns></returns>
+        </member>
+        <member name="M:BugseePlugin.IBugseeColor.GetHue">
+            <summary>
+            Gets hue of this color
+            </summary>
+            <returns></returns>
+        </member>
+        <member name="M:BugseePlugin.IBugseeColor.GetSaturation">
+            <summary>
+            Gets saturation of this color
+            </summary>
+            <returns></returns>
+        </member>
+        <member name="M:BugseePlugin.IBugseeColor.ToArgb">
+            <summary>
+            Gets the integer representing this color as ARGB (two bytes per
+            component)
+            </summary>
+            <returns></returns>
+        </member>
+        <member name="M:BugseePlugin.IBugseeColor.ToHex">
+            <summary>
+            Returns the hexadecimal representation of this color
+            </summary>
+            <returns></returns>
+        </member>
+        <member name="M:BugseePlugin.IBugseeColor.toHtmlHex">
+            <summary>
+            Returns the HTML-compliant hexadecimal representation of this color
+            </summary>
+            <returns></returns>
+        </member>
+        <member name="M:BugseePlugin.IBugseeColor.ToString">
+            <summary>
+            Returns generic string representation of this color
+            </summary>
+            <returns></returns>
+        </member>
+        <member name="T:BugseePlugin.IBugseeFeedbackAppearance">
+            <summary>
+            Feedback UI color properties
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeFeedbackAppearance.BackgroundColor">
+            <summary>
+            
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeFeedbackAppearance.IncomingBubbleColor">
+            <summary>
+            
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeFeedbackAppearance.OutgoingBubbleColor">
+            <summary>
+            
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeFeedbackAppearance.IncomingTextColor">
+            <summary>
+            
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeFeedbackAppearance.OutgoingTextColor">
+            <summary>
+            
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeFeedbackAppearance.TitleTextColor">
+            <summary>
+            
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeFeedbackAppearance.EmailSkipColor">
+            <summary>
+            
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeFeedbackAppearance.EmailBackgroundColor">
+            <summary>
+            
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeFeedbackAppearance.EmailContinueNotActiveColor">
+            <summary>
+            
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeFeedbackAppearance.EmailContinueActiveColor">
+            <summary>
+            
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeFeedbackAppearance.BarsColor">
+            <summary>
+            
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeFeedbackAppearance.InputTextColor">
+            <summary>
+            
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeFeedbackAppearance.CloseButtonColor">
+            <summary>
+            
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeFeedbackAppearance.NavigationBarColor">
+            <summary>
+            
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeFeedbackAppearance.ActionBarColor">
+            <summary>
+            
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeFeedbackAppearance.ActionBarButtonBackgroundClickedColor">
+            <summary>
+            
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeFeedbackAppearance.DateTextColor">
+            <summary>
+            
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeFeedbackAppearance.EmailSkipTextColor">
+            <summary>
+            
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeFeedbackAppearance.EmailSkipBackgroundClickedColor">
+            <summary>
+            
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeFeedbackAppearance.EmailContinueClickedColor">
+            <summary>
+            
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeFeedbackAppearance.InputTextHintColor">
+            <summary>
+            
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeFeedbackAppearance.BottomDelimiterColor">
+            <summary>
+            
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeFeedbackAppearance.LoadingBarBackgroundColor">
+            <summary>
+            
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeFeedbackAppearance.LoadingTextColor">
+            <summary>
+            
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeFeedbackAppearance.ErrorTextColor">
+            <summary>
+            
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeFeedbackAppearance.VersionChangedBackgroundColor">
+            <summary>
+            
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeFeedbackAppearance.FeedbackVersionChangedTextColor">
+            <summary>
+            
+            </summary>
+        </member>
+        <member name="T:BugseePlugin.IBugseeLaunchOptions">
+            <summary>
+            Definition for the Bugsee launch options
+            </summary>
+        </member>
+        <member name="M:BugseePlugin.IBugseeLaunchOptions.SerializeOptions">
+            <summary>
+            Serializes all options into the dictionary
+            </summary>
+            <returns></returns>
+        </member>
+        <member name="M:BugseePlugin.IBugseeLaunchOptions.SetCustomOption(System.String,System.Object)">
+            <summary>
+            Allows setting custom options
+            </summary>
+            <param name="optionKey"></param>
+            <param name="optionValue"></param>
+        </member>
+        <member name="P:BugseePlugin.IBugseeLaunchOptions.FrameRate">
+            <summary>
+            Gets or sets the video frame rate
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeLaunchOptions.MaxRecordingTime">
+            <summary>
+            Maximum recording duration (in seconds)
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeLaunchOptions.ShakeToReport">
+            <summary>
+            Shake gesture to trigger report
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeLaunchOptions.CrashReport">
+            <summary>
+            Catch and report application crashes and unhandled exceptions
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeLaunchOptions.VideoEnabled">
+            <summary>
+            Controls whether video recording is enabled
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeLaunchOptions.CaptureLogs">
+            <summary>
+            Controls whether console logs are captured
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeLaunchOptions.MonitorNetwork">
+            <summary>
+            Capture network traffic
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeLaunchOptions.ReportPrioritySelector">
+            <summary>
+            Allow user to modify priority (in UI) when reporting manually
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeLaunchOptions.DefaultCrashPriority">
+            <summary>
+            Default priority for crashes
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeLaunchOptions.DefaultBugPriority">
+            <summary>
+            Default priority for bugs
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeLaunchOptions.ScreenshotEnabled">
+            <summary>
+            Attach screenshot to a report
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeLaunchOptions.ViewHierarchyEnabled">
+            <summary>
+            Enable View hierarchy capturing for bug reports
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeLaunchOptions.WifiOnlyUpload">
+            <summary>
+            Upload reports only when a device is connected to a Wi-Fi network
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeLaunchOptions.MaxDataSize">
+            <summary>
+            Bugsee will avoid using more disk space than specified (in MB). If total Bugsee data size exceeds
+            specified value, oldest recordings (even not sent) will be removed. Value should not be smaller
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeLaunchOptions.MaxNetworkBodySize">
+            <summary>
+            The maximum size of network request/response body which is eligible
+            for capture and storage
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeLaunchOptions.CaptureDeviceAndNetworkNames">
+            <summary>
+            Controls whether capturing of device and network names is enabled. If disabled a
+            value of "redacted" will be used in place of a name
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeLaunchOptions.ReportSummaryRequired">
+            <summary>
+            Controls whether Summary field is defined as mandatory in bug reporting UI
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeLaunchOptions.ReportDescriptionRequired">
+            <summary>
+            Controls whether Description field is defined as mandatory in bug reporting UI
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeLaunchOptions.ReportEmailRequired">
+            <summary>
+            Controls whether Email field is defined as mandatory in bug reporting UI
+            </summary>
+        </member>
+        <member name="T:BugseePlugin.IBugseeLogEvent">
+            <summary>
+            Bugsee log event.
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeLogEvent.Message">
+            <summary>
+            Gets or sets the text.
+            </summary>
+            <value>The text.</value>
+        </member>
+        <member name="P:BugseePlugin.IBugseeLogEvent.Level">
+            <summary>
+            Gets or sets the level.
+            </summary>
+            <value>The level.</value>
+        </member>
+        <member name="T:BugseePlugin.IBugseeNetworkEvent">
+            <summary>
+            Bugsee network event
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeNetworkEvent.Id">
+            <summary>
+            Unique identifier for the request this event belongs to.
+            This must be equal for all events of the same request.
+            </summary>
+            <value>The identifier.</value>
+        </member>
+        <member name="P:BugseePlugin.IBugseeNetworkEvent.Url">
+            <summary>
+            Gets or sets the URL.
+            </summary>
+            <value>The URL.</value>
+        </member>
+        <member name="P:BugseePlugin.IBugseeNetworkEvent.RedirectedFromURL">
+            <summary>
+            Gets or sets the redirected from URL.
+            </summary>
+            <value>The redirected from URL.</value>
+        </member>
+        <member name="P:BugseePlugin.IBugseeNetworkEvent.Body">
+            <summary>
+            Gets or sets the body.
+            </summary>
+            <value>The body.</value>
+        </member>
+        <member name="P:BugseePlugin.IBugseeNetworkEvent.Error">
+            <summary>
+            Gets or sets the error.
+            </summary>
+            <value>The error.</value>
+        </member>
+        <member name="P:BugseePlugin.IBugseeNetworkEvent.ShortError">
+            <summary>
+            Short error message
+            </summary>
+            <value>The short error message</value>
+        </member>
+        <member name="P:BugseePlugin.IBugseeNetworkEvent.Headers">
+            <summary>
+            Gets or sets the headers.
+            </summary>
+            <value>The headers.</value>
+        </member>
+        <member name="P:BugseePlugin.IBugseeNetworkEvent.Method">
+            <summary>
+            Gets or sets the method.
+            </summary>
+            <value>The method.</value>
+        </member>
+        <member name="P:BugseePlugin.IBugseeNetworkEvent.NoBodyReason">
+            <summary>
+            Gets or sets the no body reason.
+            </summary>
+            <value>The no body reason.</value>
+        </member>
+        <member name="P:BugseePlugin.IBugseeNetworkEvent.BugseeNetworkEventType">
+            <summary>
+            Gets or sets the type of the bugsee network event.
+            </summary>
+            <value>The type of the bugsee network event.</value>
+        </member>
+        <member name="P:BugseePlugin.IBugseeNetworkEvent.ResponseCode">
+            <summary>
+            Gets or sets the response code.
+            </summary>
+            <value>The response code.</value>
+        </member>
+        <member name="P:BugseePlugin.IBugseeNetworkEvent.ByteSize">
+            <summary>
+            Size of the body (if present) in bytes
+            </summary>
+            <value>The size of the byte.</value>
+        </member>
+        <member name="P:BugseePlugin.IBugseeNetworkEvent.Timestamp">
+            <summary>
+            Exact time when event was raised
+            </summary>
+            <value>The timestamp.</value>
+        </member>
+        <member name="P:BugseePlugin.IBugseeNetworkEvent.IsOverride">
+            <summary>
+            Flag which indicates whether this event will override
+            previously captured one with the same ID
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeNetworkEvent.IsFiltered">
+            <summary>
+            Flag which indicates whether this event was already filtered
+            and if not, it's eligible for being sent to the filter
+            callback
+            </summary>
+        </member>
+        <member name="M:BugseePlugin.IBugseeNetworkEvent.GetBodyAs``1">
+            <summary>
+            Gets and casts body to the specifie type. Will throw an exception if cast fails.
+            </summary>
+            <returns>Body casted to the specified type</returns>
+            <typeparam name="T">Type to cast body to</typeparam>
+        </member>
+        <member name="T:BugseePlugin.IBugseeReport">
+            <summary>
+            Short Bugsee report representation
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeReport.Severity">
+            <summary>
+            Issue severity level
+            </summary>
+            <value>The severity level of issue</value>
+        </member>
+        <member name="P:BugseePlugin.IBugseeReport.Type">
+            <summary>
+            Issue type
+            </summary>
+            <value>The type of issue</value>
+        </member>
+        <member name="T:BugseePlugin.IBugseeReportAppearance">
+            <summary>
+            Reporting UI appearance properties
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeReportAppearance.VersionColor">
+            <summary>
+            
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeReportAppearance.TextColor">
+            <summary>
+            
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeReportAppearance.BackgroundColor">
+            <summary>
+            
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeReportAppearance.CellBackgroundColor">
+            <summary>
+            
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeReportAppearance.SendButtonColor">
+            <summary>
+            
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeReportAppearance.PlaceholderColor">
+            <summary>
+            
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeReportAppearance.NavigationBarColor">
+            <summary>
+            
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeReportAppearance.CloseButtonColor">
+            <summary>
+            
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeReportAppearance.ActionBarColor">
+            <summary>
+            
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeReportAppearance.ActionBarTextColor">
+            <summary>
+            
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeReportAppearance.ActionBarButtonBackgroundClickedColor">
+            <summary>
+            
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeReportAppearance.EditTextBackgroundColor">
+            <summary>
+            
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeReportAppearance.HintColor">
+            <summary>
+            
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeReportAppearance.SeverityLabelActiveColor">
+            <summary>
+            
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeReportAppearance.SummaryPlaceholder">
+            <summary>
+            Placeholder which is displayed in Summary field in built-in bug reporting UI
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeReportAppearance.DescriptionPlaceholder">
+            <summary>
+            Placeholder which is displayed in Description field in built-in bug reporting UI
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeReportAppearance.LabelsPlaceholder">
+            <summary>
+            Placeholder which is displayed in Email field in built-in bug reporting UI
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeReportAppearance.EmailPlaceholder">
+            <summary>
+            Placeholder which is displayed in Labels field in built-in bug reporting UI
+            </summary>
+        </member>
+        <member name="T:BugseePlugin.IBugseeSecureRect">
+            <summary>
+            Secure rectangle used for visual area obscuring
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeSecureRect.X">
+            <summary>
+            Horizontal offset of this rectangle
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeSecureRect.Y">
+            <summary>
+            Vertical offset of this rectangle
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeSecureRect.Width">
+            <summary>
+            Width of this rectangle
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.IBugseeSecureRect.Height">
+            <summary>
+            Height of this rectangle
+            </summary>
+        </member>
+        <member name="T:BugseePlugin.Appearance.BugseeColor">
+            <summary>
+            Default implementation of IBugseeColor
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.A">
+            <summary>
+            Alpha component
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.R">
+            <summary>
+            Red component
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.G">
+            <summary>
+            Green component
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.B">
+            <summary>
+            Blue component
+            </summary>
+        </member>
+        <member name="F:BugseePlugin.Appearance.BugseeColor.Empty">
+            <summary>
+            Emoty color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.Name">
+            <summary>
+            This color name
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.IsKnownColor">
+            <summary>
+            Returns true if this is a known color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.IsSystemColor">
+            <summary>
+            Returns true if this is the system color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.IsNamedColor">
+            <summary>
+            Returns tru if this color has predefined name (exists in a known colors)
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.IsEmpty">
+            <summary>
+            Returns true if this color is empty
+            </summary>
+        </member>
+        <member name="M:BugseePlugin.Appearance.BugseeColor.op_Equality(BugseePlugin.Appearance.BugseeColor,BugseePlugin.Appearance.BugseeColor)">
+            <summary>
+            Compares two BugseeColor instances
+            </summary>
+            <param name="left"></param>
+            <param name="right"></param>
+            <returns></returns>
+        </member>
+        <member name="M:BugseePlugin.Appearance.BugseeColor.op_Inequality(BugseePlugin.Appearance.BugseeColor,BugseePlugin.Appearance.BugseeColor)">
+             <summary>
+             Inequality Operator
+             </summary>
+            
+             <remarks>
+             Compares two Color objects. The return value is
+             based on the equivalence of the A,R,G,B properties 
+             of the two colors.
+             </remarks>
+        </member>
+        <member name="M:BugseePlugin.Appearance.BugseeColor.GetHashCode">
+            <inheritdoc />
+        </member>
+        <member name="M:BugseePlugin.Appearance.BugseeColor.GetBrightness">
+            <inheritdoc />
+        </member>
+        <member name="M:BugseePlugin.Appearance.BugseeColor.GetSaturation">
+            <inheritdoc />
+        </member>
+        <member name="M:BugseePlugin.Appearance.BugseeColor.GetHue">
+            <inheritdoc />
+        </member>
+        <member name="M:BugseePlugin.Appearance.BugseeColor.ToHex">
+            <inheritdoc />
+        </member>
+        <member name="M:BugseePlugin.Appearance.BugseeColor.toHtmlHex">
+            <inheritdoc />
+        </member>
+        <member name="M:BugseePlugin.Appearance.BugseeColor.Equals(System.Object)">
+            <inheritdoc />
+        </member>
+        <member name="M:BugseePlugin.Appearance.BugseeColor.FromKnownColor(BugseePlugin.Internals.KnownColor)">
+            <summary>
+            Creates BugseeColor from KnownColor
+            </summary>
+            <param name="color"></param>
+            <returns></returns>
+        </member>
+        <member name="M:BugseePlugin.Appearance.BugseeColor.FromName(System.String)">
+            <summary>
+            Creates BugseeColor from the specified name
+            </summary>
+            <param name="name"></param>
+            <returns></returns>
+        </member>
+        <member name="M:BugseePlugin.Appearance.BugseeColor.FromArgb(System.Int32,System.Int32,System.Int32,System.Int32)">
+            <summary>
+            Creates BugseeColor from the specified components (Alpha, Red, Green and Blue)
+            </summary>
+            <param name="alpha"></param>
+            <param name="red"></param>
+            <param name="green"></param>
+            <param name="blue"></param>
+            <returns></returns>
+        </member>
+        <member name="M:BugseePlugin.Appearance.BugseeColor.ToString">
+            <summary>
+            Converts this BugseeColor instance to the string representation
+            </summary>
+            <returns></returns>
+        </member>
+        <member name="M:BugseePlugin.Appearance.BugseeColor.ToArgb">
+            <inheritdoc />
+        </member>
+        <member name="M:BugseePlugin.Appearance.BugseeColor.FromArgb(System.Int32,BugseePlugin.Appearance.BugseeColor)">
+            <summary>
+            Creates BugseeColor from the existing BugseeColor and provided
+            alpha
+            </summary>
+            <param name="alpha"></param>
+            <param name="baseColor"></param>
+            <returns></returns>
+        </member>
+        <member name="M:BugseePlugin.Appearance.BugseeColor.FromArgb(System.Int32)">
+            <summary>
+            Creates BugseeColor from the integer all the color
+            components (Alpha, Red, Green and Blue)
+            </summary>
+            <param name="argb"></param>
+            <returns></returns>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.Transparent">
+            <summary>
+            Transparent color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.AliceBlue">
+            <summary>
+            AliceBlue color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.AntiqueWhite">
+            <summary>
+            AntiqueWhite color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.Aqua">
+            <summary>
+            Aqua color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.Aquamarine">
+            <summary>
+            Aquamarine color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.Azure">
+            <summary>
+            Azure color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.Beige">
+            <summary>
+            Beige color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.Bisque">
+            <summary>
+            Bisque color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.Black">
+            <summary>
+            Black color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.BlanchedAlmond">
+            <summary>
+            BlanchedAlmond color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.Blue">
+            <summary>
+            Blue color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.BlueViolet">
+            <summary>
+            BlueViolet color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.Brown">
+            <summary>
+            Brown color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.BurlyWood">
+            <summary>
+            BurlyWood color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.CadetBlue">
+            <summary>
+            CadetBlue color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.Chartreuse">
+            <summary>
+            Chartreuse color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.Chocolate">
+            <summary>
+            Chocolate color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.Coral">
+            <summary>
+            Coral color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.CornflowerBlue">
+            <summary>
+            CornflowerBlue color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.Cornsilk">
+            <summary>
+            Cornsilk color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.Crimson">
+            <summary>
+            Crimson color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.Cyan">
+            <summary>
+            Cyan color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.DarkBlue">
+            <summary>
+            DarkBlue color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.DarkCyan">
+            <summary>
+            DarkCyan color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.DarkGoldenrod">
+            <summary>
+            DarkGoldenrod color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.DarkGray">
+            <summary>
+            DarkGray color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.DarkGreen">
+            <summary>
+            DarkGreen color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.DarkKhaki">
+            <summary>
+            DarkKhaki color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.DarkMagenta">
+            <summary>
+            DarkMagenta color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.DarkOliveGreen">
+            <summary>
+            DarkOliveGreen color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.DarkOrange">
+            <summary>
+            DarkOrange color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.DarkOrchid">
+            <summary>
+            DarkOrchid color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.DarkRed">
+            <summary>
+            DarkRed color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.DarkSalmon">
+            <summary>
+            DarkSalmon color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.DarkSeaGreen">
+            <summary>
+            DarkSeaGreen color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.DarkSlateBlue">
+            <summary>
+            DarkSlateBlue color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.DarkSlateGray">
+            <summary>
+            DarkSlateGray color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.DarkTurquoise">
+            <summary>
+            DarkTurquoise color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.DarkViolet">
+            <summary>
+            DarkViolet color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.DeepPink">
+            <summary>
+            DeepPink color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.DeepSkyBlue">
+            <summary>
+            DeepSkyBlue color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.DimGray">
+            <summary>
+            DimGray color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.DodgerBlue">
+            <summary>
+            DodgerBlue color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.Firebrick">
+            <summary>
+            Firebrick color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.FloralWhite">
+            <summary>
+            FloralWhite color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.ForestGreen">
+            <summary>
+            ForestGreen color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.Fuchsia">
+            <summary>
+            Fuchsia color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.Gainsboro">
+            <summary>
+            Gainsboro color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.GhostWhite">
+            <summary>
+            GhostWhite color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.Gold">
+            <summary>
+            Gold color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.Goldenrod">
+            <summary>
+            Goldenrod color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.Gray">
+            <summary>
+            Gray color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.Green">
+            <summary>
+            Green color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.GreenYellow">
+            <summary>
+            GreenYellow color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.Honeydew">
+            <summary>
+            Honeydew color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.HotPink">
+            <summary>
+            HotPink color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.IndianRed">
+            <summary>
+            IndianRed color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.Indigo">
+            <summary>
+            Indigo color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.Ivory">
+            <summary>
+            Ivory color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.Khaki">
+            <summary>
+            Khaki color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.Lavender">
+            <summary>
+            Lavender color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.LavenderBlush">
+            <summary>
+            LavenderBlush color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.LawnGreen">
+            <summary>
+            LawnGreen color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.LemonChiffon">
+            <summary>
+            LemonChiffon color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.LightBlue">
+            <summary>
+            LightBlue color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.LightCoral">
+            <summary>
+            LightCoral color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.LightCyan">
+            <summary>
+            LightCyan color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.LightGoldenrodYellow">
+            <summary>
+            LightGoldenrodYellow color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.LightGreen">
+            <summary>
+            LightGreen color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.LightGray">
+            <summary>
+            LightGray color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.LightPink">
+            <summary>
+            LightPink color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.LightSalmon">
+            <summary>
+            LightSalmon color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.LightSeaGreen">
+            <summary>
+            LightSeaGreen color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.LightSkyBlue">
+            <summary>
+            LightSkyBlue color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.LightSlateGray">
+            <summary>
+            LightSlateGray color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.LightSteelBlue">
+            <summary>
+            LightSteelBlue color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.LightYellow">
+            <summary>
+            LightYellow color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.Lime">
+            <summary>
+            Lime color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.LimeGreen">
+            <summary>
+            LimeGreen color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.Linen">
+            <summary>
+            Linen color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.Magenta">
+            <summary>
+            Magenta color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.Maroon">
+            <summary>
+            Maroon color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.MediumAquamarine">
+            <summary>
+            MediumAquamarine color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.MediumBlue">
+            <summary>
+            MediumBlue color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.MediumOrchid">
+            <summary>
+            MediumOrchid color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.MediumPurple">
+            <summary>
+            MediumPurple color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.MediumSeaGreen">
+            <summary>
+            MediumSeaGreen color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.MediumSlateBlue">
+            <summary>
+            MediumSlateBlue color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.MediumSpringGreen">
+            <summary>
+            MediumSpringGreen color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.MediumTurquoise">
+            <summary>
+            MediumTurquoise color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.MediumVioletRed">
+            <summary>
+            MediumVioletRed color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.MidnightBlue">
+            <summary>
+            MidnightBlue color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.MintCream">
+            <summary>
+            MintCream color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.MistyRose">
+            <summary>
+            MistyRose color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.Moccasin">
+            <summary>
+            Moccasin color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.NavajoWhite">
+            <summary>
+            NavajoWhite color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.Navy">
+            <summary>
+            Navy color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.OldLace">
+            <summary>
+            OldLace color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.Olive">
+            <summary>
+            Olive color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.OliveDrab">
+            <summary>
+            OliveDrab color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.Orange">
+            <summary>
+            Orange color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.OrangeRed">
+            <summary>
+            OrangeRed color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.Orchid">
+            <summary>
+            Orchid color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.PaleGoldenrod">
+            <summary>
+            PaleGoldenrod color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.PaleGreen">
+            <summary>
+            PaleGreen color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.PaleTurquoise">
+            <summary>
+            PaleTurquoise color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.PaleVioletRed">
+            <summary>
+            PaleVioletRed color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.PapayaWhip">
+            <summary>
+            PapayaWhip color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.PeachPuff">
+            <summary>
+            PeachPuff color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.Peru">
+            <summary>
+            Peru color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.Pink">
+            <summary>
+            Pink color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.Plum">
+            <summary>
+            Plum color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.PowderBlue">
+            <summary>
+            PowderBlue color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.Purple">
+            <summary>
+            Purple color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.Red">
+            <summary>
+            Red color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.RosyBrown">
+            <summary>
+            RosyBrown color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.RoyalBlue">
+            <summary>
+            RoyalBlue color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.SaddleBrown">
+            <summary>
+            SaddleBrown color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.Salmon">
+            <summary>
+            Salmon color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.SandyBrown">
+            <summary>
+            SandyBrown color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.SeaGreen">
+            <summary>
+            SeaGreen color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.SeaShell">
+            <summary>
+            SeaShell color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.Sienna">
+            <summary>
+            Sienna color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.Silver">
+            <summary>
+            Silver color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.SkyBlue">
+            <summary>
+            SkyBlue color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.SlateBlue">
+            <summary>
+            SlateBlue color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.SlateGray">
+            <summary>
+            SlateGray color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.Snow">
+            <summary>
+            Snow color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.SpringGreen">
+            <summary>
+            SpringGreen color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.SteelBlue">
+            <summary>
+            SteelBlue color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.Tan">
+            <summary>
+            Tan color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.Teal">
+            <summary>
+            Teal color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.Thistle">
+            <summary>
+            Thistle color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.Tomato">
+            <summary>
+            Tomato color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.Turquoise">
+            <summary>
+            Turquoise color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.Violet">
+            <summary>
+            Violet color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.Wheat">
+            <summary>
+            Wheat color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.White">
+            <summary>
+            White color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.WhiteSmoke">
+            <summary>
+            WhiteSmoke color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.Yellow">
+            <summary>
+            Yellow color
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.Appearance.BugseeColor.YellowGreen">
+            <summary>
+            YellowGreen color
+            </summary>
+        </member>
+        <member name="T:BugseePlugin.BugseeAppTokenAttribute">
+            <summary>
+            Allows to set Bugsee application token for assembly. This is required
+            to enalbe automatic symbol uploading during project/solution build.
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.BugseeAppTokenAttribute.AppToken">
+            <summary>
+            Application token.
+            </summary>
+            <value>Application token.</value>
+        </member>
+        <member name="M:BugseePlugin.BugseeAppTokenAttribute.#ctor">
+            <summary>
+            Initializes a new instance of the <see cref="T:BugseePlugin.BugseeAppTokenAttribute"/> class.
+            </summary>
+        </member>
+        <member name="M:BugseePlugin.BugseeAppTokenAttribute.#ctor(System.String)">
+            <summary>
+            Initializes a new instance of the <see cref="T:BugseePlugin.BugseeAppTokenAttribute"/> class.
+            </summary>
+            <param name="appToken">Application token</param>
+        </member>
+        <member name="T:BugseePlugin.BugseeSymbolsHandlingOptions">
+            <summary>
+            Bugsee symbols handling options.
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.BugseeSymbolsHandlingOptions.Options">
+            <summary>
+            Gets the options.
+            </summary>
+            <value>The options.</value>
+        </member>
+        <member name="M:BugseePlugin.BugseeSymbolsHandlingOptions.#ctor">
+            <summary>
+            Initializes a new instance of the <see cref="T:BugseePlugin.BugseeSymbolsHandlingOptions"/> class.
+            </summary>
+        </member>
+        <member name="M:BugseePlugin.BugseeSymbolsHandlingOptions.#ctor(System.String[])">
+            <summary>
+            Initializes a new instance of the <see cref="T:BugseePlugin.BugseeSymbolsHandlingOptions"/> class.
+            </summary>
+            <param name="options">Options strings</param>
+        </member>
+        <member name="T:BugseePlugin.BugseeAttachment">
+            <summary>
+            Bugsee issue report attachment
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.BugseeAttachment.Name">
+            <summary>
+            Attachment name
+            </summary>
+            <value>The name.</value>
+        </member>
+        <member name="P:BugseePlugin.BugseeAttachment.FileName">
+            <summary>
+            File name for the attachment
+            </summary>
+            <value>The name of the file.</value>
+        </member>
+        <member name="P:BugseePlugin.BugseeAttachment.DataBytes">
+            <summary>
+            Represents the raw bytes of the attachment
+            </summary>
+            <value>The data bytes.</value>
+        </member>
+        <member name="P:BugseePlugin.BugseeAttachment.DataPath">
+            <summary>
+            Full filesystem path to the attachment
+            </summary>
+            <value>The data path.</value>
+        </member>
+        <member name="P:BugseePlugin.BugseeAttachment.DataString">
+            <summary>
+            Data string representing attachment
+            </summary>
+            <value>The data string.</value>
+        </member>
+        <member name="T:BugseePlugin.AndroidLaunchOptions">
+            <summary>
+            Contains options that help you configure the behavior of Bugsee.
+            </summary>
+        </member>
+        <member name="M:BugseePlugin.AndroidLaunchOptions.#ctor">
+            <summary>
+            Initializes a new instance of the <see cref="T:BugseePlugin.AndroidLaunchOptions"/> class.
+            </summary>
+        </member>
+        <member name="M:BugseePlugin.AndroidLaunchOptions.SetDefaults">
+            <summary>
+            
+            </summary>
+        </member>
+        <member name="M:BugseePlugin.AndroidLaunchOptions.Reset">
+            <summary>
+            Resets all the options to their default values.
+            </summary>
+        </member>
+        <member name="M:BugseePlugin.AndroidLaunchOptions.GetDefaultOptions">
+            <summary>
+            Returns new instance with all options set to default values
+            </summary>
+            <returns>The default options.</returns>
+        </member>
+        <member name="P:BugseePlugin.AndroidLaunchOptions.NotificationBarTrigger">
+            <summary>
+            Trigger report from notification bar
+            </summary>
+            <value><c>true</c> to enable; otherwise, <c>false</c>.</value>
+        </member>
+        <member name="P:BugseePlugin.AndroidLaunchOptions.VideoMode">
+            <summary>
+            Mode used to capture video
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.AndroidLaunchOptions.ServiceMode">
+            <summary>
+            Should be used, when Bugsee is launched from service. If true, video is not recorded and
+            recording is not stopped, when app goes to background; ShakeToTrigger and
+            NotificationBarTrigger options are set to false automatically.
+            </summary>
+            <value><c>true</c> to enable; otherwise, <c>false</c>.</value>
+        </member>
+        <member name="P:BugseePlugin.AndroidLaunchOptions.LogLevel">
+            <summary>
+            Minimal log level of Logcat messages, which will be attached to reports. Option has no effect if CaptureLogs option is false. Option has value of
+            BugseeLogLevel type.
+            </summary>
+            <value>The log level.</value>
+        </member>
+        <member name="P:BugseePlugin.AndroidLaunchOptions.NetworkResponseReadAhead">
+             <summary>
+             EXPERIMENTAL. Controls the ReadAhead feature. When enabled, Bugsee will force
+             response fetching regardless of the app behavior in that sense.
+            
+             Enabling this feature is similar behavior shown below to fetch all the requested data:
+             <code>
+                 var request = WebRequest.Create("https://example.com") as HttpWebRequest;
+                 request.Method = "POST";
+                 request.ContentType = "application/json";
+            
+                 var requestStream = request.GetRequestStream();
+                 using (var writer = new StreamWriter(requestStream))
+                     writer.Write("{ ... SOME JSON DATA ... }");
+            
+                 using (var response = await request.GetResponseAsync())
+                 using (var responseStream = response.GetResponseStream())
+                 using (var reader = new StreamReader(responseStream))
+                 {
+                     var result = reader.ReadToEnd();
+                 }
+             </code>
+             </summary>
+        </member>
+        <member name="T:BugseePlugin.BugseeLaunchOptions">
+            <summary>
+            Base class for launch options. Must not be used
+            directly. Use either AndroidLaunchOptions or
+            IOSLaunchOptions instead.
+            </summary>
+        </member>
+        <member name="M:BugseePlugin.BugseeLaunchOptions.SetDefaults">
+            <summary>
+            
+            </summary>
+        </member>
+        <member name="M:BugseePlugin.BugseeLaunchOptions.SerializeOptions">
+            <summary>
+            Serializes options to the dictionary
+            </summary>
+            <returns></returns>
+        </member>
+        <member name="M:BugseePlugin.BugseeLaunchOptions.Reset">
+            <summary>
+            Resets all the options to their default values.
+            </summary>
+        </member>
+        <member name="M:BugseePlugin.BugseeLaunchOptions.SetCustomOption(System.String,System.Object)">
+            <summary>
+            Sets custom option with provided key and value
+            </summary>
+            <param name="optionKey">Option key.</param>
+            <param name="optionValue">Option value.</param>
+        </member>
+        <member name="M:BugseePlugin.BugseeLaunchOptions.GetValueAs``1(System.String)">
+            <summary>
+            Attempts to get the value and cast it to the specified type.
+            </summary>
+            <returns>Launch option value</returns>
+            <param name="key">Launch option key</param>
+            <typeparam name="T">The type to cast launch option to</typeparam>
+        </member>
+        <member name="P:BugseePlugin.BugseeLaunchOptions.FrameRate">
+            <summary>
+            Gets or sets the frame rate.
+            </summary>
+            <value>The frame rate.</value>
+        </member>
+        <member name="P:BugseePlugin.BugseeLaunchOptions.MaxRecordingTime">
+            <summary>
+            Maximum recording duration
+            </summary>
+            <value>The max recording time.</value>
+        </member>
+        <member name="P:BugseePlugin.BugseeLaunchOptions.ShakeToReport">
+            <summary>
+            Shake gesture to trigger report
+            </summary>
+            <value><c>true</c> to enable; otherwise, <c>false</c>.</value>
+        </member>
+        <member name="P:BugseePlugin.BugseeLaunchOptions.CrashReport">
+            <summary>
+            Catch and report application crashes
+            </summary>
+            <value><c>true</c> if crash report; otherwise, <c>false</c>.</value>
+            <remarks>
+            iOS allows only one crash detector to be active at a time, if you insist
+            on using an alternative solution for handling crashes, you might want to
+            use this option and disable Bugsee from taking over.
+            </remarks>
+        </member>
+        <member name="P:BugseePlugin.BugseeLaunchOptions.VideoEnabled">
+            <summary>
+            Enable video recording
+            </summary>
+            <value><c>true</c> to enable; otherwise, <c>false</c>.</value>
+        </member>
+        <member name="P:BugseePlugin.BugseeLaunchOptions.CaptureLogs">
+            <summary>
+            Automatically capture all console logs
+            </summary>
+            <value><c>true</c> ito enable; otherwise, <c>false</c>.</value>
+        </member>
+        <member name="P:BugseePlugin.BugseeLaunchOptions.MonitorNetwork">
+            <summary>
+            Capture network traffic
+            </summary>
+            <value><c>true</c> to enable; otherwise, <c>false</c>.</value>
+        </member>
+        <member name="P:BugseePlugin.BugseeLaunchOptions.ReportPrioritySelector">
+            <summary>
+            Allow user to modify priority when reporting manually
+            </summary>
+            <value><c>true</c> to enable; otherwise, <c>false</c>.</value>
+        </member>
+        <member name="P:BugseePlugin.BugseeLaunchOptions.DefaultCrashPriority">
+            <summary>
+            Default priority for crashes
+            </summary>
+            <value>The default crash priority.</value>
+        </member>
+        <member name="P:BugseePlugin.BugseeLaunchOptions.DefaultBugPriority">
+            <summary>
+            Default priority for bugs
+            </summary>
+            <value>The default bug priority.</value>
+        </member>
+        <member name="P:BugseePlugin.BugseeLaunchOptions.ScreenshotEnabled">
+            <summary>
+            Attach screenshot to a report.
+            </summary>
+            <value><c>true</c> to enable; otherwise, <c>false</c>.</value>
+        </member>
+        <member name="P:BugseePlugin.BugseeLaunchOptions.ViewHierarchyEnabled">
+            <summary>
+            Enable View hierarchy capturing
+            </summary>
+            <value><c>true</c> to enable; otherwise, <c>false</c>.</value>
+        </member>
+        <member name="P:BugseePlugin.BugseeLaunchOptions.WifiOnlyUpload">
+            <summary>
+            Upload reports only when a device is connected to a wifi network.
+            </summary>
+            <value><c>true</c> to enable; otherwise, <c>false</c>.</value>
+        </member>
+        <member name="P:BugseePlugin.BugseeLaunchOptions.MaxDataSize">
+            <summary>
+            Bugsee will avoid using more disk space than specified (in MB). If total Bugsee data size exceeds
+            specified value, oldest recordings (even not sent) will be removed. Value should not be smaller
+            than 10.
+            </summary>
+            <value>The size of the max data.</value>
+        </member>
+        <member name="P:BugseePlugin.BugseeLaunchOptions.MaxNetworkBodySize">
+            <summary>
+            The maximal size of network request/response body.
+            </summary>
+            <value>The maximal size of body in bytes.</value>
+        </member>
+        <member name="P:BugseePlugin.BugseeLaunchOptions.CaptureDeviceAndNetworkNames">
+            <summary>
+            Controls whether capturing of device and network names is enabled. If disabled a
+            value of "redacted" will be used in place of a name
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.BugseeLaunchOptions.ReportSummaryRequired">
+            <summary>
+            Controls whether Summary field is defined as mandatory in bug reporting UI
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.BugseeLaunchOptions.ReportDescriptionRequired">
+            <summary>
+            Controls whether Description field is defined as mandatory in bug reporting UI
+            </summary>
+        </member>
+        <member name="P:BugseePlugin.BugseeLaunchOptions.ReportEmailRequired">
+            <summary>
+            Controls whether Email field is defined as mandatory in bug reporting UI
+            </summary>
+        </member>
+        <member name="T:BugseePlugin.IOSLaunchOptions">
+            <summary>
+            Contains options that help you configure the behavior of Bugsee.
+            </summary>
+        </member>
+        <member name="M:BugseePlugin.IOSLaunchOptions.#ctor">
+            <summary>
+            Initializes a new instance of the <see cref="T:BugseePlugin.IOSLaunchOptions"/> class.
+            </summary>
+        </member>
+        <member name="M:BugseePlugin.IOSLaunchOptions.SetDefaults">
+            <summary>
+            
+            </summary>
+        </member>
+        <member name="M:BugseePlugin.IOSLaunchOptions.Reset">
+            <summary>
+            Resets all the options to their default values.
+            </summary>
+        </member>
+        <member name="M:BugseePlugin.IOSLaunchOptions.GetDefaultOptions">
+            <summary>
+            Returns a new instance of <see cref="T:BugseePlugin.IOSLaunchOptions"/>
+            with all options set to their defaults.
+            </summary>
+            <returns>The default launch options.</returns>
+        </member>
+        <member name="P:BugseePlugin.IOSLaunchOptions.ScreenshotToReport">
+            <summary>
+            Screenshot key to trigger report
+            </summary>
+            <value><c>true</c> to enable; otherwise, <c>false</c>.</value>
+        </member>
+        <member name="P:BugseePlugin.IOSLaunchOptions.KillDetection">
+            <summary>
+            Detect abnormal termination (experimental)
+            </summary>
+            <value><c>true</c> to enable; otherwise, <c>false</c>.</value>
+        </member>
+        <member name="P:BugseePlugin.IOSLaunchOptions.MonitorBluetoothStatus">
+            <summary>
+            Constantly monitor Bluetooth status
+            </summary>
+            <value><c>true</c> to enable; otherwise, <c>false</c>.</value>
+        </member>
+        <member name="P:BugseePlugin.IOSLaunchOptions.Style">
+            <summary>
+            Defines the style which is used in Bugsee reporting UI
+            </summary>
+            <value>The style.</value>
+        </member>
+        <member name="T:BugseePlugin.BugseeSecureRect">
+            <summary>
+            Default implementation for the secure rectangle
+            </summary>
+        </member>
+        <member name="M:BugseePlugin.BugseeSecureRect.#ctor(System.Int32,System.Int32,System.Int32,System.Int32)">
+            <summary>
+            Creates new secure rectangle from the provided dimensions
+            </summary>
+            <param name="x"></param>
+            <param name="y"></param>
+            <param name="width"></param>
+            <param name="height"></param>
+        </member>
+        <member name="M:BugseePlugin.BugseeSecureRect.#ctor(System.Single,System.Single,System.Single,System.Single)">
+            <summary>
+            Creates new secure rectangle from the provided dimensions
+            </summary>
+            <param name="x"></param>
+            <param name="y"></param>
+            <param name="width"></param>
+            <param name="height"></param>
+        </member>
+        <member name="P:BugseePlugin.BugseeSecureRect.X">
+            <summary>
+            Horizontal offset of the rectangle.
+            </summary>
+            <value>The x.</value>
+        </member>
+        <member name="P:BugseePlugin.BugseeSecureRect.Y">
+            <summary>
+            Vertical offset of the rectangle.
+            </summary>
+            <value>The y.</value>
+        </member>
+        <member name="P:BugseePlugin.BugseeSecureRect.Width">
+            <summary>
+            Gets the width of the rectangle (for iOS only).
+            </summary>
+            <value>The width.</value>
+        </member>
+        <member name="P:BugseePlugin.BugseeSecureRect.Height">
+            <summary>
+            Gets the height of the rectangle (for iOS only)
+            </summary>
+            <value>The height.</value>
+        </member>
+        <member name="M:System.Diagnostics.EnhancedStackFrame.GetFileColumnNumber">
+            <summary>
+                 Gets the column number in the file that contains the code that is executing. 
+                 This information is typically extracted from the debugging symbols for the executable.
+            </summary>
+            <returns>The file column number, or 0 (zero) if the file column number cannot be determined.</returns>
+        </member>
+        <member name="M:System.Diagnostics.EnhancedStackFrame.GetFileLineNumber">
+            <summary>
+                Gets the line number in the file that contains the code that is executing. 
+                This information is typically extracted from the debugging symbols for the executable.
+            </summary>
+            <returns>The file line number, or 0 (zero) if the file line number cannot be determined.</returns>
+        </member>
+        <member name="M:System.Diagnostics.EnhancedStackFrame.GetFileName">
+            <summary>
+                Gets the file name that contains the code that is executing. 
+                This information is typically extracted from the debugging symbols for the executable.
+            </summary>
+            <returns>The file name, or null if the file name cannot be determined.</returns>
+        </member>
+        <member name="M:System.Diagnostics.EnhancedStackFrame.GetILOffset">
+            <summary>
+               Gets the offset from the start of the Microsoft intermediate language (MSIL)
+               code for the method that is executing. This offset might be an approximation
+               depending on whether or not the just-in-time (JIT) compiler is generating debugging
+               code. The generation of this debugging information is controlled by the System.Diagnostics.DebuggableAttribute.
+            </summary>
+            <returns>The offset from the start of the MSIL code for the method that is executing.</returns>
+        </member>
+        <member name="M:System.Diagnostics.EnhancedStackFrame.GetMethod">
+            <summary>
+                Gets the method in which the frame is executing.
+            </summary>
+            <returns>The method in which the frame is executing.</returns>
+        </member>
+        <member name="M:System.Diagnostics.EnhancedStackFrame.GetNativeOffset">
+            <summary>
+                Gets the offset from the start of the native just-in-time (JIT)-compiled code
+                for the method that is being executed. The generation of this debugging information
+                is controlled by the System.Diagnostics.DebuggableAttribute class.
+            </summary>
+            <returns>The offset from the start of the JIT-compiled code for the method that is being executed.</returns>
+        </member>
+        <member name="M:System.Diagnostics.EnhancedStackFrame.ToString">
+            <summary>
+                Builds a readable representation of the stack trace.
+            </summary>
+            <returns>A readable representation of the stack trace.</returns>
+        </member>
+        <member name="P:System.Diagnostics.EnhancedStackTrace.FrameCount">
+            <summary>
+            Gets the number of frames in the stack trace.
+            </summary>
+            <returns>The number of frames in the stack trace.</returns>
+        </member>
+        <member name="M:System.Diagnostics.EnhancedStackTrace.GetFrame(System.Int32)">
+            <summary>
+            Gets the specified stack frame.
+            </summary>
+            <param name="index">The index of the stack frame requested.</param>
+            <returns>The specified stack frame.</returns>
+        </member>
+        <member name="M:System.Diagnostics.EnhancedStackTrace.GetFrames">
+            <summary>
+                Returns a copy of all stack frames in the current stack trace.
+            </summary>
+            <returns>
+                An array of type System.Diagnostics.StackFrame representing the function calls
+                in the stack trace.
+            </returns>
+        </member>
+        <member name="M:System.Diagnostics.EnhancedStackTrace.ToString">
+            <summary>
+            Builds a readable representation of the stack trace.
+            </summary>
+            <returns>A readable representation of the stack trace.</returns>
+        </member>
+        <member name="M:System.Diagnostics.EnhancedStackTrace.TryGetFullPath(System.String)">
+            <summary>
+            Tries to convert a given <paramref name="filePath"/> to a full path.
+            Returns original value if the conversion isn't possible or a given path is relative.
+            </summary>
+        </member>
+        <member name="M:System.Diagnostics.ExceptionExtensions.Demystify``1(``0)">
+            <summary>
+            Demystifies the given <paramref name="exception"/> and tracks the original stack traces for the whole exception tree.
+            </summary>
+        </member>
+        <member name="M:System.Diagnostics.ExceptionExtensions.ToStringDemystified(System.Exception)">
+            <summary>
+            Gets demystified string representation of the <paramref name="exception"/>.
+            </summary>
+            <remarks>
+            <see cref="M:System.Diagnostics.ExceptionExtensions.Demystify``1(``0)"/> method mutates the exception instance that can cause
+            issues if a system relies on the stack trace be in the specific form.
+            Unlike <see cref="M:System.Diagnostics.ExceptionExtensions.Demystify``1(``0)"/> this method is pure. It calls <see cref="M:System.Diagnostics.ExceptionExtensions.Demystify``1(``0)"/> first,
+            computes a demystified string representation and then restores the original state of the exception back.
+            </remarks>
+        </member>
+        <member name="T:System.Diagnostics.Internal.ReflectionHelper">
+            <summary>
+            A helper class that contains utilities methods for dealing with reflection.
+            </summary>
+        </member>
+        <member name="M:System.Diagnostics.Internal.ReflectionHelper.IsValueTuple(System.Type)">
+            <summary>
+            Returns true if the <paramref name="type"/> is a value tuple type.
+            </summary>
+        </member>
+        <member name="M:System.Diagnostics.Internal.ReflectionHelper.IsTupleElementNameAttribute(System.Attribute)">
+            <summary>
+            Returns true if the given <paramref name="attribute"/> is of type <code>TupleElementNameAttribute</code>.
+            </summary>
+            <remarks>
+            To avoid compile-time dependency hell with System.ValueTuple, this method uses reflection and not checks statically that 
+            the given <paramref name="attribute"/> is <code>TupleElementNameAttribute</code>.
+            </remarks>
+        </member>
+        <member name="M:System.Diagnostics.Internal.ReflectionHelper.GetTransformerNames(System.Attribute)">
+            <summary>
+            Returns 'TransformNames' property value from a given <paramref name="attribute"/>.
+            </summary>
+            <remarks>
+            To avoid compile-time dependency hell with System.ValueTuple, this method uses reflection 
+            instead of casting the attribute to a specific type.
+            </remarks>
+        </member>
+        <member name="M:System.Diagnostics.TypeNameHelper.GetTypeDisplayName(System.Type,System.Boolean,System.Boolean)">
+            <summary>
+            Pretty print a type name.
+            </summary>
+            <param name="type">The <see cref="T:System.Type"/>.</param>
+            <param name="fullName"><c>true</c> to print a fully qualified name.</param>
+            <param name="includeGenericParameterNames"><c>true</c> to include generic parameter names.</param>
+            <returns>The pretty printed type name.</returns>
+        </member>
+        <member name="M:System.Diagnostics.TypeNameHelper.GetTypeNameForGenericType(System.Type)">
+            <summary>
+            Returns a name of given generic type without '`'.
+            </summary>
+        </member>
+        <member name="P:System.Collections.Generic.Enumerable.EnumerableIList`1.Item(System.Int32)">
+            <inheritdoc />
+        </member>
+        <member name="P:System.Collections.Generic.Enumerable.EnumerableIList`1.Count">
+            <inheritdoc />
+        </member>
+        <member name="P:System.Collections.Generic.Enumerable.EnumerableIList`1.IsReadOnly">
+            <inheritdoc />
+        </member>
+        <member name="M:System.Collections.Generic.Enumerable.EnumerableIList`1.Add(`0)">
+            <inheritdoc />
+        </member>
+        <member name="M:System.Collections.Generic.Enumerable.EnumerableIList`1.Clear">
+            <inheritdoc />
+        </member>
+        <member name="M:System.Collections.Generic.Enumerable.EnumerableIList`1.Contains(`0)">
+            <inheritdoc />
+        </member>
+        <member name="M:System.Collections.Generic.Enumerable.EnumerableIList`1.CopyTo(`0[],System.Int32)">
+            <inheritdoc />
+        </member>
+        <member name="M:System.Collections.Generic.Enumerable.EnumerableIList`1.IndexOf(`0)">
+            <inheritdoc />
+        </member>
+        <member name="M:System.Collections.Generic.Enumerable.EnumerableIList`1.Insert(System.Int32,`0)">
+            <inheritdoc />
+        </member>
+        <member name="M:System.Collections.Generic.Enumerable.EnumerableIList`1.Remove(`0)">
+            <inheritdoc />
+        </member>
+        <member name="M:System.Collections.Generic.Enumerable.EnumerableIList`1.RemoveAt(System.Int32)">
+            <inheritdoc />
+        </member>
+    </members>
+</doc>

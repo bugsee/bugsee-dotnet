@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFrameworks>netstandard2.0</TargetFrameworks>
+    <RootNamespace>BugseePlugin.Symbols</RootNamespace>
+
+    <IsPackable>false</IsPackable>
+
+    <IsTrimmable>true</IsTrimmable>
+
+    <!-- This is required to copy dependecies to the output directory -->
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Remove="Mono.Cecil" />
+    <None Remove="Sources\" />
+    <None Remove="Sources\Bsf\" />
+    <None Remove="Sources\Cache\" />
+    <None Remove="Sources\FileSystem\" />
+    <None Remove="Sources\Formats\" />
+    <None Remove="Sources\Networking\" />
+    <None Remove="Sources\SymbolsCollection\" />
+    <None Remove="Microsoft.Build.Utilities.Core" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Mono.Cecil" Version="0.11.5" />
+    <PackageReference Include="Microsoft.Build.Utilities.Core" Version="17.0.0" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+  </ItemGroup>
+  <ItemGroup>
+    <Folder Include="Sources\" />
+    <Folder Include="Sources\Bsf\" />
+    <Folder Include="Sources\Cache\" />
+    <Folder Include="Sources\FileSystem\" />
+    <Folder Include="Sources\Formats\" />
+    <Folder Include="Sources\Networking\" />
+    <Folder Include="Sources\SymbolsCollection\" />
+  </ItemGroup>
+</Project>

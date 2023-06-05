@@ -1,0 +1,53 @@
+﻿using System;
+
+namespace BugseePlugin.Internals
+{
+    internal enum BugseeAppearanceProperties : short
+    {
+        ReportVersionColor,
+        ReportTextColor,
+        ReportBackgroundColor,
+        ReportCellBackgroundColor,
+        ReportSendButtonColor,
+        ReportPlaceholderColor,
+        ReportNavigationBarColor,
+        ReportCloseButtonColor,
+        ReportActionBarColor,
+        ReportActionBarTextColor,
+        ReportActionBarButtonBackgroundClickedColor,
+        ReportEditTextBackgroundColor,
+        ReportHintColor,
+        ReportSeverityLabelActiveColor,
+        ReportSummaryPlaceholder,
+        ReportDescriptionPlaceholder,
+        ReportLabelsPlaceholder,
+        ReportEmailPlaceholder,
+        FeedbackBackgroundColor,
+        FeedbackIncomingBubbleColor,
+        FeedbackOutgoingBubbleColor,
+        FeedbackIncomingTextColor,
+        FeedbackOutgoingTextColor,
+        FeedbackTitleTextColor,
+        FeedbackBarsColor,
+        FeedbackEmailSkipColor,
+        FeedbackEmailBackgroundColor,
+        FeedbackEmailContinueNotActiveColor,
+        FeedbackEmailContinueActiveColor,
+        FeedbackInputTextColor,
+        FeedbackCloseButtonColor,
+        FeedbackNavigationBarColor,
+        FeedbackActionBarColor,
+        FeedbackActionBarButtonBackgroundClickedColor,
+        FeedbackDateTextColor,
+        FeedbackEmailSkipTextColor,
+        FeedbackEmailSkipBackgroundClickedColor,
+        FeedbackEmailContinueClickedColor,
+        FeedbackInputTextHintColor,
+        FeedbackBottomDelimiterColor,
+        FeedbackLoadingBarBackgroundColor,
+        FeedbackLoadingTextColor,
+        FeedbackErrorTextColor,
+        FeedbackVersionChangedBackgroundColor,
+        FeedbackVersionChangedTextColor
+    }
+}

@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net6.0</TargetFramework>
+    <RootNamespace>BugseePlugin.Symbols</RootNamespace>
+
+    <!-- Any current or later version of .NET is acceptable-->
+    <RollForward>Major</RollForward>
+
+    <IsPackable>false</IsPackable>
+
+    <AssemblyName>symtool</AssemblyName>
+
+    <!-- <PublishSingleFile>true</PublishSingleFile>
+    <PublishReadyToRun>true</PublishReadyToRun>
+    <SelfContained>true</SelfContained> -->
+
+    <!-- <PublishTrimmed>true</PublishTrimmed> -->
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Bugsee.Symbols\Bugsee.Symbols.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,107 @@
+﻿<?xml version="1.0" encoding="UTF-8"?>
+<metadata>
+    <!--
+  This sample removes the class: android.support.v4.content.AsyncTaskLoader.LoadTask:
+  <remove-node path="/api/package[@name='android.support.v4.content']/class[@name='AsyncTaskLoader.LoadTask']" />
+  
+  This sample removes the method: android.support.v4.content.CursorLoader.loadInBackground:
+  <remove-node path="/api/package[@name='android.support.v4.content']/class[@name='CursorLoader']/method[@name='loadInBackground']" />
+  -->
+    <!-- Exclude third party libraries. -->
+    <remove-node path="/api/package[starts-with(@name,'com.coremedia')]" />
+    <remove-node path="/api/package[starts-with(@name,'com.googlecode')]" />
+    <remove-node path="/api/package[starts-with(@name,'com.mp4parsercopy')]" />
+    <remove-node path="/api/package[starts-with(@name,'com.sherlock')]" />
+    <remove-node path="/api/package[starts-with(@name,'okhttp3copy')]" />
+    <remove-node path="/api/package[starts-with(@name,'okiocopy')]" />
+    <remove-node path="/api/package[starts-with(@name,'retrofit2copy')]" />
+    <remove-node path="/api/package[starts-with(@name,'squareup')]" />
+    <remove-node path="/api/package[starts-with(@name,'org.apache')]" />
+
+    <!-- Fix nullability of enum field values -->
+    <!--<attr path="/api/package/class[@extends='java.lang.Enum']/field" name="not-null">true</attr>-->
+
+    <!-- Exclude some Bugsee subpackages. -->
+    <!--<remove-node path="/api/package[starts-with(@name, 'com.bugsee.library.videoeditor')]" />-->
+
+    <remove-node path="/api/package[starts-with(@name,'com.bugsee.library.activity')]" />
+    <remove-node path="/api/package[starts-with(@name,'com.bugsee.library.screencapture')]" />
+    <remove-node path="/api/package[starts-with(@name,'com.bugsee.library.encode')]" />
+    <remove-node path="/api/package[starts-with(@name,'com.bugsee.library.obfuscation')]" />
+    <remove-node path="/api/package[starts-with(@name,'com.bugsee.library.resourcestore')]" />
+    <remove-node path="/api/package[starts-with(@name,'com.bugsee.library.send')]/interface[@name!='ReportFieldsFilter' and @name!='OnChangeReportFieldsListener']" />
+    <remove-node path="/api/package[starts-with(@name,'com.bugsee.library.send')]/class[@name!='ReportFields']" />
+    <remove-node path="/api/package[starts-with(@name,'com.bugsee.library.task')]" />
+    <remove-node path="/api/package[starts-with(@name,'com.bugsee.library.util')]" />
+    <remove-node path="/api/package[starts-with(@name,'com.bugsee.library.view')]" />
+
+    <remove-node path="/api/package[@name='com.bugsee.library.serverapi.data.feedback']" />
+    <remove-node path="/api/package[@name='com.bugsee.library.serverapi.data.network']" />
+    <remove-node path="/api/package[@name='com.bugsee.library.serverapi.data']/class[@name!='123']" />
+    <remove-node path="/api/package[@name='com.bugsee.library.serverapi']/interface[@name!='123']" />
+    <remove-node path="/api/package[@name='com.bugsee.library.serverapi']/class[@name!='123']" />
+    <remove-node path="/api/package[@name='com.bugsee.library.serverapi.data.event']/class[contains(@name, 'File')]" />
+    <remove-node path="/api/package[@name='com.bugsee.library.serverapi.data.event']/class[@name='InternalLogEvent' or @name='TouchEvent']" />
+    <remove-node path="/api/package[@name='com.bugsee.library.serverapi.data.event']/class[@name='Trace' or @name='Trace.Type' or @name='TouchEvent.Type' or @name='ViewTreeEvent']" />
+
+    <remove-node path="/api/package[starts-with(@name,'com.bugsee.library.network.ajax')]" />
+    <remove-node path="/api/package[@name='com.bugsee.library.network.data']/class[@name='WebViewErrorInfo']" />
+    <!-- <remove-node path="/api/package[@name='com.bugsee.library.network.data']/class[@name='NetworkEventGeneralCustom']" /> -->
+    <remove-node path="/api/package[@name='com.bugsee.library.network.data']/class[@name='WebViewErrorInfo.Request' or @name='WebViewErrorInfo.Error']" />
+
+    <!--<remove-node path="/api/package[starts-with(@name, 'com.bugsee.library.network')]" />-->
+    <!--<remove-node path="/api/package[starts-with(@name, 'com.bugsee.library.privacy')]" />-->
+    <!--<remove-node path="/api/package[starts-with(@name, 'com.bugsee.library.events.gatherer')]" />-->
+    <!--<remove-node path="/api/package[starts-with(@name, 'com.bugsee.library.events.manager')]" />-->
+    <!--<remove-node path="/api/package[starts-with(@name, 'com.bugsee.library.events.touches')]" />-->
+    <!--<remove-node path="/api/package[starts-with(@name, 'com.bugsee.library.dialog')]" />-->
+    <!--<remove-node path="/api/package[starts-with(@name, 'com.bugsee.library.logs')]"/>-->
+    <!-- Keep 1 class in subpackage. -->
+    <!--<remove-node path="/api/package[@name='com.bugsee.library.network']/class[@name!='NetworkEventFilter' and @name!='NetworkEventListener' and @name!='NetworkEventsCollector']" />-->
+    <!--<remove-node path="/api/package[@name='com.bugsee.library.network.data']/class[@name!='BugseeNetworkEvent' and @name!='NetworkEventListener' and @name!='NetworkEventsCollector']" />-->
+    <remove-node path="/api/package[@name='com.bugsee.library.events']/class[@name!='BugseeLogLevel']" />
+    <remove-node path="/api/package[@name='com.bugsee.library.data']/class[@name!='IssueType' and @name!='IssueSeverity' and @name!='BugseeAppearance']" />
+    <remove-node path="/api/package[@name='com.bugsee.library.feedback']/class[@name!='OnNewFeedbackListener']" />
+    <remove-node path="/api/package[@name='com.bugsee.library.feedback']/interface[@name!='OnNewFeedbackListener']" />
+    <remove-node path="/api/package[@name='com.bugsee.library']/class[@name!='Bugsee' and @name!='BugseeInternalAdapter' and @name !='ExchangeNetworkEvent']" />
+
+    <!-- Clear 'com.bugsee.library' space -->
+    <remove-node path="/api/package[@name='com.bugsee.library']/class[@name='Bugsee']/method[@name='launch' and @jni-signature='(Landroid/app/Application;Ljava/lang/String;Lcom/bugsee/library/LaunchOptions;)V']" />
+    <remove-node path="/api/package[@name='com.bugsee.library']/class[@name='Bugsee']/method[@name='relaunch' and @jni-signature='(Lcom/bugsee/library/LaunchOptions;)V']" />
+    <remove-node path="/api/package[@name='com.bugsee.library']/interface[@name!='123']" />
+
+    <!-- Hide field which we can't find the type for (need to be fixed) -->
+    <remove-node path="/api/package[@name='com.bugsee.library.serverapi.data.event']/class[@name='NetworkEvent']/field[@name='custom']" />
+
+    <!-- Remove some methods from BugseeInternalAdapter class. -->
+    <remove-node path="/api/package[@name='com.bugsee.library']/class[@name='BugseeInternalAdapter']/method[@name!='throwException' and @name!='addNetworkEvent' and @name!='logWarning']" />
+
+    <!-- By unknown reason, finding interface fails for only these particular cases -->
+    <remove-node path="/api/package[@name='com.bugsee.library.serverapi.data.event']/class[@name='Event']/implements[@name!='java.io.Serializable']" />
+    <remove-node path="/api/package[@name='com.bugsee.library.network.data']/class[@name='NetworkEventGeneralCustom']/implements[@name!='java.io.Serializable']" />
+
+    <!-- Rename methods' parameters of Bugsee class. -->
+    <attr path="/api/package[@name='com.bugsee.library']/class[@name='Bugsee']/method[@name='launch']/parameter[1]" name="managedName">app</attr>
+    <attr path="/api/package[@name='com.bugsee.library']/class[@name='Bugsee']/method[@name='launch']/parameter[2]" name="managedName">appToken</attr>
+    <attr path="/api/package[@name='com.bugsee.library']/class[@name='Bugsee']/method[@name='launch' and count(parameter)=3]/parameter[3]" name="managedName">options</attr>
+
+    <!-- Change param types -->
+    <!--<attr path="/api/package[@name='com.bugsee.library']/class[@name='Bugsee']/method[@name='launch' and count(parameter)=3]/parameter[3]"
+        name="managedType">Android.Runtime.JavaDictionary</attr>-->
+
+    <!-- Compiler fails with the line below uncommented -->
+    <!--<attr path="/api/package[@name='com.bugsee.library']/class[@name='Bugsee']/method[@name='upload' and count(parameter)=3]/parameter[3]"
+        name="managedType">Com.Bugsee.Library.Data.IssueSeverityManaged</attr>-->
+
+    <attr path="/api/package[@name='com.bugsee.library']/class[@name='Bugsee']/method[@name='event']/parameter[1]" name="managedName">eventName</attr>
+    <attr path="/api/package[@name='com.bugsee.library']/class[@name='Bugsee']/method[@name='event' and count(parameter)&gt;1]/parameter[2]" name="managedName">parameters</attr>
+    <attr path="/api/package[@name='com.bugsee.library']/class[@name='Bugsee']/method[@name='event' and count(parameter)=3]/parameter[3]" name="managedName">timestamp</attr>
+    
+    <!-- Warning  CS0108  'Report.GetType()' hides inherited member 'object.GetType()'. Use the new keyword if hiding was intended. -->
+    <!--<attr path="/api/package[@name='com.bugsee.library.attachment']/class[@name='Report']/method[@name='getType']" name="managedName">GetReportType</attr>-->
+
+    <!-- Rename fields which produce duplicated names during bindings generation -->
+    <attr path="/api/package[@name='com.bugsee.library.serverapi.data.event']/class[@name='LogEvent']/field[@name='source']" name="managedName">sourceValue</attr>
+    <attr path="/api/package[@name='com.bugsee.library.serverapi.data.event']/class[@name='LogEvent']/field[@name='level']" name="managedName">levelValue</attr>
+    <attr path="/api/package[@name='com.bugsee.library.serverapi.data.event']/class[@name='LogEvent']/field[@name='message']" name="managedName">messageValue</attr>
+</metadata>
