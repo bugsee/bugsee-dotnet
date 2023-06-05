@@ -10,9 +10,10 @@ namespace Com.Bugsee.Library
         private static bool handleTaskExceptions = true;
         private static bool isAttached = false;
         private static object syncObject = new object();
-        private static volatile bool isAndroidEnvHandledException = true;
         private static Action<object, bool>? exceptionHandlingCallback = null;
         private static Func<Exception, string>? exceptionSerializerCallback = null;
+
+        private static volatile WeakReference<Exception?> lastException = new WeakReference<Exception?>(null);
 
 
         internal static void AttachExceptionHandlers()
@@ -61,25 +62,21 @@ namespace Com.Bugsee.Library
 
         private static void OnUnhandledEnvironmentExceptionRaiser(object? sender, RaiseThrowableEventArgs e)
         {
-            isAndroidEnvHandledException = LogUnhandledException(e.Exception);
+            lastException.SetTarget(e.Exception);
+            LogUnhandledException(e.Exception);
         }
 
         private static void OnUnhandledDomainException(object sender, UnhandledExceptionEventArgs e)
         {
-            // We use "isAndroidEnvHandledException" as a guard against double
-            // reporting same exception from both handlers (in cases when
-            // they both are triggered).
-
-            if (!isAndroidEnvHandledException)
+            if (e.ExceptionObject is Exception ex)
             {
-                if (e.ExceptionObject is Exception)
+                lastException.TryGetTarget(out var lastEx);
+
+                if (lastEx == null || ex != lastEx)
                 {
-                    LogUnhandledException(e.ExceptionObject as Exception);
+                    LogUnhandledException(ex);
                 }
             }
-
-            // Reset Android environment handling flag here
-            isAndroidEnvHandledException = false;
         }
 
         private static void OnUnobservedTaskException(object? sender, UnobservedTaskExceptionEventArgs e)
