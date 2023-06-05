@@ -261,7 +261,8 @@ namespace BugseePlugin.Internals.Exceptions
                 try
                 {
                     var funcPointer = mi.MethodHandle.GetFunctionPointer();
-                    bugseeFrame.addr = funcPointer.ToInt64();
+                    // store pointer as unsigned long
+                    bugseeFrame.addr = (ulong)(funcPointer.ToInt64());
                 }
                 catch (Exception) { }
             }

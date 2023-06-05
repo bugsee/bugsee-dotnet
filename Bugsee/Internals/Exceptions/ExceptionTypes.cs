@@ -25,7 +25,7 @@ namespace BugseePlugin.Internals.Exceptions
         public int il_offset = -1;
         public int native_offset = -1;
         public string? module;
-        public long? addr;
+        public ulong? addr;
     }
 
     [Serializable]
