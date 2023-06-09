@@ -8,9 +8,9 @@ namespace BugseePlugin.Internals
     {
         static BugseeVersions() { }
 
-        public static string BugseePluginVersion { get => "1.0.0-beta.1"; }
-        public static string BugseePluginBuild { get => "edd0303"; }
-        public static string BugseeIosVersion { get => "3.6.1"; }
-        public static string BugseeAndroidVersion { get => "3.8.1"; }
+        public static string BugseePluginVersion { get => "BUGSEE_PLUGIN_VERSION"; }
+        public static string BugseePluginBuild { get => "BUGSEE_PLUGIN_BUILD"; }
+        public static string BugseeIosVersion { get => "BUGSEE_IOS_VERSION"; }
+        public static string BugseeAndroidVersion { get => "BUGSEE_ANDROID_VERSION"; }
     }
 }
