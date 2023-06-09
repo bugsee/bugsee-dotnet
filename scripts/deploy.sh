@@ -10,7 +10,7 @@ realpath() {
 
 SCRIPTS_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 SOLUTION_DIR=$(realpath "${SCRIPTS_DIR}/../")
-NUGET_DIR="${SOLUTION_DIR}/Bugsee/nupkg/"
+NUGET_DIR="${SOLUTION_DIR}/nupkg/"
 
 # switch to directory where NUPKG file is located
 cd ${NUGET_DIR}
