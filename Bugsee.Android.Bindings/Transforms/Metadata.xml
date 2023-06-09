@@ -63,7 +63,7 @@
     <remove-node path="/api/package[@name='com.bugsee.library.data']/class[@name!='IssueType' and @name!='IssueSeverity' and @name!='BugseeAppearance']" />
     <remove-node path="/api/package[@name='com.bugsee.library.feedback']/class[@name!='OnNewFeedbackListener']" />
     <remove-node path="/api/package[@name='com.bugsee.library.feedback']/interface[@name!='OnNewFeedbackListener']" />
-    <remove-node path="/api/package[@name='com.bugsee.library']/class[@name!='Bugsee' and @name!='BugseeInternalAdapter' and @name !='ExchangeNetworkEvent']" />
+    <remove-node path="/api/package[@name='com.bugsee.library']/class[@name!='Bugsee' and @name!='BugseeInternalAdapter' and @name!='ExchangeNetworkEvent' and @name!='ExceptionLoggingOptions' and @name!='ExceptionLoggingOptions.MergingRules']" />
 
     <!-- Clear 'com.bugsee.library' space -->
     <remove-node path="/api/package[@name='com.bugsee.library']/class[@name='Bugsee']/method[@name='launch' and @jni-signature='(Landroid/app/Application;Ljava/lang/String;Lcom/bugsee/library/LaunchOptions;)V']" />
