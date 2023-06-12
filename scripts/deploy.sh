@@ -15,9 +15,6 @@ NUGET_DIR="${SOLUTION_DIR}/nupkg/"
 # switch to directory where NUPKG file is located
 cd ${NUGET_DIR}
 
-# get the file name of the generated NUPKG (it must be the only NUPKG file)
-NUGET_FILE="$(find . -name '*.nupkg' | head -n 1)"
-
 if [ ${RELEASE-false} == true ]
 then
 	# Run the following command to udpate NuGet CLI to the latest version
@@ -31,12 +28,12 @@ then
 	fi
 
 	# PROD: push NUPKG to the public repository
-	nuget push *.nupkg $1 -Verbosity detailed -Source https://api.nuget.org/v3/index.json -NonInteractive
+	nuget push "*.nupkg" $1 -Verbosity detailed -Source https://api.nuget.org/v3/index.json -NonInteractive
 else
 	for file in *.nupkg;
 		do
 			# DEV: upload NUPKG to our cloud storage
 			FILE_NAME=$(basename -- "$file")
-			aws s3 --profile production cp --acl public-read "$NUGET_FILE" s3://${OUTPUT_ENDPOINT}/${FILE_NAME}
+			aws s3 --profile production cp --acl public-read "$FILE_NAME" s3://${OUTPUT_ENDPOINT}/${FILE_NAME}
 		done
 fi
