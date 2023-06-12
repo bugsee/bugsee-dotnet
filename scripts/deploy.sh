@@ -28,7 +28,7 @@ then
 	fi
 
 	# PROD: push NUPKG to the public repository
-	nuget push "*.nupkg" $1 -Verbosity detailed -Source https://api.nuget.org/v3/index.json -NonInteractive
+	dotnet nuget push "*.nupkg" -k $1 -Verbosity detailed -s https://api.nuget.org/v3/index.json
 else
 	for file in *.nupkg;
 		do
