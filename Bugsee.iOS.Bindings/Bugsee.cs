@@ -144,14 +144,22 @@ namespace BugseePlugin.iOS.Bindings
 
         private void AttachExceptionHandlers()
         {
+            ObjCRuntime.Runtime.MarshalManagedException += HandleMarshalManagedException;
             AppDomain.CurrentDomain.UnhandledException += HandleException;
             TaskScheduler.UnobservedTaskException += HandleUnobservedTask;
         }
 
         private void DetachExceptionHandlers()
         {
+            ObjCRuntime.Runtime.MarshalManagedException -= HandleMarshalManagedException;
             AppDomain.CurrentDomain.UnhandledException -= HandleException;
             TaskScheduler.UnobservedTaskException -= HandleUnobservedTask;
+        }
+
+        [SecurityCritical]
+        private void HandleMarshalManagedException(object sender, MarshalManagedExceptionEventArgs args)
+        {
+            args.ExceptionMode = ObjCRuntime.MarshalManagedExceptionMode.UnwindNativeCode;
         }
 
         [SecurityCritical]
