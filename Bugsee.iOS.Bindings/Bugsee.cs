@@ -164,7 +164,7 @@ namespace BugseePlugin.iOS.Bindings
 
             if (e.ExceptionObject is Exception ex)
             {
-                LogUnhandledException("DotnetManagedException", SerializeException(ex));
+                LogUnhandledException("DotnetManagedException", SerializeException(ex), null);
             }
         }
 
@@ -173,7 +173,7 @@ namespace BugseePlugin.iOS.Bindings
         {
             if (handleTaskExceptions)
             {
-                LogException("DotnetManagedException", SerializeException(e.Exception), null);
+                LogException("DotnetManagedException", SerializeException(e.Exception), null, null);
             }
         }
 

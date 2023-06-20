@@ -176,7 +176,7 @@ namespace BugseePlugin.Internals
                 var name = "DotnetManagedException";
                 var reason = SerializeException(e);
 
-                NativeBugsee.LogException(name, reason, null);
+                NativeBugsee.LogException(name, reason, null, null);
             }
         }
 

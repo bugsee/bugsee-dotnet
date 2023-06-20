@@ -713,30 +713,25 @@ namespace BugseePlugin.iOS.Bindings
         [Export("logError:")]
         void LogError(NSError error);
 
-        // + (void)logException:(nonnull NSException *)exception
-        [Static]
-        [Export("logException:")]
-        void LogException(NSException exception);
-
         // + (void)logException:(nonnull NSException *)exception options:(BugseeExceptionLoggingOptions *_Nullable)loggingOptions;
         [Static]
-        [Export("logException:options:")]
-        void LogException(NSException exception, [NullAllowed] BugseeExceptionLoggingOptions options);
+        [Export("logException:options:completion:")]
+        void LogException(NSException exception, [NullAllowed] BugseeExceptionLoggingOptions options, [BlockCallback][NullAllowed] BugseeLogExceptionBlockHandler completionCallback);
 
         // + (void) logException:(NSString *)name reason:(NSString*)reason options:(BugseeExceptionLoggingOptions *_Nullable)loggingOptions;
         [Static]
-        [Export("logException:reason:options:")]
-        void LogException(string name, string reason, [NullAllowed] BugseeExceptionLoggingOptions options);
+        [Export("logException:reason:options:completion:")]
+        void LogException(string name, string reason, [NullAllowed] BugseeExceptionLoggingOptions options, [BlockCallback][NullAllowed] BugseeLogExceptionBlockHandler completionCallback);
 
-        //+ (void)logUnhandledException:(nonnull NSException *)exception;
+        //+ (void)logUnhandledException:(nonnull NSException *)exception completion:(BugseeExceptionLoggingCompletionBlock _Nullable)completion;
         [Static]
-        [Export("logUnhandledException:")]
-        void LogUnhandledException(NSException exception);
+        [Export("logUnhandledException:completion:")]
+        void LogUnhandledException(NSException exception, [BlockCallback] [NullAllowed] BugseeLogExceptionBlockHandler completionCallback);
 
-        //+ (void)logUnhandledException:(nonnull NSString *)name reason:(nonnull NSString *)reason;
+        //+ (void)logUnhandledException:(nonnull NSString *)name reason:(nonnull NSString *)reason completion:(BugseeExceptionLoggingCompletionBlock _Nullable)completion;
         [Static]
-        [Export("logUnhandledException:reason:")]
-        void LogUnhandledException(string name, string reason);
+        [Export("logUnhandledException:reason:completion:")]
+        void LogUnhandledException(string name, string reason, [BlockCallback] [NullAllowed] BugseeLogExceptionBlockHandler completionCallback);
 
         // +(void)logAssert:(NSString * _Nonnull)description withLocation:(NSString * _Nonnull)location;
         [Static]
