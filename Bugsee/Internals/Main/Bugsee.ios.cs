@@ -392,6 +392,15 @@ namespace BugseePlugin.Internals
 
         #endregion
 
+        #region View hierarchy
+
+        public void CaptureViewHierarchy()
+        {
+            NativeBugsee.CaptureViewHierarchy();
+        }
+
+        #endregion
+
         #region Internal declarations
 
         private class BugseeManagedDelegate : NSObject

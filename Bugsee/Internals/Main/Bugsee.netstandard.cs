@@ -159,5 +159,10 @@ namespace BugseePlugin.Internals
         {
             throw new NotImplementedException();
         }
+
+        public void CaptureViewHierarchy()
+        {
+            throw new NotImplementedException();
+        }
     }
 }

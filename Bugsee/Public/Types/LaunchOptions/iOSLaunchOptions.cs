@@ -78,7 +78,7 @@ namespace BugseePlugin
         {
             get => (bool)this["MonitorBluetoothStatus"]!;
             set => this["MonitorBluetoothStatus"] = value;
-        }        
+        }
 
         /// <summary>
         /// Defines the style which is used in Bugsee reporting UI
@@ -105,6 +105,16 @@ namespace BugseePlugin
                     SetValueWithoutDefault("BugseeStyle", newValue);
                 }
             }
+        }
+
+        /// <summary>
+        /// Controls whether video inside AVPlayerLayer and within
+        /// separate windows is captured. May incur a slight
+        /// performance penalty. Disabled by default.
+        /// </summary>
+        public bool CaptureAVPlayer {
+            get => (bool)this["CaptureAVPlayer"]!;
+            set => this["CaptureAVPlayer"] = value;
         }
     }
 }

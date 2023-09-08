@@ -875,6 +875,11 @@ namespace BugseePlugin.iOS.Bindings
         [Export("hideKeyboard:")]
         void HideKeyboard(bool isHidden);
 
+        // + (void) captureViewHierarchy;
+        [Static]
+        [Export("captureViewHierarchy")]
+        void CaptureViewHierarchy();
+
         // +(BugseeTheme * _Nonnull)appearance;
         [Static]
         [Export("appearance")]

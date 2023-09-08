@@ -247,5 +247,11 @@ namespace BugseePlugin
         bool HandleTaskExceptions { get; set; }
 
         #endregion
+
+        #region View hierarchy
+
+        void CaptureViewHierarchy();
+
+        #endregion
     }
 }

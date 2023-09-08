@@ -350,5 +350,13 @@ namespace BugseePlugin
         {
             bugseeImpl.SetKeyboardVisibility(isVisible);
         }
+
+        /// <summary>
+        /// Captures view hierarchy currently displayed on the screen
+        /// </summary>
+        public static void CaptureViewHierarchy()
+        {
+            bugseeImpl.CaptureViewHierarchy();
+        }
     }
 }

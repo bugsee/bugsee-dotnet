@@ -19,8 +19,6 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Bugsee", "Bugsee\Bugsee.csp
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Bugsee.Symbols.Tool", "Bugsee.Symbols.Tool\Bugsee.Symbols.Tool.csproj", "{251B08FF-B786-4BF7-A5F2-9A9DC025B771}"
 EndProject
-Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "TestApps", "TestApps", "{E9BC43CF-219F-478C-A27B-FB8A19985532}"
-EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
