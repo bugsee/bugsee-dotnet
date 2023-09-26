@@ -263,4 +263,23 @@ namespace BugseePlugin
         /// </summary>
         V3 = 3
     }
+
+    public enum BugseeAndroidVideoQuality : int
+    {
+        /// <summary>
+        /// Default video quality suitable for most scenarios. The resulting video is
+        /// encoded into container with resolution of up to 640x640
+        /// </summary>
+        Default = 0,
+        /// <summary>
+        /// Suitable for visual contents with medium original resolution (up to 2K pixels).
+        /// The resulting video is encoded into container with resolution of up to 960x960
+        /// </summary>
+        Medium = 1,
+        /// <summary>
+        /// Suitable for visual contents with high original resolution (more than 2K pixels).
+        /// The resulting video is encoded into container with resolution of up to 1280x1280
+        /// </summary>
+        High = 2
+    }
 }

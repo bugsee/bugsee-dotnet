@@ -25,7 +25,8 @@ namespace BugseePlugin
             base.SetDefaults();
 
             NotificationBarTrigger = true;
-            VideoMode = BugseeAndroidVideoMode.V1;
+            VideoMode = BugseeAndroidVideoMode.V3;
+            VideoQuality = BugseeAndroidVideoQuality.Default;
             ServiceMode = false;
             LogLevel = BugseeLogLevel.Verbose;
             NetworkResponseReadAhead = false;
@@ -90,6 +91,15 @@ namespace BugseePlugin
         {
             get => (BugseeLogLevel)(int)this["LogLevel"]!;
             set => this["LogLevel"] = (int)value;
+        }
+
+        /// <summary>
+        /// Gets or sets the video quality of the final encoded video
+        /// </summary>
+        public BugseeAndroidVideoQuality VideoQuality
+        {
+            get => (BugseeAndroidVideoQuality)(int)this["VideoQuality"]!;
+            set => this["VideoQuality"] = (int)value;
         }
 
         /// <summary>
