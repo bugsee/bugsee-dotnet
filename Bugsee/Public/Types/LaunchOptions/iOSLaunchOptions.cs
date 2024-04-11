@@ -24,6 +24,7 @@ namespace BugseePlugin
         {
             base.SetDefaults();
 
+            MonitorDiskSpace = false;
             ScreenshotToReport = true;
             KillDetection = false;
             MonitorBluetoothStatus = false;
@@ -48,7 +49,18 @@ namespace BugseePlugin
         public static BugseeLaunchOptions GetDefaultOptions()
         {
             return new IOSLaunchOptions();
-        }        
+        }
+
+        /// <summary>
+        /// Controls whether Bugsee should monitor disk space. Disabled by default
+        /// due to the privacy restrictions.
+        /// </summary>
+        /// <value><c>true</c> to enable; otherwise, <c>false</c>.</value>
+        public bool MonitorDiskSpace
+        {
+            get => (bool)this["MonitorDiskSpace"]!;
+            set => this["MonitorDiskSpace"] = value;
+        }
 
         /// <summary>
         /// Screenshot key to trigger report
