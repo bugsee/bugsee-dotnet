@@ -14,6 +14,13 @@ else
     sed -e "s/BUGSEE_PLUGIN_VERSION=\"[^\"]+\"/BUGSEE_PLUGIN_VERSION=\"$1\"/" -i ./version.txt
 fi
 
+source ./version.txt
+
+if [[ "$1" != "$BUGSEE_PLUGIN_VERSION" ]]; then
+  echo "Failed to update version file"
+  exit 1
+fi
+
 # Create release commit
 git add ./version.txt
 git commit -m "Release: Bump version to $1"
