@@ -17,8 +17,8 @@ fi
 # Create release commit
 git add ./version.txt
 git commit -m "Release: Bump version to $1"
-git push origin HEAD:/refs/for/$CURRENT_BRANCH
+git push origin HEAD:refs/for/$CURRENT_BRANCH
 
 # Create release tag
-git tag -a v$1 -m "Release: $1"
-git push origin v$1 HEAD:refs/heads/$CURRENT_BRANCH
+git tag v$1
+git push origin v$1
