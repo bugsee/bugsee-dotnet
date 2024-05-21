@@ -41,6 +41,26 @@ namespace BugseePlugin.Internals
 
         #region Manipulation
 
+        public void Launch(string appToken, Activity startActivity, IBugseeLaunchOptions? options = null)
+        {
+            if (startActivity == null) {
+                Launch(appToken, options);
+            }
+
+            var serializedOptions = InitAndTransformOptionsInternal(options, AndroidLaunchOptions.GetDefaultOptions());
+
+            NativeBugsee.Launch(startActivity, appToken, Utils.ToJavaObjectsDictinary(serializedOptions));
+
+            if (lastLaunchOptions?.CrashReport != false)
+            {
+                NativeBugsee.AttachExceptionHandlers();
+            }
+            else
+            {
+                NativeBugsee.DetachExceptionHandlers();
+            }
+        }
+
 
         public void Launch(string appToken, IBugseeLaunchOptions? options = null)
         {
