@@ -116,6 +116,26 @@ namespace BugseePlugin
         }
 
         /// <summary>
+        /// Launch Bugsee with context provider, application token and launch options. Use this method if you
+        /// launch Bugsee from a non-application startup sequence (e.g. from already running Android activity).
+        /// <para>
+        /// Specifically for Android, you can use this method to provide an Activity as a context (current
+        /// activity must be returned as the result of executing contextProvider), if you launch
+        /// Bugsee after some user interaction within already running Activity.
+        /// </para>
+        /// <para>
+        /// On iOS, this method variant falls back to the default Launch method.
+        /// </para>
+        /// </summary>
+        /// <param name="contextProvider"></param>
+        /// <param name="appToken"></param>
+        /// <param name="options"></param>
+        public static void Launch(BugseeLaunchContextProviderHandler contextProvider, string appToken, IBugseeLaunchOptions? options = null)
+        {
+            bugseeImpl.Launch(contextProvider, appToken, options);
+        }
+
+        /// <summary>
         /// Launch Bugsee with provided application token and launch options.
         /// </summary>
         /// <param name="appToken">Application token</param>

@@ -45,6 +45,11 @@ namespace BugseePlugin.Internals
 
         #region Manipulation
 
+        public void Launch(BugseeLaunchContextProviderHandler contextProvider, string appToken, IBugseeLaunchOptions? options = null)
+        {
+            Launch(appToken, options);
+        }
+
         public void Launch(string appToken, IBugseeLaunchOptions? options = null)
         {
             if (NativeBugsee.SharedInstance != null)

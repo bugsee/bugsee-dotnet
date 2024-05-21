@@ -55,6 +55,11 @@ namespace BugseePlugin.Internals
             throw new NotImplementedException();
         }
 
+        public void Launch(BugseeLaunchContextProviderHandler contextProvider, string appToken, IBugseeLaunchOptions? options = null)
+        {
+            throw new NotImplementedException();
+        }
+
         public void Launch(string appToken, IBugseeLaunchOptions? options = null)
         {
             throw new NotImplementedException();

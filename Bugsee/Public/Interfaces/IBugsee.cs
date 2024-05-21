@@ -19,6 +19,13 @@ namespace BugseePlugin
         /// <param name="options">Launch options. Provide IOSLaunchOptions instance for iOS app and AndroidLaunchOptions for Android app.</param>
         void Launch(string appToken, IBugseeLaunchOptions? options = null);
         /// <summary>
+        /// Launch Bugsee with the context provider, application token and launch options.
+        /// </summary>
+        /// <param name="contextProvider"></param>
+        /// <param name="appToken"></param>
+        /// <param name="options"></param>
+        void Launch(BugseeLaunchContextProviderHandler contextProvider, string appToken, IBugseeLaunchOptions? options = null);
+        /// <summary>
         /// Stop video recording.
         /// </summary>
         void Pause();

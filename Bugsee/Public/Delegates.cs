@@ -42,6 +42,14 @@ namespace BugseePlugin
     public delegate void BugseeLifecycleEventHandler(BugseeLifecycleEventType eventType);
 
     /// <summary>
+    /// Handler which is used to provide the launch context for Bugsee. This
+    /// is usually used for Android to provide Activity or Application as
+    /// the context.
+    /// </summary>
+    /// <returns></returns>
+    public delegate Object BugseeLaunchContextProviderHandler();
+
+    /// <summary>
     /// Used to notify listeners about network request/response data availablity
     /// </summary>
     internal delegate void BugseeNetworkEventBodyCapturedHandler(bool isOverflowed, byte[]? data, long totalLength);
