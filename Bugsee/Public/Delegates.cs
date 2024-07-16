@@ -50,6 +50,12 @@ namespace BugseePlugin
     public delegate Object BugseeLaunchContextProviderHandler();
 
     /// <summary>
+    /// 
+    /// </summary>
+    /// <param name="success"></param>
+    public delegate void CollectedDataDeletionEventHandler(bool success);
+
+    /// <summary>
     /// Used to notify listeners about network request/response data availablity
     /// </summary>
     internal delegate void BugseeNetworkEventBodyCapturedHandler(bool isOverflowed, byte[]? data, long totalLength);

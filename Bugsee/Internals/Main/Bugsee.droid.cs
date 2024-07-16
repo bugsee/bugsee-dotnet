@@ -44,7 +44,8 @@ namespace BugseePlugin.Internals
         public void Launch(BugseeLaunchContextProviderHandler contextProvider, string appToken, IBugseeLaunchOptions? options = null)
         {
             var context = contextProvider?.Invoke();
-            if (context == null) {
+            if (context == null)
+            {
                 Launch(appToken, options);
             }
 
@@ -98,6 +99,16 @@ namespace BugseePlugin.Internals
         {
             var serializedOptions = InitAndTransformOptionsInternal(options ?? lastLaunchOptions, AndroidLaunchOptions.GetDefaultOptions());
             NativeBugsee.Relaunch(Utils.ToJavaObjectsDictinary(serializedOptions));
+        }
+
+        public Task<bool> DeleteCollectedDataOnDevice()
+        {
+            var t = new TaskCompletionSource<bool>();
+            NativeBugsee.DeleteCollectedDataOnDevice(new InternalDataDeletionListener((success) =>
+            {
+                t.SetResult(success);
+            }));
+            return t.Task;
         }
 
         public void Pause()
@@ -540,7 +551,8 @@ namespace BugseePlugin.Internals
                     try
                     {
                         var managedEvent = Utils.FromNativeNetworkEvent(netEvent);
-                        userHandler.Invoke(managedEvent, (IBugseeNetworkEvent filteredEvent) => {
+                        userHandler.Invoke(managedEvent, (IBugseeNetworkEvent filteredEvent) =>
+                        {
                             if (filteredEvent != null)
                             {
                                 netEvent.Url = filteredEvent.Url;
@@ -563,6 +575,21 @@ namespace BugseePlugin.Internals
             }
         }
 
-        #endregion
+        private sealed class InternalDataDeletionListener : Java.Lang.Object, Com.Bugsee.Library.Data.ICollectedDataDeletionEventListener
+        {
+            private CollectedDataDeletionEventHandler userHandler;
+
+            internal InternalDataDeletionListener(CollectedDataDeletionEventHandler handler)
+            {
+                userHandler = handler;
+            }
+
+            public void OnDataDeleted(bool p0)
+            {
+                userHandler?.Invoke(p0);
+            }
+
+            #endregion
+        }
     }
 }

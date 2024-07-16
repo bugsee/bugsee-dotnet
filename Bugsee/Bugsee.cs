@@ -165,6 +165,15 @@ namespace BugseePlugin
         }
 
         /// <summary>
+        /// Delete all the collected data stored in the files on the disk. Recording must
+        /// be stopped via <code>Stop()</code> before calling this method.
+        /// </summary>
+        public static Task<bool> DeleteCollectedDataOnDevice()
+        {
+            return bugseeImpl.DeleteCollectedDataOnDevice();
+        }
+
+        /// <summary>
         /// Log specified message. It will be available in "Console" tab in Bugsee dashboard.
         /// </summary>
         /// <param name="message">Message to log</param>

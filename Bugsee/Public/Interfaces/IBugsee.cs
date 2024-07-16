@@ -46,6 +46,12 @@ namespace BugseePlugin
         /// <param name="options">Options.</param>
         void Relaunch(IBugseeLaunchOptions options);
 
+        /// <summary>
+        /// Delete all the collected data stored in the files on the disk. Recording must
+        /// be stopped via <code>Stop()</code> before calling this method.
+        /// </summary>
+        Task<bool> DeleteCollectedDataOnDevice();
+
         #endregion
 
         #region Reporting

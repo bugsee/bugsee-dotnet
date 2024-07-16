@@ -121,6 +121,9 @@ namespace BugseePlugin.iOS.Bindings
     internal delegate void BugseeStartedBlockHandler(bool success);
 
     [Internal]
+    internal delegate void BugseeDataDeletionBlockHandler(bool success);
+
+    [Internal]
     internal delegate void BugseeLogExceptionBlockHandler();
 
     [Internal]
@@ -652,6 +655,11 @@ namespace BugseePlugin.iOS.Bindings
         [Static]
         [Export("stop:")]
         void StopInternal([BlockCallback][NullAllowed] BugseeStopBlockHandler stopCallback);
+
+        // + (void)deleteCollectedDataOnDevice:(void (^ _Nullable)(BOOL success))completion;
+        [Static]
+        [Export("deleteCollectedDataOnDevice:")]
+        void DeleteCollectedDataOnDevice([BlockCallback][NullAllowed] BugseeDataDeletionBlockHandler deletionCallback);
 
         // +(void)showReportController;
         [Static]

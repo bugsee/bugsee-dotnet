@@ -155,6 +155,11 @@ namespace BugseePlugin.Internals
             throw new NotImplementedException();
         }
 
+        public Task<bool> DeleteCollectedDataOnDevice()
+        {
+            throw new NotImplementedException();
+        }
+
         public void Trace(string name, object value)
         {
             throw new NotImplementedException();

@@ -72,6 +72,15 @@ namespace BugseePlugin.Internals
             NativeBugsee.SharedInstance?.Relaunch(serializedOptions);
         }
 
+        public Task<bool> DeleteCollectedDataOnDevice()
+        {
+            var t = new TaskCompletionSource<bool>();
+
+            NativeBugsee.DeleteCollectedDataOnDevice((success) => t.SetResult(success));
+
+            return t.Task;
+        }
+
         public void Pause()
         {
             NativeBugsee.Pause();
