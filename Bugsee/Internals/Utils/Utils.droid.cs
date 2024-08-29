@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Net;
 // using System.Runtime.Remoting.Messaging;
 using JL = Java.Lang;
+using NativeAttachments = Com.Bugsee.Library.Attachment;
 using System.Text;
 using System.Collections.Specialized;
 using NativeData = Com.Bugsee.Library.Data;
@@ -335,10 +336,10 @@ namespace BugseePlugin.Internals
             return nativeSeverity!;
         }
 
-        internal static BugseeSeverityLevel FromNativeSeverity(NativeData.IssueSeverity nativeSeverity)
+        internal static BugseeSeverityLevel FromNativeSeverity(NativeData.IssueSeverity? nativeSeverity)
         {
             // TODO: Validate .Name() result. Not sure it returns the right thing
-            if (nativeSeverity.Name() == "VeryLow")
+            if (nativeSeverity == null || nativeSeverity.Name() == "VeryLow")
                 return BugseeSeverityLevel.Low;
 
             return (BugseeSeverityLevel)Enum.Parse(typeof(BugseeSeverityLevel), nativeSeverity.Name());
@@ -430,6 +431,39 @@ namespace BugseePlugin.Internals
                 Timestamp = DateTime.Now.Ticks,
                 IsFiltered = false
             };
+        }
+
+        internal static Com.Bugsee.Library.Attachment.CustomAttachment? ToNativeAttachment(IBugseeAttachment managedAttachment)
+        {
+            NativeAttachments.CustomAttachment? nativeAttachment = null;
+
+            if (managedAttachment.DataBytes != null)
+            {
+                nativeAttachment = NativeAttachments.CustomAttachment.FromDataBytes(managedAttachment.DataBytes);
+            }
+            else if (!string.IsNullOrEmpty(managedAttachment.DataPath))
+            {
+                nativeAttachment = NativeAttachments.CustomAttachment.FromDataFilePath(managedAttachment.DataPath);
+                nativeAttachment?.SetFileName(managedAttachment.DataPath);
+            }
+            else if (!string.IsNullOrEmpty(managedAttachment.DataString))
+            {
+                nativeAttachment = NativeAttachments.CustomAttachment.FromDataString(managedAttachment.DataString);
+            }
+
+            if (nativeAttachment != null)
+            {
+                nativeAttachment.Name = managedAttachment.Name;
+
+                if (!string.IsNullOrEmpty(managedAttachment.FileName))
+                {
+                    nativeAttachment.SetFileName(managedAttachment.FileName);
+                }
+
+                return nativeAttachment;
+            }
+
+            return null;
         }
     }
 }

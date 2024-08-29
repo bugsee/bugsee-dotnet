@@ -317,6 +317,25 @@ namespace BugseePlugin
         }
 
         /// <summary>
+        /// Triggers bug report creation. The created report object can be modified
+        /// before uploading it to the server via Upload().
+        /// </summary>
+        /// <param name="reportCreationHandler"></param>
+        public static void CreateReport(BugseeExtendedReportCreationHandler reportCreationHandler)
+        {
+            bugseeImpl.CreateReport(reportCreationHandler);
+        }
+
+        /// <summary>
+        /// Uploads the specified report to the server.
+        /// </summary>
+        /// <param name="report"></param>
+        public static void Upload(IBugseeExtendedReport report)
+        {
+            bugseeImpl.Upload(report);
+        }
+
+        /// <summary>
         /// Provides special implementation of HttpMessageHandler that allows Bugsee
         /// to capture all passing network requests.
         /// </summary>

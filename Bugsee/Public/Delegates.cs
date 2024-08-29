@@ -56,6 +56,12 @@ namespace BugseePlugin
     public delegate void CollectedDataDeletionEventHandler(bool success);
 
     /// <summary>
+    /// Handler which is used as the callback for the bug report creation.
+    /// </summary>
+    /// <param name="report"></param>
+    public delegate void BugseeExtendedReportCreationHandler(IBugseeExtendedReport? report);
+
+    /// <summary>
     /// Used to notify listeners about network request/response data availablity
     /// </summary>
     internal delegate void BugseeNetworkEventBodyCapturedHandler(bool isOverflowed, byte[]? data, long totalLength);

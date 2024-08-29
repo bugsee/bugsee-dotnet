@@ -75,6 +75,7 @@ namespace BugseePlugin
             ReportDescriptionRequired = false;
             ReportEmailRequired = false;
             ScreenshotEnabled = true;
+            DetectAppExit = false;
         }
 
         /// <summary>
@@ -380,6 +381,17 @@ namespace BugseePlugin
         {
             get => (bool)this["ReportEmailRequired"]!;
             set => this["ReportEmailRequired"] = value;
+        }
+
+        /// <summary>
+        /// Detect any application process termination (i.e. user unloads an app, system
+        /// terminates process, etc.) and report it as an error with "BugseeAppExit" domain.
+        /// </summary>
+        /// <value><c>true</c> to enable; otherwise, <c>false</c>.</value>
+        public bool DetectAppExit
+        {
+            get => (bool)this["DetectAppExit"]!;
+            set => this["DetectAppExit"] = value;
         }
     }
 }

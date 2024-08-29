@@ -127,6 +127,10 @@ namespace BugseePlugin.iOS.Bindings
     internal delegate void BugseeLogExceptionBlockHandler();
 
     [Internal]
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    internal delegate void BugseeReportCreationHandler(IntPtr reportPtr);
+
+    [Internal]
     [Static]
     internal partial interface Constants
     {
@@ -295,6 +299,30 @@ namespace BugseePlugin.iOS.Bindings
         // @property (nonatomic) BugseeSeverityLevel severity;
         [Export("severity", ArgumentSemantic.Assign)]
         BugseeSeverityLevel Severity { get; set; }
+    }
+
+    [Internal]
+    [BaseType(typeof(NSObject))]
+    internal interface BugseeExtendedReport {
+        [Export("summary", ArgumentSemantic.Strong)]
+        string Summary { get; set; }
+
+        [Export("description", ArgumentSemantic.Strong)]
+        string Description { get; set; }
+
+        [Export("labels", ArgumentSemantic.Strong)]
+        NSArray Labels { get; set; }
+
+        [Export("attributes", ArgumentSemantic.Strong)]
+        NSDictionary Attributes { get; set; }
+
+        [Export("severity", ArgumentSemantic.Strong)]
+        BugseeSeverityLevel Severity { get; set; }
+
+        // - (void)setAttribute:(NSString *_Nonnull)key withValue:(id _Nonnull)value NS_SWIFT_NAME(setAttribute(_:value:));
+        [Export("setAttribute:withValue:")]
+        void SetAttribute(string key, NSObject value);
+
     }
 
     // @interface BugseeNetworkEvent : NSObject
@@ -715,6 +743,14 @@ namespace BugseePlugin.iOS.Bindings
         [Static]
         [Export("uploadWithSummary:description:severity:")]
         void UploadWithSummary(string summary, string descr, BugseeSeverityLevel severity);
+
+        [Static]
+        [Export("createReportWithCompletion:")]
+        void CreateReport([BlockCallback][NullAllowed] BugseeReportCreationHandler completionCallback);
+
+        [Static]
+        [Export("uploadReport:")]
+        void UploadReport(BugseeExtendedReport report);
 
         // +(void)logError:(NSError * _Nonnull)error;
         [Static]

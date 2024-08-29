@@ -72,6 +72,19 @@ namespace BugseePlugin
         /// <param name="severity">Report severity</param>
         void Upload(string summary = "", string description = "", BugseeSeverityLevel? severity = null);
 
+        /// <summary>
+        /// Triggers bug report creation. The created report object can be modified
+        /// before uploading it to the server via Upload().
+        /// </summary>
+        /// <param name="reportCreationHandler"></param>
+        void CreateReport(BugseeExtendedReportCreationHandler reportCreationHandler);
+
+        /// <summary>
+        /// Uploads the specified report to the server.
+        /// </summary>
+        /// <param name="report"></param>
+        void Upload(IBugseeExtendedReport report);
+
         #endregion
 
         #region Privacy

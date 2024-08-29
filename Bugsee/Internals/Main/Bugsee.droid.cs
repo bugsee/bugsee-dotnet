@@ -292,6 +292,21 @@ namespace BugseePlugin.Internals
             NativeBugsee.Upload(summary, description, Utils.ToNativeSeverity(targetSeverity));
         }
 
+        public void CreateReport(BugseeExtendedReportCreationHandler reportCreationHandler)
+        {
+            NativeBugsee.CreateReport(new InternalCreateReportListener(reportCreationHandler));
+        }
+
+        public void Upload(IBugseeExtendedReport report)
+        {
+            if (report is ExtendedReport extendedReport) {
+                var nativeReport = extendedReport.ToNative();
+                if (nativeReport != null) {
+                    NativeBugsee.Upload(nativeReport);
+                }
+            }
+        }
+
         #endregion
 
         #region Feedback
@@ -371,6 +386,35 @@ namespace BugseePlugin.Internals
         #endregion
 
         #region Internal declarations
+
+        private sealed class InternalCreateReportListener : Java.Lang.Object, Com.Bugsee.Library.Bugsee.IExtendedReportCreatedListener
+        {
+            private readonly BugseeExtendedReportCreationHandler reportHandler;
+
+            public InternalCreateReportListener(BugseeExtendedReportCreationHandler handler)
+            {
+                reportHandler = handler;
+            }
+
+            public void OnCreated(NativeAttachments.ExtendedReport? report)
+            {
+                ExtendedReport? extendedReport = null;
+
+                if (report != null)
+                {
+                    extendedReport = new ExtendedReport
+                    {
+                        NativeObject = report,
+                        Summary = report.Summary,
+                        Description = report.Description,
+                        // Screenshot = report.Screenshot?.ToBitmap(),
+                        Severity = Utils.FromNativeSeverity(report?.Severity)
+                    };
+                }
+
+                reportHandler(extendedReport);
+            }
+        }
 
         private sealed class InternalLogFilter : Java.Lang.Object, NativeLogs.ILogFilter
         {
@@ -474,31 +518,9 @@ namespace BugseePlugin.Internals
 
                     foreach (BugseeAttachment managedAttachment in managedAttachments)
                     {
-                        NativeAttachments.CustomAttachment? nativeAttachment = null;
-
-                        if (managedAttachment.DataBytes != null)
-                        {
-                            nativeAttachment = NativeAttachments.CustomAttachment.FromDataBytes(managedAttachment.DataBytes);
-                        }
-                        else if (!string.IsNullOrEmpty(managedAttachment.DataPath))
-                        {
-                            nativeAttachment = NativeAttachments.CustomAttachment.FromDataFilePath(managedAttachment.DataPath);
-                            nativeAttachment?.SetFileName(managedAttachment.DataPath);
-                        }
-                        else if (!string.IsNullOrEmpty(managedAttachment.DataString))
-                        {
-                            nativeAttachment = NativeAttachments.CustomAttachment.FromDataString(managedAttachment.DataString);
-                        }
-
+                        var nativeAttachment = Utils.ToNativeAttachment(managedAttachment);
                         if (nativeAttachment != null)
                         {
-                            nativeAttachment.Name = managedAttachment.Name;
-
-                            if (!string.IsNullOrEmpty(managedAttachment.FileName))
-                            {
-                                nativeAttachment.SetFileName(managedAttachment.FileName);
-                            }
-
                             nativeAttachments.Add(nativeAttachment);
                         }
                     }

@@ -68,7 +68,7 @@
     <!-- Clear 'com.bugsee.library' space -->
     <remove-node path="/api/package[@name='com.bugsee.library']/class[@name='Bugsee']/method[@name='launch' and @jni-signature='(Landroid/app/Application;Ljava/lang/String;Lcom/bugsee/library/LaunchOptions;)V']" />
     <remove-node path="/api/package[@name='com.bugsee.library']/class[@name='Bugsee']/method[@name='relaunch' and @jni-signature='(Lcom/bugsee/library/LaunchOptions;)V']" />
-    <remove-node path="/api/package[@name='com.bugsee.library']/interface[@name!='123']" />
+    <!-- <remove-node path="/api/package[@name='com.bugsee.library']/interface[@name!='IExtendedReportCreatedListener']" />  -->
 
     <!-- Hide field which we can't find the type for (need to be fixed) -->
     <remove-node path="/api/package[@name='com.bugsee.library.serverapi.data.event']/class[@name='NetworkEvent']/field[@name='custom']" />

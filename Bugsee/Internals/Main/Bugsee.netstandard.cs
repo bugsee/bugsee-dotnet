@@ -170,6 +170,16 @@ namespace BugseePlugin.Internals
             throw new NotImplementedException();
         }
 
+        public void CreateReport(BugseeExtendedReportCreationHandler reportCreationHandler)
+        {
+            throw new NotImplementedException();
+        }
+
+        public void Upload(IBugseeExtendedReport report)
+        {
+            throw new NotImplementedException();
+        }
+
         public void CaptureViewHierarchy()
         {
             throw new NotImplementedException();

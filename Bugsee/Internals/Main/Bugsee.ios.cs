@@ -282,6 +282,42 @@ namespace BugseePlugin.Internals
             NativeBugsee.ShowReportControllerWithSummary(summary, description, (BugseePlugin.iOS.Bindings.BugseeSeverityLevel)targetSeverity);
         }
 
+        public void CreateReport(BugseeExtendedReportCreationHandler reportCreationHandler)
+        {
+            NativeBugsee.CreateReport((nativeReportPtr) => {
+                var nativeReportRaw = ObjCRuntime.Runtime.GetNSObject(nativeReportPtr);
+                if (nativeReportRaw == null)
+                    return;
+
+                if (nativeReportRaw is not Bindings.BugseeExtendedReport nativeReport)
+                    return;
+
+                var report = new ExtendedReport
+                {
+                    NativeObject = nativeReport,
+
+                    Summary = nativeReport.Summary,
+                    Description = nativeReport.Description,
+                    Severity = (BugseeSeverityLevel)nativeReport.Severity
+                };
+
+                // report.Screenshot = nativeReport.Screenshot?.ToBitmap();
+                reportCreationHandler(report);
+            });
+        }
+
+        public void Upload(IBugseeExtendedReport report)
+        {
+            if (report is ExtendedReport extendedReport)
+            {
+                var nativeReport = extendedReport.ToNative();
+                if (nativeReport != null)
+                {
+                    NativeBugsee.UploadReport(nativeReport);
+                }
+            }
+        }
+
         #endregion
 
         #region Feedback
