@@ -12,7 +12,7 @@
 		<!-- Do not warn about missing XML comment -->
 		<NoWarn>$(NoWarn);1591</NoWarn>
 	
-		<Copyright>Copyright 2023 (c) Bugsee, Inc</Copyright>
+		<Copyright>Copyright 2024 (c) Bugsee, Inc</Copyright>
 		<Owners>Bugsee Inc</Owners>
 		<Title>Bugsee for .NET</Title>
 		<PackageProjectUrl>https://www.bugsee.com</PackageProjectUrl>
