@@ -29,6 +29,8 @@ namespace BugseePlugin
             KillDetection = false;
             MonitorBluetoothStatus = false;
             Style = BugseeIosVisualStyle.Default;
+            CaptureOSLogs = false;
+            CaptureAVPlayer = false;
         }
 
         /// <summary>
@@ -90,6 +92,18 @@ namespace BugseePlugin
         {
             get => (bool)this["MonitorBluetoothStatus"]!;
             set => this["MonitorBluetoothStatus"] = value;
+        }
+
+        /// <summary>
+        /// Controls whether OSLog messages are captured. Disabled by
+        /// default. Note that OSLog capturing incurs a performance
+        /// slight penalty, thus, please measure the impact for your
+        /// specific use case.
+        /// </summary>
+        public bool CaptureOSLogs
+        {
+            get => (bool)this["CaptureOSLogs"]!;
+            set => this["CaptureOSLogs"] = value;
         }
 
         /// <summary>
