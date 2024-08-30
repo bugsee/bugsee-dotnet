@@ -10,6 +10,7 @@ using NativeAttachments = Com.Bugsee.Library.Attachment;
 using NativeLifecycle = Com.Bugsee.Library.Lifecycle;
 using NativeNetwork = Com.Bugsee.Library.Network;
 using Com.Bugsee.Library.Network;
+using System.IO;
 
 namespace BugseePlugin.Internals
 {
@@ -402,12 +403,24 @@ namespace BugseePlugin.Internals
 
                 if (report != null)
                 {
+                    byte[]? screenshotBytes = null;
+                    
+                    if (report.Screenshot != null) {
+                        try {
+                            using var ms = new MemoryStream();
+                            report.Screenshot.Compress(Android.Graphics.Bitmap.CompressFormat.Png, 100, ms);
+                            screenshotBytes = ms.ToArray();
+                        } catch (Exception) {
+                            // At least, this may throw OOM exception
+                        }
+                    }
+
                     extendedReport = new ExtendedReport
                     {
                         NativeObject = report,
                         Summary = report.Summary,
                         Description = report.Description,
-                        // Screenshot = report.Screenshot?.ToBitmap(),
+                        ScreenshotData = screenshotBytes,
                         Severity = Utils.FromNativeSeverity(report?.Severity)
                     };
                 }

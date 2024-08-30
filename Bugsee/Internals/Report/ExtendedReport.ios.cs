@@ -1,21 +1,31 @@
 using System;
 using System.Linq;
 using Foundation;
+using UIKit;
+using NativeBindings = BugseePlugin.iOS.Bindings;
 
 namespace BugseePlugin.Internals
 {
     internal sealed partial class ExtendedReport : IBugseeExtendedReport
     {
-        internal BugseePlugin.iOS.Bindings.BugseeExtendedReport ToNative()
+        internal NativeBindings.BugseeExtendedReport ToNative()
         {
-            if (NativeObject is BugseePlugin.iOS.Bindings.BugseeExtendedReport nativeReport)
+            if (NativeObject is NativeBindings.BugseeExtendedReport nativeReport)
             {
-                nativeReport.Summary = Summary ?? "";
-                nativeReport.Description = Description ?? "";
                 nativeReport.Labels = NSArray.FromStrings(Labels?.ToArray() ?? new string[0]);
 
-                // TODO: Add Screenshot conversion
-                // nativeReport.Screenshot = Screenshot?.ToNative();
+                nativeReport.SetSummary(Summary ?? "");
+                nativeReport.SetDescription(Description ?? "");
+                nativeReport.SetSeverity((NativeBindings.BugseeSeverityLevel)Severity);
+
+                if (ScreenshotData != null) {
+                    try {
+                        UIImage? screenshot = UIImage.LoadFromData(NSData.FromArray(ScreenshotData));
+                        nativeReport.SetScreenshot(screenshot);
+                    } catch (Exception) {
+                        // Ignore
+                    }
+                }
 
                 Attributes?.Keys.ToList().ForEach(key =>
                 {

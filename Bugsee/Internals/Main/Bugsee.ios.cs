@@ -292,13 +292,26 @@ namespace BugseePlugin.Internals
                 if (nativeReportRaw is not Bindings.BugseeExtendedReport nativeReport)
                     return;
 
+                byte[]? screenshotBytes = null;
+
+                if (nativeReport.Screenshot != null)
+                {
+                    try
+                    {
+                        screenshotBytes = nativeReport.Screenshot.AsPNG().ToArray();
+                    } catch (Exception) {
+                       // At least it can throw OOM exception
+                    }
+                }
+
                 var report = new ExtendedReport
                 {
                     NativeObject = nativeReport,
 
                     Summary = nativeReport.Summary,
-                    Description = nativeReport.Description,
-                    Severity = (BugseeSeverityLevel)nativeReport.Severity
+                    Description = nativeReport.ReportDescription,
+                    Severity = (BugseeSeverityLevel)nativeReport.Severity,
+                    ScreenshotData = screenshotBytes
                 };
 
                 // report.Screenshot = nativeReport.Screenshot?.ToBitmap();

@@ -14,8 +14,15 @@ namespace BugseePlugin.Internals
                 nativeReport.SetSeverity(Utils.ToNativeSeverity(Severity));
                 nativeReport.Labels = Labels?.ToList() ?? new System.Collections.Generic.List<string>();
 
-                // TODO: Add Screenshot conversion
-                // nativeReport.Screenshot = Screenshot?;
+                if (ScreenshotData != null) {
+                    try
+                    {
+                        nativeReport.Screenshot = Android.Graphics.BitmapFactory.DecodeByteArray(ScreenshotData, 0, ScreenshotData.Length);
+                    }
+                    catch (Exception) {
+                        // Ignore
+                    }
+                }
 
                 Attributes?.Keys.ToList().ForEach(key =>
                 {

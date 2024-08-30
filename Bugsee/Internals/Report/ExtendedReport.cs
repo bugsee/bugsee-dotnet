@@ -10,7 +10,7 @@ namespace BugseePlugin.Internals
 
         public string? Summary { get; set; }
         public string? Description { get; set; }
-        // public Bitmap? Screenshot { get; set; }
+        public byte[]? ScreenshotData { get; set; }
         public IDictionary<string, object>? Attributes { get; set; }
         public IList<string>? Labels { get; set; }
         public IList<IBugseeAttachment>? Attachments { get; set; }

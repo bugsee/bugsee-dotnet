@@ -305,23 +305,42 @@ namespace BugseePlugin.iOS.Bindings
     [BaseType(typeof(NSObject))]
     internal interface BugseeExtendedReport {
         [Export("summary", ArgumentSemantic.Strong)]
-        string Summary { get; set; }
+        string Summary { get; }
 
-        [Export("description", ArgumentSemantic.Strong)]
-        string Description { get; set; }
+        [Export("reportDescription", ArgumentSemantic.Strong)]
+        string ReportDescription { get; }
 
         [Export("labels", ArgumentSemantic.Strong)]
         NSArray Labels { get; set; }
 
         [Export("attributes", ArgumentSemantic.Strong)]
-        NSDictionary Attributes { get; set; }
+        NSDictionary Attributes { get; }
 
-        [Export("severity", ArgumentSemantic.Strong)]
-        BugseeSeverityLevel Severity { get; set; }
+        [Export("severity", ArgumentSemantic.Assign)]
+        BugseeSeverityLevel Severity { get; }
+
+        [Export("screenshot", ArgumentSemantic.Strong)]
+        UIImage Screenshot { get; }
+
+        // - (void)setSummary:(NSString *_Nullable)summary NS_SWIFT_NAME(setSummary(_:));
+        [Export("setSummary:")]
+        void SetSummary([NullAllowed] string summary);
+
+        // - (void)setScreenshot:(UIImage *_Nullable)screenshot NS_SWIFT_NAME(setScreenshot(_:));
+        [Export("setScreenshot:")]
+        void SetScreenshot([NullAllowed] UIImage screenshot);
+
+        // - (void)setDescription:(NSString *_Nullable)description NS_SWIFT_NAME(setDescription(_:));
+        [Export("setDescription:")]
+        void SetDescription([NullAllowed] string description);
 
         // - (void)setAttribute:(NSString *_Nonnull)key withValue:(id _Nonnull)value NS_SWIFT_NAME(setAttribute(_:value:));
         [Export("setAttribute:withValue:")]
         void SetAttribute(string key, NSObject value);
+
+        // - (void)setSeverity:(BugseeSeverityLevel)severity NS_SWIFT_NAME(setSeverity(_:));
+        [Export("setSeverity:")]
+        void SetSeverity(BugseeSeverityLevel severity);
 
     }
 
