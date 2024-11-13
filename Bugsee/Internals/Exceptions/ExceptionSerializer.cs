@@ -7,16 +7,25 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Diagnostics;
 
 namespace BugseePlugin.Internals.Exceptions
 {
     internal sealed class ExceptionSerializer
     {
+        // .NET Native AOT resources:
+        // https://github.com/dotnet/runtime/blob/main/src/coreclr/nativeaot/System.Private.CoreLib/src/System/Diagnostics/StackTrace.NativeAot.cs
+        // https://github.com/dotnet/runtime/blob/main/src/coreclr/nativeaot/System.Private.CoreLib/src/System/Diagnostics/StackFrame.NativeAot.cs#L159
+        // https://github.com/dotnet/runtime/blob/254230253da143a082f47cfaf8711627c0bf2faf/src/coreclr/nativeaot/System.Private.CoreLib/src/Internal/DeveloperExperience/DeveloperExperience.cs#L42
+        // https://github.com/dotnet/runtime/blob/main/src/coreclr/nativeaot/System.Private.CoreLib/src/System/Exception.NativeAot.cs#L45
+
         private static readonly Regex staticLambdaRegex =
             new Regex("[/\\.]+<>c[/\\.]+", RegexOptions.Compiled | RegexOptions.IgnoreCase);
         private static readonly Regex nestingSeparatorsRegex =
             new Regex("[\\+/]+", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        private static readonly Regex nativeAOTInfoRegex =
+            new Regex(@"^(.+)\.([^.]+\(.*\)) ?\+ ?0x", RegexOptions.Compiled | RegexOptions.CultureInvariant);
         private static readonly BindingFlags relaxedLookupBindingFlags =
             BindingFlags.Public | BindingFlags.NonPublic |
             BindingFlags.Instance | BindingFlags.Static |
@@ -219,60 +228,83 @@ namespace BugseePlugin.Internals.Exceptions
         private static BugseeStackFrame? StackFrameToBugseeFrame(StackFrame? frame)
         {
             if (frame == null)
+            {
                 return null;
-
-            var method = frame?.GetMethod();
-            if (method == null)
-                return null;
+            }
 
             var bugseeFrame = new BugseeStackFrame();
 
-            var frameType = method.DeclaringType;
-
-            // get correct frame trace
-            var methodTrace = frame?.ToString() ?? "";
-            var methodSignatures = GetMethodSignatures(method);
-            if (methodSignatures != null)
-            {
-                bugseeFrame.trace = methodSignatures.First();
-                if (methodSignatures.Count() > 1)
-                {
-                    bugseeFrame.trace_alt = methodSignatures.Last();
-                }
-            }
-
-            // we're using Ben.Dmystifier here to get the human readable
-            // variant for the current frame
-            var resolvedMethod = System.Diagnostics.EnhancedStackTrace.GetMethodDisplayString(method);
-            if (resolvedMethod != null)
-            {
-                bugseeFrame.trace_alt = resolvedMethod.ToString();
-            }
-
-            bugseeFrame.trace = string.IsNullOrEmpty(bugseeFrame.trace) ? methodTrace : bugseeFrame.trace;
-            bugseeFrame.user = !Utils.IsSystemType(frameType);
-            bugseeFrame.mvid = frameType?.Assembly?.ManifestModule?.ModuleVersionId.ToString("N") ?? "";
+            bugseeFrame.trace = (frame?.ToString() ?? "").TrimEnd('\n', '\r', ' ');
             bugseeFrame.il_offset = frame?.GetILOffset() ?? -1;
             bugseeFrame.native_offset = frame?.GetNativeOffset() ?? -1;
-            bugseeFrame.module = method.Module?.Name;
 
-            if (method is MethodInfo mi)
+            if (frame != null && frame.HasNativeImage())
             {
-                try
-                {
-                    var funcPointer = mi.MethodHandle.GetFunctionPointer();
-                    // store pointer as unsigned long
-                    bugseeFrame.addr = (ulong)(funcPointer.ToInt64());
-                }
-                catch (Exception) { }
+                // Interface pointer to the start of the native code for
+                // the method that is being executed.
+                bugseeFrame.native_ip = frame?.GetNativeIP().ToInt64();
+
+                // Pointer to the base address of the native image that
+                // this stack frame is executing
+                bugseeFrame.image_address = frame?.GetNativeImageBase().ToInt64();
             }
 
             var fileName = frame?.GetFileName();
             if (fileName != null)
             {
-                bugseeFrame.data = new BugseeStackFrameData();
-                bugseeFrame.data.source = fileName;
-                bugseeFrame.data.line = frame?.GetFileLineNumber() ?? 0;
+                bugseeFrame.data = new BugseeStackFrameData
+                {
+                    source = fileName,
+                    line = frame?.GetFileLineNumber() ?? 0
+                };
+            }
+
+            // Method can be null if Native AOT is being used. In this case,
+            // the original code is compliled into native binary and there is no
+            // enough information to get the reflection data for the method.
+            var method = frame?.GetMethod();
+            if (method != null)
+            {
+                // Reset trace to re-fill below
+                bugseeFrame.trace = "";
+
+                var frameType = method.DeclaringType;
+
+                // get correct frame trace
+                var methodTrace = frame?.ToString() ?? "";
+                var methodSignatures = GetMethodSignatures(method);
+                if (methodSignatures != null)
+                {
+                    bugseeFrame.trace = methodSignatures.First();
+                    if (methodSignatures.Count() > 1)
+                    {
+                        bugseeFrame.trace_alt = methodSignatures.Last();
+                    }
+                }
+
+                // we're using Ben.Dmystifier here to get the human readable
+                // variant for the current frame
+                var resolvedMethod = System.Diagnostics.EnhancedStackTrace.GetMethodDisplayString(method);
+                if (resolvedMethod != null)
+                {
+                    bugseeFrame.trace_alt = resolvedMethod.ToString();
+                }
+
+                bugseeFrame.trace = string.IsNullOrEmpty(bugseeFrame.trace) ? methodTrace : bugseeFrame.trace;
+                bugseeFrame.user = !Utils.IsSystemType(frameType);
+                bugseeFrame.mvid = frameType?.Assembly?.ManifestModule?.ModuleVersionId.ToString("N") ?? "";
+                bugseeFrame.module = method.Module?.Name;
+
+                if (method is MethodInfo mi)
+                {
+                    try
+                    {
+                        var funcPointer = mi.MethodHandle.GetFunctionPointer();
+                        // store pointer as unsigned long
+                        bugseeFrame.addr = (ulong)(funcPointer.ToInt64());
+                    }
+                    catch (Exception) { }
+                }
             }
 
             return bugseeFrame;
@@ -402,12 +434,26 @@ namespace BugseePlugin.Internals.Exceptions
 
         private static string SerializeExcepionInternal(BugseeException exception)
         {
-            return System.Text.Json.JsonSerializer.Serialize(exception, typeof(BugseeException), new JsonSerializerOptions
+            var sourceGenOptions = new JsonSerializerOptions
             {
-                IncludeFields = true
-            });
+                IncludeFields = true,
+                TypeInfoResolver = BugseeExceptionSourceGenerationContext.Default
+            };
 
-            //return Newtonsoft.Json.JsonConvert.SerializeObject(exception);
+            return JsonSerializer.Serialize(exception, typeof(BugseeException), sourceGenOptions);
         }
+    }
+
+    [JsonSourceGenerationOptions(WriteIndented = true)]
+    [JsonSerializable(typeof(BugseeException))]
+    [JsonSerializable(typeof(BugseeStackFrame))]
+    [JsonSerializable(typeof(BugseeStackFrameData))]
+    [JsonSerializable(typeof(int))]
+    [JsonSerializable(typeof(string))]
+    [JsonSerializable(typeof(bool))]
+    [JsonSerializable(typeof(ulong))]
+    [JsonSerializable(typeof(long))]
+    internal partial class BugseeExceptionSourceGenerationContext : JsonSerializerContext
+    {
     }
 }

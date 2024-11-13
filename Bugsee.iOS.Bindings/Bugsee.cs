@@ -7,6 +7,9 @@ using System.Threading.Tasks;
 using System.Reflection;
 using Signal = BugseePlugin.iOS.Bindings.NativeImports.Signal;
 using System.Collections.Generic;
+using System.Threading;
+using System.Runtime.CompilerServices;
+using System.Runtime.ExceptionServices;
 
 namespace BugseePlugin.iOS.Bindings
 {
@@ -91,7 +94,10 @@ namespace BugseePlugin.iOS.Bindings
 
             var nsDictOptions = Utils.ToNSDictionary(options);
 
-            RelaunchInternal(nsDictOptions);
+            Utils.InterruptSignals(() =>
+            {
+                RelaunchInternal(nsDictOptions);
+            }, Signal.SIGBUS, Signal.SIGSEGV);
         }
 
         private void LaunchInternal(string token, IDictionary<string, object> options)
@@ -100,6 +106,22 @@ namespace BugseePlugin.iOS.Bindings
 
             var installSH = Utils.GetPlatformMethod("InstallSignalHandlers", BindingFlags.Public | BindingFlags.Static);
             var removeSH = Utils.GetPlatformMethod("RemoveSignalHandlers", BindingFlags.Public | BindingFlags.Static);
+
+            // "Magic" below is required to workaround the situation with
+            // signal handler interference. By default, .NET (and its
+            // predecessor - Xamarin) is using the signal handlers to
+            // work with handled exceptions.
+            //
+            // From (https://github.com/dotnet/runtime/issues/79706):
+            //
+            // ----------------------------------------------------------------
+            // Mono's normal signal handler first checks the faulting page
+            // and if it is in the managed heap it will create the NRE
+            // otherwise it will chain to the signal handler that was
+            // registered at runtime startup (normally the system default
+            // handler, but in embedders it could be something else).
+            // ----------------------------------------------------------------
+
             var nsDictOptions = Utils.ToNSDictionary(options);
 
             if (installSH != null && removeSH != null)
@@ -159,7 +181,28 @@ namespace BugseePlugin.iOS.Bindings
         [SecurityCritical]
         private void HandleMarshalManagedException(object sender, MarshalManagedExceptionEventArgs args)
         {
-            args.ExceptionMode = ObjCRuntime.MarshalManagedExceptionMode.UnwindNativeCode;
+            if (RuntimeFeature.IsDynamicCodeSupported)
+            {
+                // .NET runtime is available and it can unwind both managed and native
+                // frames
+                args.ExceptionMode = ObjCRuntime.MarshalManagedExceptionMode.UnwindNativeCode;
+            }
+            else
+            {
+                // There is no runtime (Ahead-Of-Time compiled code). Hence, fallback
+                // to default behavior. In this case, an Objective-C exception will be
+                // thrown and handled by the underlying native SDK.
+                args.ExceptionMode = ObjCRuntime.MarshalManagedExceptionMode.Default;
+
+                // Handle exception here as
+                // AppDomain.CurrentDomain.UnhandledException will not be triggered for
+                // AOT compiled code. See:
+                // https://github.com/xamarin/xamarin-macios/issues/15252
+                if (isStarted && args.Exception != null)
+                {
+                    LogUnhandledException("DotnetManagedException", SerializeException(args.Exception), null);
+                }
+            }
         }
 
         [SecurityCritical]
@@ -179,6 +222,11 @@ namespace BugseePlugin.iOS.Bindings
         [SecurityCritical]
         private void HandleUnobservedTask(object? sender, UnobservedTaskExceptionEventArgs e)
         {
+            if (!isStarted)
+            {
+                return;
+            }
+
             if (handleTaskExceptions)
             {
                 LogException("DotnetManagedException", SerializeException(e.Exception), null, null);

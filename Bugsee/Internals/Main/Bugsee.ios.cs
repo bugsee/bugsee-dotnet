@@ -284,7 +284,8 @@ namespace BugseePlugin.Internals
 
         public void CreateReport(BugseeExtendedReportCreationHandler reportCreationHandler)
         {
-            NativeBugsee.CreateReport((nativeReportPtr) => {
+            NativeBugsee.CreateReport((nativeReportPtr) =>
+            {
                 var nativeReportRaw = ObjCRuntime.Runtime.GetNSObject(nativeReportPtr);
                 if (nativeReportRaw == null)
                     return;
@@ -299,8 +300,10 @@ namespace BugseePlugin.Internals
                     try
                     {
                         screenshotBytes = nativeReport.Screenshot.AsPNG().ToArray();
-                    } catch (Exception) {
-                       // At least it can throw OOM exception
+                    }
+                    catch (Exception)
+                    {
+                        // At least it can throw OOM exception
                     }
                 }
 
@@ -572,14 +575,16 @@ namespace BugseePlugin.Internals
                 NotifyFeedbackMessages(messagesPtr);
             }
 
+            // @optional -(void)bugseeFilterLog:(BugseeLogEvent * _Nonnull)log completionHandler:(BugseeLogFilterDecisionBlock _Nonnull)decisionBlock;
             [Export("bugseeFilterLog:completionHandler:")]
-            public void BugseeFilterLogEvent(Bindings.BugseeLogEvent @event, [BlockProxy(typeof(Bindings.BugseeDecisionBlockProxy))] Bindings.BugseeLogFilterDecisionBlock decisionBlock)
+            public void BugseeFilterLogEvent(Bindings.BugseeLogEvent @event, IntPtr decisionBlock)
             {
                 if (logHandler == null)
                 {
                     // User handler is not provided, so
                     // log everything
-                    decisionBlock(@event.Handle);
+
+                    Bindings.BugseeDecisionBlockProxy.InvokeWithLogEvent(decisionBlock, @event.Handle);
                     return;
                 }
 
@@ -598,19 +603,17 @@ namespace BugseePlugin.Internals
                             @event.Text = filteredLogEvent.Message;
                             @event.Level = (Bindings.BugseeLogLevel)(ulong)filteredLogEvent.Level;
 
-                            decisionBlock(@event.Handle);
-                        }
-                        else
-                        {
-                            decisionBlock(IntPtr.Zero);
+                            Bindings.BugseeDecisionBlockProxy.InvokeWithLogEvent(decisionBlock, @event.Handle);
+                            return;
                         }
                     });
                 }
                 catch (Exception)
                 {
                     // Do not log anything on error
-                    decisionBlock(IntPtr.Zero);
                 }
+
+                Bindings.BugseeDecisionBlockProxy.InvokeWithLogEvent(decisionBlock, IntPtr.Zero);
             }
 
             [Export("bugseeLifecycleEvent:")]

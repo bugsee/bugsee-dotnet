@@ -108,7 +108,7 @@ namespace BugseePlugin.iOS.Bindings
 
     [Internal]
     [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-    internal delegate void BugseeLogFilterDecisionBlock(IntPtr logEvent);
+    internal delegate void BugseeLogFilterDecisionBlock(BugseeLogEvent logEvent);
 
     [Internal]
     [UnmanagedFunctionPointer(CallingConvention.StdCall)]
@@ -303,7 +303,8 @@ namespace BugseePlugin.iOS.Bindings
 
     [Internal]
     [BaseType(typeof(NSObject))]
-    internal interface BugseeExtendedReport {
+    internal interface BugseeExtendedReport
+    {
         [Export("summary", ArgumentSemantic.Strong)]
         string Summary { get; }
 
@@ -463,6 +464,7 @@ namespace BugseePlugin.iOS.Bindings
         );
     }
 
+    // @interface BugseeLogEvent : NSObject
     [Internal]
     [BaseType(typeof(NSObject))]
     internal interface BugseeLogEvent
@@ -478,6 +480,14 @@ namespace BugseePlugin.iOS.Bindings
         // @property (nonatomic, assign) BugseeLogLevel level;
         [Export("level")]
         BugseeLogLevel Level { get; set; }
+
+        // @property (nonatomic, strong) NSString * subsystem;
+        [Export("subsystem", ArgumentSemantic.Strong)]
+        string Subsystem { get; set; }
+
+        // @property (nonatomic, strong) NSString * category;
+        [Export("category", ArgumentSemantic.Strong)]
+        string Category { get; set; }
     }
 
     // @interface BugseeTheme : NSObject
@@ -652,6 +662,18 @@ namespace BugseePlugin.iOS.Bindings
         void OnLifecycleEvent(BugseeLifecycleEventType eventType);
     }
 
+    // @interface BugseeOptions : NSObject<NSCoding>
+    [Internal]
+    [BaseType(typeof(NSObject), Name = "BugseeOptions")]
+    internal interface BugseeOptions
+    {
+        // + (nullable BugseeOptions *)optionsFrom:(NSDictionary *_Nullable)options;
+        [Static]
+        [return: NullAllowed]
+        [Export("optionsFrom:")]
+        BugseeOptions OptionsFrom([NullAllowed] NSDictionary options);
+    }
+
     // @interface Bugsee : NSObject
     [Internal]
     [BaseType(typeof(NSObject), Name = "Bugsee")]
@@ -687,7 +709,7 @@ namespace BugseePlugin.iOS.Bindings
         [Static]
         [Export("launchWithToken:andOptions:")]
         [return: NullAllowed]
-        Bugsee LaunchWithToken(string appToken, NSDictionary options);
+        Bugsee LaunchWithToken(string appToken, [NullAllowed] NSDictionary options);
 
         // + (Bugsee *)launchWithToken:(NSString *)appToken options:(BugseeOptions*)options started:(BugseeStartedBlock)started
         //[Static]
@@ -789,12 +811,12 @@ namespace BugseePlugin.iOS.Bindings
         //+ (void)logUnhandledException:(nonnull NSException *)exception completion:(BugseeExceptionLoggingCompletionBlock _Nullable)completion;
         [Static]
         [Export("logUnhandledException:completion:")]
-        void LogUnhandledException(NSException exception, [BlockCallback] [NullAllowed] BugseeLogExceptionBlockHandler completionCallback);
+        void LogUnhandledException(NSException exception, [BlockCallback][NullAllowed] BugseeLogExceptionBlockHandler completionCallback);
 
         //+ (void)logUnhandledException:(nonnull NSString *)name reason:(nonnull NSString *)reason completion:(BugseeExceptionLoggingCompletionBlock _Nullable)completion;
         [Static]
         [Export("logUnhandledException:reason:completion:")]
-        void LogUnhandledException(string name, string reason, [BlockCallback] [NullAllowed] BugseeLogExceptionBlockHandler completionCallback);
+        void LogUnhandledException(string name, string reason, [BlockCallback][NullAllowed] BugseeLogExceptionBlockHandler completionCallback);
 
         // +(void)logAssert:(NSString * _Nonnull)description withLocation:(NSString * _Nonnull)location;
         [Static]

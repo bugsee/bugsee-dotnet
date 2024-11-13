@@ -1,4 +1,5 @@
 ﻿using System;
+
 namespace BugseePlugin.Internals.Exceptions
 {
     [Serializable]
@@ -24,6 +25,8 @@ namespace BugseePlugin.Internals.Exceptions
         public int method_token = 0;
         public int il_offset = -1;
         public int native_offset = -1;
+        public long? image_address = 0;
+        public long? native_ip = 0;
         public string? module;
         public ulong? addr;
     }
