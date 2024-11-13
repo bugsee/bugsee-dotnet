@@ -108,7 +108,7 @@ namespace BugseePlugin.iOS.Bindings
 
     [Internal]
     [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-    internal delegate void BugseeLogFilterDecisionBlock(BugseeLogEvent logEvent);
+    internal delegate void BugseeLogFilterDecisionBlock(IntPtr logEvent);
 
     [Internal]
     [UnmanagedFunctionPointer(CallingConvention.StdCall)]
