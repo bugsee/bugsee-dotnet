@@ -436,11 +436,18 @@ namespace BugseePlugin.Internals.Exceptions
         {
             var sourceGenOptions = new JsonSerializerOptions
             {
+                // Line below does not work on .NET < 8.0, hence we work around it
+                // by creating options and passing them to the context
+                // -----------------------------------------------------------------
+                // TypeInfoResolver = BugseeExceptionSourceGenerationContext.Default
+                // -----------------------------------------------------------------
+
                 IncludeFields = true,
-                TypeInfoResolver = BugseeExceptionSourceGenerationContext.Default
             };
 
-            return JsonSerializer.Serialize(exception, typeof(BugseeException), sourceGenOptions);
+            var context = new BugseeExceptionSourceGenerationContext(sourceGenOptions);
+
+            return JsonSerializer.Serialize(exception, typeof(BugseeException), context);
         }
     }
 
