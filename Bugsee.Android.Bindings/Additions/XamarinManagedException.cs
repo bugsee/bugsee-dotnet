@@ -1,9 +1,9 @@
-﻿using System;
+using System;
 using Android.Runtime;
 
 namespace Com.Bugsee.Library
 {
-    [Register("DotnetManagedException", "DotnetManagedException", "DotnetManagedException")]
+    [Register ("com/bugsee/library/DotnetManagedException")]
     internal class DotnetManagedException : Java.Lang.Error
     {
         private readonly string overridenMessage = "";
@@ -29,7 +29,7 @@ namespace Com.Bugsee.Library
         }
     }
 
-    [Register("DotnetManagedExceptionInner", "DotnetManagedExceptionInner", "DotnetManagedExceptionInner")]
+    [Register("com/bugsee/library/DotnetManagedExceptionInner")]
     internal class DotnetManagedExceptionInner : Exception
     {
         private readonly string overridenMessage = "";
