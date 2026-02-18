@@ -202,6 +202,19 @@ namespace BugseePlugin.Symbols.FileSystem
             resolver.AddSearchDirectory(Path.Combine(context.TargetIntermediateOutputDir, "android", "assets"));
             resolver.AddSearchDirectory(Path.Combine(context.TargetIntermediateOutputDir, "linksrc"));
 
+            var assetsDir = Path.Combine(context.TargetIntermediateOutputDir, "android", "assets");
+            resolver.AddSearchDirectory(assetsDir);
+            if (Directory.Exists(assetsDir))
+            {
+                try
+                {
+                    foreach (var subDir in Directory.EnumerateDirectories(assetsDir))
+                    {
+                        resolver.AddSearchDirectory(subDir);
+                    }
+                } catch (Exception) {}
+            }
+
             return resolver;
         }
     }
