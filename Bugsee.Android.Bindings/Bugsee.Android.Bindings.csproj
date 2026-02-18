@@ -67,11 +67,11 @@
 		<ReferenceJar Include="..\dependencies\static\android\okhttp-2.7.5.jar" />
 		<ReferenceJar Include="..\dependencies\static\android\okio-1.17.5.jar" />
 	</ItemGroup>
-	<ItemGroup>
+	<!-- <ItemGroup>
 		<EmbeddedNativeLibrary Include="Jars\libs\arm64-v8a\libbugsee-native.so" />
 		<EmbeddedNativeLibrary Include="Jars\libs\armeabi-v7a\libbugsee-native.so" />
 		<EmbeddedNativeLibrary Include="Jars\libs\x86_64\libbugsee-native.so" />
-	</ItemGroup>
+	</ItemGroup> -->
 	<ItemGroup>
 		<LibraryProjectZip Include="..\dependencies\dynamic\android\bugsee-android.aar" />
 	</ItemGroup>
