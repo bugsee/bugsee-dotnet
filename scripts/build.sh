@@ -68,12 +68,12 @@ ditto Bugsee.xcframework "${SOLUTION_DIR}/dependencies/dynamic/ios/Bugsee.xcfram
 # Fetch and replace native Android lib
 curl -sSL https://search.maven.org/remotecontent?filepath=com/bugsee/bugsee-android/${ANDROID_VERSION}/bugsee-android-${ANDROID_VERSION}.aar > ${SOLUTION_DIR}/dependencies/dynamic/android/bugsee-android.aar
 
-# Update native Android libs
-mkdir -p ./android-aar
-cd ./android-aar
-unzip ${SOLUTION_DIR}/dependencies/dynamic/android/bugsee-android.aar > /dev/null
-cp -Rf ./jni/* ${SOLUTION_DIR}/Bugsee.Android.Bindings/Jars/libs/
-cd ..
+# Update native Android libs (this causes .so files duplication!)
+# mkdir -p ./android-aar
+# cd ./android-aar
+# unzip ${SOLUTION_DIR}/dependencies/dynamic/android/bugsee-android.aar > /dev/null
+# cp -Rf ./jni/* ${SOLUTION_DIR}/Bugsee.Android.Bindings/Jars/libs/
+# cd ..
 
 cd ..
 rm -rf temp > /dev/null
