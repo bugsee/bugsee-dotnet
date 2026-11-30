@@ -345,4 +345,20 @@ public class BugseeCaptureTests
         var warning = Assert.Single(log.Messages);
         Assert.Contains("no native Bugsee SDK", warning);
     }
+
+    [Fact]
+    public void WithoutANativeSdkAddNetworkEventAloneAlsoWarnsOnce()
+    {
+        using var log = FacadeDiagnostics.Capture();
+        Assert.False(Bugsee.AddNetworkEvent(new BugseeNetworkEventInfo("a")));
+        Assert.Contains("AddNetworkEvent", Assert.Single(log.Messages));
+    }
+
+    [Fact]
+    public void WithoutANativeSdkAddLogEntryAloneAlsoWarnsOnce()
+    {
+        using var log = FacadeDiagnostics.Capture();
+        Assert.False(Bugsee.AddLogEntry("t", "x"));
+        Assert.Contains("AddLogEntry", Assert.Single(log.Messages));
+    }
 }
