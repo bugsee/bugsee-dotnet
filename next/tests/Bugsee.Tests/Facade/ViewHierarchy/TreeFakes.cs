@@ -110,10 +110,15 @@ internal sealed class FakeProvider : IBugseeViewHierarchyProvider
     public FakeProvider(params FakeNode[] roots) => Roots = roots.ToList();
 
     public List<FakeNode> Roots { get; }
-    public string Framework { get; set; } = "maui";
-    public string? FrameworkVersion { get; set; } = "9.0.120";
-    public string RootTypeName { get; set; } = "Microsoft.Maui.Controls.Application";
+    private string _framework = "maui";
+    private string? _version = "9.0.120";
+    private string _rootType = "Microsoft.Maui.Controls.Application";
+
+    public string Framework { get => ThrowOnFacts ? throw new InvalidOperationException("SECRET") : _framework; set => _framework = value; }
+    public string? FrameworkVersion { get => ThrowOnFacts ? throw new InvalidOperationException("SECRET") : _version; set => _version = value; }
+    public string RootTypeName { get => ThrowOnFacts ? throw new InvalidOperationException("SECRET") : _rootType; set => _rootType = value; }
     public bool ThrowOnRoots { get; set; }
+    public bool ThrowOnFacts { get; set; }
 
     public IReadOnlyList<IBugseeViewNode> GetRoots() =>
         ThrowOnRoots ? throw new InvalidOperationException("SECRET") : Roots.Cast<IBugseeViewNode>().ToList();

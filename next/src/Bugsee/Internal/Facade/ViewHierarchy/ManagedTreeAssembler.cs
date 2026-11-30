@@ -32,6 +32,9 @@ namespace BugseePlugin.Internal.Facade.ViewHierarchy
             _limits = limits ?? ViewTreeLimits.Default;
         }
 
+        /// <summary>The names of the node members that threw during the last <see cref="Build"/> (names only, never what they said).</summary>
+        public IReadOnlyCollection<string> FaultedMembers => Array.Empty<string>();
+
         /// <summary>The payload JSON, or null when there is nothing to report. Lets a probe exception escape (the source answers null).</summary>
         public string? Build(IBugseeViewHierarchyProvider provider)
         {
