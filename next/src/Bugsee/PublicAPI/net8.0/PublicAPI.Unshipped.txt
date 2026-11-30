@@ -52,6 +52,13 @@ BugseePlugin.BugseeSeverityLevel.Critical = 4 -> BugseePlugin.BugseeSeverityLeve
 BugseePlugin.BugseeSeverityLevel.High = 3 -> BugseePlugin.BugseeSeverityLevel
 BugseePlugin.BugseeSeverityLevel.Low = 1 -> BugseePlugin.BugseeSeverityLevel
 BugseePlugin.BugseeSeverityLevel.Medium = 2 -> BugseePlugin.BugseeSeverityLevel
+BugseePlugin.BugseeSpanStatus
+BugseePlugin.BugseeSpanStatus.Cancelled = 3 -> BugseePlugin.BugseeSpanStatus
+BugseePlugin.BugseeSpanStatus.DeadlineExceeded = 4 -> BugseePlugin.BugseeSpanStatus
+BugseePlugin.BugseeSpanStatus.Error = 1 -> BugseePlugin.BugseeSpanStatus
+BugseePlugin.BugseeSpanStatus.Ok = 0 -> BugseePlugin.BugseeSpanStatus
+BugseePlugin.BugseeSpanStatus.Timeout = 2 -> BugseePlugin.BugseeSpanStatus
+BugseePlugin.BugseeSpanStatus.Unknown = 5 -> BugseePlugin.BugseeSpanStatus
 BugseePlugin.IBugsee
 BugseePlugin.IBugsee.AddBreadcrumb(BugseePlugin.BugseeBreadcrumb! crumb) -> bool
 BugseePlugin.IBugsee.AddSecureRect(BugseePlugin.IBugseeSecureRect! rect) -> void
@@ -62,6 +69,7 @@ BugseePlugin.IBugsee.Email.get -> string?
 BugseePlugin.IBugsee.Email.set -> void
 BugseePlugin.IBugsee.EndBlackout() -> void
 BugseePlugin.IBugsee.Event(string! name, System.Collections.Generic.IDictionary<string!, object?>? parameters = null) -> bool
+BugseePlugin.IBugsee.GetActiveSpan() -> BugseePlugin.IBugseeSpan?
 BugseePlugin.IBugsee.GetAllAttributes() -> System.Collections.Generic.IReadOnlyDictionary<string!, object!>!
 BugseePlugin.IBugsee.GetAllSecureRects() -> BugseePlugin.IBugseeSecureRect![]!
 BugseePlugin.IBugsee.GetAttribute(string! name) -> object?
@@ -78,12 +86,26 @@ BugseePlugin.IBugsee.Resume() -> void
 BugseePlugin.IBugsee.SetAttribute(string! name, object! value) -> bool
 BugseePlugin.IBugsee.SetUserIdentifier(string? id) -> void
 BugseePlugin.IBugsee.StartBlackout() -> void
+BugseePlugin.IBugsee.StartSpan(string! operation, string? description = null) -> BugseePlugin.IBugseeSpan!
+BugseePlugin.IBugsee.StartTransaction(string! name, string! operation, System.Collections.Generic.IReadOnlyDictionary<string!, object!>? attributes = null) -> BugseePlugin.IBugseeTransaction!
 BugseePlugin.IBugsee.Trace(string! name, object! value) -> void
 BugseePlugin.IBugseeSecureRect
 BugseePlugin.IBugseeSecureRect.Height.get -> int
 BugseePlugin.IBugseeSecureRect.Width.get -> int
 BugseePlugin.IBugseeSecureRect.X.get -> int
 BugseePlugin.IBugseeSecureRect.Y.get -> int
+BugseePlugin.IBugseeSpan
+BugseePlugin.IBugseeSpan.Description.get -> string?
+BugseePlugin.IBugseeSpan.Finish(BugseePlugin.BugseeSpanStatus? status = null) -> void
+BugseePlugin.IBugseeSpan.IsFinished.get -> bool
+BugseePlugin.IBugseeSpan.Name.get -> string?
+BugseePlugin.IBugseeSpan.Operation.get -> string!
+BugseePlugin.IBugseeSpan.SetAttribute(string! key, object! value) -> BugseePlugin.IBugseeSpan!
+BugseePlugin.IBugseeSpan.SetDescription(string? description) -> BugseePlugin.IBugseeSpan!
+BugseePlugin.IBugseeSpan.SetName(string! name) -> BugseePlugin.IBugseeSpan!
+BugseePlugin.IBugseeSpan.SetStatus(BugseePlugin.BugseeSpanStatus status) -> BugseePlugin.IBugseeSpan!
+BugseePlugin.IBugseeSpan.StartChild(string! operation, string? description = null) -> BugseePlugin.IBugseeSpan!
+BugseePlugin.IBugseeTransaction
 override BugseePlugin.BugseeColor.Equals(object? obj) -> bool
 override BugseePlugin.BugseeColor.GetHashCode() -> int
 override BugseePlugin.BugseeColor.ToString() -> string!
@@ -96,6 +118,7 @@ static BugseePlugin.Bugsee.Email.get -> string?
 static BugseePlugin.Bugsee.Email.set -> void
 static BugseePlugin.Bugsee.EndBlackout() -> void
 static BugseePlugin.Bugsee.Event(string! name, System.Collections.Generic.IDictionary<string!, object?>? parameters = null) -> bool
+static BugseePlugin.Bugsee.GetActiveSpan() -> BugseePlugin.IBugseeSpan?
 static BugseePlugin.Bugsee.GetAllAttributes() -> System.Collections.Generic.IReadOnlyDictionary<string!, object!>!
 static BugseePlugin.Bugsee.GetAllSecureRects() -> BugseePlugin.IBugseeSecureRect![]!
 static BugseePlugin.Bugsee.GetAttribute(string! name) -> object?
@@ -113,6 +136,8 @@ static BugseePlugin.Bugsee.Resume() -> void
 static BugseePlugin.Bugsee.SetAttribute(string! name, object! value) -> bool
 static BugseePlugin.Bugsee.SetUserIdentifier(string? id) -> void
 static BugseePlugin.Bugsee.StartBlackout() -> void
+static BugseePlugin.Bugsee.StartSpan(string! operation, string? description = null) -> BugseePlugin.IBugseeSpan!
+static BugseePlugin.Bugsee.StartTransaction(string! name, string! operation, System.Collections.Generic.IReadOnlyDictionary<string!, object!>? attributes = null) -> BugseePlugin.IBugseeTransaction!
 static BugseePlugin.Bugsee.Trace(string! name, object! value) -> void
 static BugseePlugin.BugseeColor.Empty.get -> BugseePlugin.BugseeColor
 static BugseePlugin.BugseeColor.FromArgb(byte a, byte r, byte g, byte b) -> BugseePlugin.BugseeColor
