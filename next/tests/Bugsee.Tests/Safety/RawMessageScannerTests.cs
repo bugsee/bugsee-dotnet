@@ -28,6 +28,33 @@ public class RawMessageScannerTests
             string.Join("\n", findings.Select(f => $"  {f.File}:{f.Line} {f.Rule} {f.Snippet}")));
     }
 
+    private const string ReportReasonSource = "class A { string F(System.Exception e) { return e.Message; } }";
+
+    [Fact]
+    public void OnlyTheAuditedReportReasonFileMayReadAMessage()
+    {
+        // Plan F1: the report's own `reason` is the exception message, read in exactly one file. Every other file,
+        // including one with the same name in another folder, is still scanned.
+        var root = Path.Combine(Path.GetTempPath(), "rms-" + Path.GetRandomFileName());
+        try
+        {
+            var audited = Path.Combine(root, "Internal", "Facade", "Exceptions");
+            var other = Path.Combine(root, "Internal", "Other");
+            Directory.CreateDirectory(audited);
+            Directory.CreateDirectory(other);
+            File.WriteAllText(Path.Combine(audited, "ReportReason.cs"), ReportReasonSource);
+            File.WriteAllText(Path.Combine(other, "ReportReason.cs"), ReportReasonSource);
+            File.WriteAllText(Path.Combine(audited, "Elsewhere.cs"), ReportReasonSource);
+
+            var files = RawMessageScanner.ScanTree(root).Select(f => f.File.Replace('\\', '/')).Distinct().OrderBy(f => f).ToList();
+            Assert.Equal(new[] { "Internal/Facade/Exceptions/Elsewhere.cs", "Internal/Other/ReportReason.cs" }, files);
+        }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
+    }
+
     [Theory]
     [InlineData("Bugsee.Maui")]
     [InlineData("Bugsee.Feedback")]
