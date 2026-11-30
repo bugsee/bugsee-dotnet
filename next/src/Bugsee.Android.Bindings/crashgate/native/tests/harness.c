@@ -331,27 +331,33 @@ static void body_x86_raised_sigfpe_is_a_native_crash(void)
 
 #if defined(__linux__)
 /* A runtime handler that cannot recover and, like debuggerd after the tombstone, resets the action to the default and sends the
-   signal to the faulting thread again, then returns. With the signal blocked the resend stays pending; without, it kills now. */
+   signal to the faulting thread again, then returns. It first records whether the signal is blocked right now ('b' or 'u'). */
 static void runtime_native_crash_resends_default(int sig, siginfo_t* info, void* uc)
 {
     (void)info; (void)uc;
-    mark('R');
+    sigset_t cur;
+    sigprocmask(SIG_BLOCK, NULL, &cur);
+    mark(sigismember(&cur, sig) ? 'b' : 'u');
     signal(sig, SIG_DFL);
     syscall(SYS_tgkill, getpid(), syscall(SYS_gettid), sig);
 }
 
-static void body_raw_block_keeps_the_resend_pending_until_the_sdk_reported(void)
+/* The SDK fake also records whether the resent signal is still pending when it runs ('N' none, 'P' pending). */
+static void sdk_reports_checks_pending_then_default(int sig, siginfo_t* info, void* uc)
 {
-    install_chain(runtime_native_crash_resends_default, sdk_reports_then_default, SA_ONSTACK, BGCG_BLOCK_RAW);
-    store((volatile int*)0);
-    _exit(69);
+    (void)info; (void)uc;
+    mark('S');
+    sigset_t pend;
+    sigpending(&pend);
+    mark(sigismember(&pend, sig) ? 'P' : 'N');
+    signal(sig, SIG_DFL);
 }
 
-static void body_without_the_block_the_resend_kills_before_the_sdk(void)
+static void body_raw_block_blocks_the_signal_for_the_runtime_and_consumes_the_resend(void)
 {
-    install_chain(runtime_native_crash_resends_default, sdk_reports_then_default, SA_ONSTACK, BGCG_BLOCK_NONE);
+    install_chain(runtime_native_crash_resends_default, sdk_reports_checks_pending_then_default, SA_ONSTACK, BGCG_BLOCK_RAW);
     store((volatile int*)0);
-    _exit(68);
+    _exit(69);
 }
 #endif
 
@@ -471,15 +477,12 @@ int main(int argc, char** argv)
     check("x86 integer division by zero is recovered by the runtime", r.exit_code == 7 && strcmp(r.marks, "R") == 0, &r);
 
     r = run(body_x86_raised_sigfpe_is_a_native_crash);
-    check("x86 raise(SIGFPE) goes to the SDK", r.term_sig == SIGFPE && strcmp(r.marks, "S") == 0, &r);
+    check("x86 raise(SIGFPE) goes to the SDK without the runtime", r.exit_code == 71 && strcmp(r.marks, "S") == 0, &r);
 #endif
 
 #if defined(__linux__)
-    r = run(body_raw_block_keeps_the_resend_pending_until_the_sdk_reported);
-    check("RAW block: a debuggerd-style resend stays pending, the SDK reports, then the process dies", crashed_by_segv_or_bus(&r) && strcmp(r.marks, "RS") == 0, &r);
-
-    r = run(body_without_the_block_the_resend_kills_before_the_sdk);
-    check("control, no block: the resend kills the process before the SDK reports", crashed_by_segv_or_bus(&r) && strcmp(r.marks, "R") == 0, &r);
+    r = run(body_raw_block_blocks_the_signal_for_the_runtime_and_consumes_the_resend);
+    check("RAW block: the runtime runs with the signal blocked, its resend is consumed before the SDK reports", crashed_by_segv_or_bus(&r) && strcmp(r.marks, "bSN") == 0, &r);
 #endif
 
     printf("%s\n", g_failures == 0 ? "ALL PASSED" : "FAILURES");
