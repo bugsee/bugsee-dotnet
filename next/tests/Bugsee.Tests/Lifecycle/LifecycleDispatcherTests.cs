@@ -13,7 +13,7 @@ public class LifecycleDispatcherTests
 {
     private const string P = "com.bugsee.lifecycle.";
 
-    // Extracted from Android v7.6.1 LifecycleEvents.java and iOS 7.1.0 BugseeSPI.h (the two lists agree).
+    // Android v7.6.1 LifecycleEvents.java set (16). iOS 7.1.0 has 15 constants per the sync report; which is missing is unverified.
     private static readonly string[] ExtractedNames =
     {
         "Launching", "Launched", "Stopping", "Stopped", "BlackoutEnded", "BlackoutStarted",

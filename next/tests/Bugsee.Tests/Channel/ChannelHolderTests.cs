@@ -96,8 +96,32 @@ public class ChannelHolderTests
         h.OnChannelAvailable(ch);
         var drainer = Task.Run(() => h.SetStatus(SdkStatus.Launched));
         Assert.True(Blocking.Within(drainer, 5000), "the drainer must return");
-        Assert.Equal(3, Volatile.Read(ref sends));
-        Assert.Equal(3, h.BufferedCount(SubmissionKind.Log));
+        // Each pass is bounded, but the rest is handed to a new pass: eventually everything is delivered.
+        var deadline = Environment.TickCount64 + 20000;
+        while (h.BufferedCount(SubmissionKind.Log) > 0 && Environment.TickCount64 < deadline) Thread.Sleep(10);
+        Assert.Equal(0, h.BufferedCount(SubmissionKind.Log));
+        Assert.True(Volatile.Read(ref sends) >= 3);
+    }
+
+    [Fact]
+    public void ItemQueuedWhileASendIsInFlightIsNotLeftStuckWhenTheDrainerExits()
+    {
+        var h = new ChannelHolder();
+        Put(h, "first");
+        var release = new ManualResetEventSlim();
+        var inSend = new ManualResetEventSlim();
+        var first = 0;
+        var ch = new FakeChannel { OnCall = _ => { if (Interlocked.Increment(ref first) == 1) { inSend.Set(); release.Wait(5000); } } };
+        h.OnChannelAvailable(ch);
+        var a = Task.Run(() => h.SetStatus(SdkStatus.Launched));
+        Assert.True(inSend.Wait(5000));
+        Put(h, "late"); // queued: backlog in flight, drainer busy
+        release.Set();
+        Assert.True(Blocking.Within(a, 5000));
+        var deadline = Environment.TickCount64 + 5000;
+        while (h.BufferedCount(SubmissionKind.Log) > 0 && Environment.TickCount64 < deadline) Thread.Sleep(10);
+        Assert.Equal(0, h.BufferedCount(SubmissionKind.Log));
+        Assert.Contains("log4:late", ch.Calls);
     }
 
     [Fact]

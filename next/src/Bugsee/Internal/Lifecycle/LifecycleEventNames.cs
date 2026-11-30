@@ -4,9 +4,9 @@ namespace Bugsee.Internal.Lifecycle
 {
     /// <summary>
     /// The native lifecycle event names. Both SDKs dispatch by name with the prefix
-    /// <see cref="Prefix"/> (workbook 4.1). The 16 names below were read from
-    /// Android <c>LifecycleEvents.java</c> (v7.6.1) and iOS <c>BugseeSPI.h</c> (7.1.0), where
-    /// the two lists are identical. A test pins this list against a copy of that extraction;
+    /// <see cref="Prefix"/> (workbook 4.1). The 16 names below are the Android
+    /// <c>LifecycleEvents.java</c> (v7.6.1) set. The iOS sync report counts only 15 <c>BGSLifecycleEvent*</c>
+    /// constants in <c>BugseeSPI.h</c> (7.1.0); which one is missing is unverified. A test pins this list against a copy of that extraction;
     /// an optional test compares it with the live SDK sources when pointed at them.
     /// </summary>
     internal static class LifecycleEventNames

@@ -68,7 +68,9 @@ Never post, never return a `Task` the caller may not await before the next line,
   `ChannelHolder` sends a deliverable item inline on the producer's thread (no lock held, no shared drainer), so program
   order holds per thread and the native filter runs on the caller. Only items that cannot go yet (no channel,
   registration open, status not accepting, older backlog of that kind pending) are queued, FIFO per kind, and flushed
-  on registration dispose or status change. They must NOT be hopped to another thread by the adapter
+  on registration dispose or status change. The drainer's pass is bounded; if it runs out of budget while eligible
+  items remain (e.g. queued mid-send), it hands the rest to a fresh pass on the thread pool, so nothing is left
+  without a drainer. They must NOT be hopped to another thread by the adapter
   (2.5.2: their filter runs on the calling thread, and a hop eats the deadline); "may be fire-and-forget" means
   the caller does not need a result, not that the adapter should post them. Calling them inline is the default.
 - Delivery of lifecycle events to managed subscribers (they arrive off the main thread from native already).

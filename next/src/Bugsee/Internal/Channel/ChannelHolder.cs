@@ -217,6 +217,7 @@ namespace Bugsee.Internal.Channel
                 Action<IWrapperChannel>? next = null;
                 IWrapperChannel? channel = null;
                 var nextKind = -1;
+                var reschedule = false;
                 lock (_gate)
                 {
                     if (lastKind >= 0) _backlogInFlight[lastKind] = false;
@@ -241,12 +242,34 @@ namespace Bugsee.Internal.Channel
                     if (next == null)
                     {
                         _draining = false;
-                        return;
+                        // Budget used up while eligible work remains (an item queued mid-send found _draining set
+                        // and returned): hand the rest to a fresh pass so nothing is left without a drainer.
+                        if (budget <= 0 && Volatile.Read(ref _registering) == 0)
+                        {
+                            var ch = Volatile.Read(ref _channel);
+                            if (ch != null)
+                            {
+                                for (var i = 0; i < KindCount; i++)
+                                {
+                                    if (_queues[i].Count > 0 && Accepts((SubmissionKind)i, (SdkStatus)_status, ch))
+                                    {
+                                        reschedule = true;
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+                        if (!reschedule) return;
                     }
                 }
 
+                if (reschedule)
+                {
+                    ThreadPool.UnsafeQueueUserWorkItem(_ => Pump(), null);
+                    return;
+                }
                 lastKind = nextKind;
-                try { next(channel!); }
+                try { next!(channel!); }
                 catch (Exception) { Interlocked.Increment(ref _sendFailures); }
             }
         }
