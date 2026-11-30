@@ -49,10 +49,11 @@ public class PlatformSeamSourceTests
     public void NoPostedWorkTimersSleepsOrNativeMessagesInPlatformCode(string file, string[] _)
     {
         var code = Strip(Read(file));
-        foreach (var forbidden in new[] { "Task.Run", "ThreadPool", "Thread.Sleep", "NSTimer", "DispatchAfter", "InvokeOnMainThread", "BeginInvokeOnMainThread", "DispatchAsync", ".Post(", "new Handler", "RunOnUiThread", "Timer(", ".Message", "ToString()" })
+        foreach (var forbidden in new[] { "Task.Run", "ThreadPool", "Thread.Sleep", "NSTimer", "DispatchAfter", "InvokeOnMainThread", "BeginInvokeOnMainThread", "DispatchAsync", ".Post(", "new Handler", "RunOnUiThread", "Timer(", "ToString()" })
         {
             Assert.DoesNotContain(forbidden, code);
         }
+        Assert.DoesNotMatch(@"\.Message\b", code); // an exception's or a native error's text
     }
 
     [Fact]
