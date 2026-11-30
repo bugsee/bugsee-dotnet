@@ -89,11 +89,11 @@ namespace BugseePlugin
 
     /// <summary>The ready-made <see cref="IBugseeNetworkEvent"/>.</summary>
     /// <remarks>Without a native SDK: a plain data object.</remarks>
-    public sealed class BugseeNetworkEvent : IBugseeNetworkEvent
+    public sealed class BugseeNetworkEventInfo : IBugseeNetworkEvent
     {
         /// <summary>Creates an event.</summary>
         /// <param name="id">The exchange identifier; null becomes an empty string.</param>
-        public BugseeNetworkEvent(string? id)
+        public BugseeNetworkEventInfo(string? id)
         {
             Id = id ?? string.Empty;
         }

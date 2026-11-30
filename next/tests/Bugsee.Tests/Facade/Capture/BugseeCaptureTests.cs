@@ -269,7 +269,7 @@ public class BugseeCaptureTests
     public void AddNetworkEventSendsARecordRequiringFiltering()
     {
         using var s = Fake();
-        var e = new BugseeNetworkEvent("e1") { Method = "GET", Url = "https://x.invalid/", BugseeNetworkEventType = BugseeNetworkEventType.Complete, ResponseCode = 200 };
+        var e = new BugseeNetworkEventInfo("e1") { Method = "GET", Url = "https://x.invalid/", BugseeNetworkEventType = BugseeNetworkEventType.Complete, ResponseCode = 200 };
         Assert.True(Bugsee.AddNetworkEvent(e));
         var (sent, requiresFiltering) = Assert.Single(s.Native.Channel_.Network);
         Assert.True(requiresFiltering);
@@ -297,7 +297,7 @@ public class BugseeCaptureTests
         using var s = Fake();
         s.Native.ThrowOnRead = true;
         Assert.False(Bugsee.AddLogEntry("t", "x"));
-        Assert.False(Bugsee.AddNetworkEvent(new BugseeNetworkEvent("a")));
+        Assert.False(Bugsee.AddNetworkEvent(new BugseeNetworkEventInfo("a")));
         Bugsee.SetLogFilter(e => e);
         Bugsee.ClearLogFilter();
         Bugsee.SetNetworkEventFilter(e => e);
@@ -337,7 +337,7 @@ public class BugseeCaptureTests
         using var log = FacadeDiagnostics.Capture();
         Assert.False(Bugsee.IsSupported);
         Assert.False(Bugsee.AddLogEntry("t", "x"));
-        Assert.False(Bugsee.AddNetworkEvent(new BugseeNetworkEvent("a")));
+        Assert.False(Bugsee.AddNetworkEvent(new BugseeNetworkEventInfo("a")));
         Bugsee.SetLogFilter(e => e);
         Bugsee.ClearLogFilter();
         Bugsee.SetNetworkEventFilter(e => e);

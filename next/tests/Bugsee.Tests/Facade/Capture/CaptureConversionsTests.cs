@@ -180,7 +180,7 @@ public class CaptureConversionsTests
     public void AFilterCannotReKeyAnEventEvenWithItsOwnImplementation()
     {
         var r = new NetworkEventRecord("orig", "GET", "u", "Before", 0, null, null, null, 0);
-        var result = CaptureConversions.ApplyNetwork(r, new BugseeNetworkEvent("other") { Url = "u2" });
+        var result = CaptureConversions.ApplyNetwork(r, new BugseeNetworkEventInfo("other") { Url = "u2" });
         Assert.Equal("orig", result!.Id);
         Assert.Equal("u2", result.Url);
     }
@@ -188,7 +188,7 @@ public class CaptureConversionsTests
     [Fact]
     public void AnEventToRecordUsesTheEventStageAndBodyText()
     {
-        var e = new BugseeNetworkEvent("e1")
+        var e = new BugseeNetworkEventInfo("e1")
         {
             Method = "PUT",
             Url = "u",
@@ -213,7 +213,7 @@ public class CaptureConversionsTests
     [Fact]
     public void ABugseeNetworkEventWithoutAnIdHasAnEmptyId()
     {
-        Assert.Equal(string.Empty, new BugseeNetworkEvent(null).Id);
+        Assert.Equal(string.Empty, new BugseeNetworkEventInfo(null).Id);
     }
 
     [Fact]

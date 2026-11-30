@@ -52,7 +52,7 @@ namespace BugseePlugin.Internal.Facade.Capture
             }
         };
 
-        public static ManagedFilter<NetworkEventRecord> FromFunc(Func<BugseeNetworkEvent, BugseeNetworkEvent?> filter) => (record, decide) =>
+        public static ManagedFilter<NetworkEventRecord> FromFunc(Func<BugseeNetworkEventInfo, BugseeNetworkEventInfo?> filter) => (record, decide) =>
         {
             var result = Guard.Callback(() => filter(CaptureConversions.ToPublic(record)), null, NetworkMember);
             decide(CaptureConversions.ApplyNetwork(record, result));

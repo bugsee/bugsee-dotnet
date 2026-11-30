@@ -34,7 +34,7 @@ namespace BugseePlugin
         /// <summary>Sets a synchronous network event filter: return the event to keep (you may change it), or null to drop it.</summary>
         /// <param name="filter">The filter. If it throws, the event is dropped.</param>
         /// <remarks>Without a native SDK: the filter is stored and never invoked. Never throws.</remarks>
-        public static void SetNetworkEventFilter(Func<BugseeNetworkEvent, BugseeNetworkEvent?>? filter)
+        public static void SetNetworkEventFilter(Func<BugseeNetworkEventInfo, BugseeNetworkEventInfo?>? filter)
         => Guard.Run(() => FacadeRuntime.Current.CaptureEngine.SetUserNetworkFilter(filter == null ? null : UserFilters.FromFunc(filter)));
 
         /// <summary>Removes the network event filter.</summary>
@@ -73,7 +73,7 @@ namespace BugseePlugin
         /// <param name="networkEvent">The event. Null is refused.</param>
         /// <returns>True when the event was handed over; false when refused or dropped.</returns>
         /// <remarks>Without a native SDK: drops the event and returns false. Never throws.</remarks>
-        public static bool AddNetworkEvent(BugseeNetworkEvent? networkEvent) => Guard.Run(
+        public static bool AddNetworkEvent(BugseeNetworkEventInfo? networkEvent) => Guard.Run(
             () =>
             {
                 if (networkEvent == null)

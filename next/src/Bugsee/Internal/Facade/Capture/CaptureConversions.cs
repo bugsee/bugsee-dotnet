@@ -46,9 +46,9 @@ namespace BugseePlugin.Internal.Facade.Capture
             return new LogEvent(original.Tag, result.Text ?? string.Empty, level, original.Source, original.TimestampMillis, original.ProducedAtMs);
         }
 
-        public static BugseeNetworkEvent ToPublic(NetworkEventRecord record)
+        public static BugseeNetworkEventInfo ToPublic(NetworkEventRecord record)
         {
-            return new BugseeNetworkEvent(record.Id)
+            return new BugseeNetworkEventInfo(record.Id)
             {
                 Method = record.Method,
                 Url = record.Url,

@@ -17,8 +17,8 @@ namespace BugseePlugin
         /// <summary>See <see cref="Bugsee.SetNetworkEventFilter(BugseeNetworkEventFilterHandler?)"/>.</summary>
         void SetNetworkEventFilter(BugseeNetworkEventFilterHandler? handler);
 
-        /// <summary>See <see cref="Bugsee.SetNetworkEventFilter(Func{BugseeNetworkEvent, BugseeNetworkEvent?}?)"/>.</summary>
-        void SetNetworkEventFilter(Func<BugseeNetworkEvent, BugseeNetworkEvent?>? filter);
+        /// <summary>See <see cref="Bugsee.SetNetworkEventFilter(Func{BugseeNetworkEventInfo, BugseeNetworkEventInfo?}?)"/>.</summary>
+        void SetNetworkEventFilter(Func<BugseeNetworkEventInfo, BugseeNetworkEventInfo?>? filter);
 
         /// <summary>See <see cref="Bugsee.ClearNetworkEventFilter"/>.</summary>
         void ClearNetworkEventFilter();
@@ -27,7 +27,7 @@ namespace BugseePlugin
         bool AddLogEntry(string? tag, string? message, BugseeLogLevel level = BugseeLogLevel.Debug);
 
         /// <summary>See <see cref="Bugsee.AddNetworkEvent"/>.</summary>
-        bool AddNetworkEvent(BugseeNetworkEvent? networkEvent);
+        bool AddNetworkEvent(BugseeNetworkEventInfo? networkEvent);
 
         /// <summary>See <see cref="Bugsee.GetHttpMessageHandler()"/>.</summary>
         HttpMessageHandler GetHttpMessageHandler();
@@ -58,13 +58,13 @@ namespace BugseePlugin.Internal.Facade.Core
 
         public void SetNetworkEventFilter(BugseeNetworkEventFilterHandler? handler) => Bugsee.SetNetworkEventFilter(handler);
 
-        public void SetNetworkEventFilter(Func<BugseeNetworkEvent, BugseeNetworkEvent?>? filter) => Bugsee.SetNetworkEventFilter(filter);
+        public void SetNetworkEventFilter(Func<BugseeNetworkEventInfo, BugseeNetworkEventInfo?>? filter) => Bugsee.SetNetworkEventFilter(filter);
 
         public void ClearNetworkEventFilter() => Bugsee.ClearNetworkEventFilter();
 
         public bool AddLogEntry(string? tag, string? message, BugseeLogLevel level = BugseeLogLevel.Debug) => Bugsee.AddLogEntry(tag, message, level);
 
-        public bool AddNetworkEvent(BugseeNetworkEvent? networkEvent) => Bugsee.AddNetworkEvent(networkEvent);
+        public bool AddNetworkEvent(BugseeNetworkEventInfo? networkEvent) => Bugsee.AddNetworkEvent(networkEvent);
 
         public HttpMessageHandler GetHttpMessageHandler() => Bugsee.GetHttpMessageHandler();
 

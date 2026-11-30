@@ -34,39 +34,39 @@ BugseePlugin.BugseeLogLevel.Info = 3 -> BugseePlugin.BugseeLogLevel
 BugseePlugin.BugseeLogLevel.Invalid = 0 -> BugseePlugin.BugseeLogLevel
 BugseePlugin.BugseeLogLevel.Verbose = 5 -> BugseePlugin.BugseeLogLevel
 BugseePlugin.BugseeLogLevel.Warning = 2 -> BugseePlugin.BugseeLogLevel
-BugseePlugin.BugseeNetworkEvent
-BugseePlugin.BugseeNetworkEvent.Body.get -> object?
-BugseePlugin.BugseeNetworkEvent.Body.set -> void
-BugseePlugin.BugseeNetworkEvent.BugseeNetworkEvent(string? id) -> void
-BugseePlugin.BugseeNetworkEvent.BugseeNetworkEventType.get -> BugseePlugin.BugseeNetworkEventType
-BugseePlugin.BugseeNetworkEvent.BugseeNetworkEventType.set -> void
-BugseePlugin.BugseeNetworkEvent.ByteSize.get -> long
-BugseePlugin.BugseeNetworkEvent.ByteSize.set -> void
-BugseePlugin.BugseeNetworkEvent.Error.get -> string?
-BugseePlugin.BugseeNetworkEvent.Error.set -> void
-BugseePlugin.BugseeNetworkEvent.Headers.get -> System.Collections.Generic.IDictionary<string!, string!>?
-BugseePlugin.BugseeNetworkEvent.Headers.set -> void
-BugseePlugin.BugseeNetworkEvent.Id.get -> string!
-BugseePlugin.BugseeNetworkEvent.IsFiltered.get -> bool
-BugseePlugin.BugseeNetworkEvent.IsFiltered.set -> void
-BugseePlugin.BugseeNetworkEvent.IsOverride.get -> bool
-BugseePlugin.BugseeNetworkEvent.IsOverride.set -> void
-BugseePlugin.BugseeNetworkEvent.Method.get -> string?
-BugseePlugin.BugseeNetworkEvent.Method.set -> void
-BugseePlugin.BugseeNetworkEvent.NoBodyReason.get -> BugseePlugin.BugseeNetworkEventNoBodyReason
-BugseePlugin.BugseeNetworkEvent.NoBodyReason.set -> void
-BugseePlugin.BugseeNetworkEvent.RedirectedFromURL.get -> string?
-BugseePlugin.BugseeNetworkEvent.RedirectedFromURL.set -> void
-BugseePlugin.BugseeNetworkEvent.ResponseCode.get -> int
-BugseePlugin.BugseeNetworkEvent.ResponseCode.set -> void
-BugseePlugin.BugseeNetworkEvent.ShortError.get -> string?
-BugseePlugin.BugseeNetworkEvent.ShortError.set -> void
-BugseePlugin.BugseeNetworkEvent.Timestamp.get -> long
-BugseePlugin.BugseeNetworkEvent.Timestamp.set -> void
-BugseePlugin.BugseeNetworkEvent.Url.get -> string?
-BugseePlugin.BugseeNetworkEvent.Url.set -> void
 BugseePlugin.BugseeNetworkEventFilterDecisionHandler
 BugseePlugin.BugseeNetworkEventFilterHandler
+BugseePlugin.BugseeNetworkEventInfo
+BugseePlugin.BugseeNetworkEventInfo.Body.get -> object?
+BugseePlugin.BugseeNetworkEventInfo.Body.set -> void
+BugseePlugin.BugseeNetworkEventInfo.BugseeNetworkEventInfo(string? id) -> void
+BugseePlugin.BugseeNetworkEventInfo.BugseeNetworkEventType.get -> BugseePlugin.BugseeNetworkEventType
+BugseePlugin.BugseeNetworkEventInfo.BugseeNetworkEventType.set -> void
+BugseePlugin.BugseeNetworkEventInfo.ByteSize.get -> long
+BugseePlugin.BugseeNetworkEventInfo.ByteSize.set -> void
+BugseePlugin.BugseeNetworkEventInfo.Error.get -> string?
+BugseePlugin.BugseeNetworkEventInfo.Error.set -> void
+BugseePlugin.BugseeNetworkEventInfo.Headers.get -> System.Collections.Generic.IDictionary<string!, string!>?
+BugseePlugin.BugseeNetworkEventInfo.Headers.set -> void
+BugseePlugin.BugseeNetworkEventInfo.Id.get -> string!
+BugseePlugin.BugseeNetworkEventInfo.IsFiltered.get -> bool
+BugseePlugin.BugseeNetworkEventInfo.IsFiltered.set -> void
+BugseePlugin.BugseeNetworkEventInfo.IsOverride.get -> bool
+BugseePlugin.BugseeNetworkEventInfo.IsOverride.set -> void
+BugseePlugin.BugseeNetworkEventInfo.Method.get -> string?
+BugseePlugin.BugseeNetworkEventInfo.Method.set -> void
+BugseePlugin.BugseeNetworkEventInfo.NoBodyReason.get -> BugseePlugin.BugseeNetworkEventNoBodyReason
+BugseePlugin.BugseeNetworkEventInfo.NoBodyReason.set -> void
+BugseePlugin.BugseeNetworkEventInfo.RedirectedFromURL.get -> string?
+BugseePlugin.BugseeNetworkEventInfo.RedirectedFromURL.set -> void
+BugseePlugin.BugseeNetworkEventInfo.ResponseCode.get -> int
+BugseePlugin.BugseeNetworkEventInfo.ResponseCode.set -> void
+BugseePlugin.BugseeNetworkEventInfo.ShortError.get -> string?
+BugseePlugin.BugseeNetworkEventInfo.ShortError.set -> void
+BugseePlugin.BugseeNetworkEventInfo.Timestamp.get -> long
+BugseePlugin.BugseeNetworkEventInfo.Timestamp.set -> void
+BugseePlugin.BugseeNetworkEventInfo.Url.get -> string?
+BugseePlugin.BugseeNetworkEventInfo.Url.set -> void
 BugseePlugin.BugseeNetworkEventNoBodyReason
 BugseePlugin.BugseeNetworkEventNoBodyReason.CantReadData = 4 -> BugseePlugin.BugseeNetworkEventNoBodyReason
 BugseePlugin.BugseeNetworkEventNoBodyReason.NoContentType = 3 -> BugseePlugin.BugseeNetworkEventNoBodyReason
@@ -88,7 +88,7 @@ BugseePlugin.BugseeTraceListener
 BugseePlugin.BugseeTraceListener.BugseeTraceListener() -> void
 BugseePlugin.IBugsee
 BugseePlugin.IBugsee.AddLogEntry(string? tag, string? message, BugseePlugin.BugseeLogLevel level = BugseePlugin.BugseeLogLevel.Debug) -> bool
-BugseePlugin.IBugsee.AddNetworkEvent(BugseePlugin.BugseeNetworkEvent? networkEvent) -> bool
+BugseePlugin.IBugsee.AddNetworkEvent(BugseePlugin.BugseeNetworkEventInfo? networkEvent) -> bool
 BugseePlugin.IBugsee.CaptureConsole(bool enabled) -> void
 BugseePlugin.IBugsee.ClearLogFilter() -> void
 BugseePlugin.IBugsee.ClearNetworkEventFilter() -> void
@@ -99,7 +99,7 @@ BugseePlugin.IBugsee.IsSupported.get -> bool
 BugseePlugin.IBugsee.SetLogFilter(BugseePlugin.BugseeLogEventFilterHandler? handler) -> void
 BugseePlugin.IBugsee.SetLogFilter(System.Func<BugseePlugin.BugseeLogEvent!, BugseePlugin.BugseeLogEvent?>? filter) -> void
 BugseePlugin.IBugsee.SetNetworkEventFilter(BugseePlugin.BugseeNetworkEventFilterHandler? handler) -> void
-BugseePlugin.IBugsee.SetNetworkEventFilter(System.Func<BugseePlugin.BugseeNetworkEvent!, BugseePlugin.BugseeNetworkEvent?>? filter) -> void
+BugseePlugin.IBugsee.SetNetworkEventFilter(System.Func<BugseePlugin.BugseeNetworkEventInfo!, BugseePlugin.BugseeNetworkEventInfo?>? filter) -> void
 BugseePlugin.IBugsee.UninstallTraceListener() -> void
 BugseePlugin.IBugseeLogEvent
 BugseePlugin.IBugseeLogEvent.Level.get -> BugseePlugin.BugseeLogLevel
@@ -149,7 +149,7 @@ override BugseePlugin.BugseeTraceListener.Write(string? message, string? categor
 override BugseePlugin.BugseeTraceListener.WriteLine(string? message) -> void
 override BugseePlugin.BugseeTraceListener.WriteLine(string? message, string? category) -> void
 static BugseePlugin.Bugsee.AddLogEntry(string? tag, string? message, BugseePlugin.BugseeLogLevel level = BugseePlugin.BugseeLogLevel.Debug) -> bool
-static BugseePlugin.Bugsee.AddNetworkEvent(BugseePlugin.BugseeNetworkEvent? networkEvent) -> bool
+static BugseePlugin.Bugsee.AddNetworkEvent(BugseePlugin.BugseeNetworkEventInfo? networkEvent) -> bool
 static BugseePlugin.Bugsee.CaptureConsole(bool enabled) -> void
 static BugseePlugin.Bugsee.ClearLogFilter() -> void
 static BugseePlugin.Bugsee.ClearNetworkEventFilter() -> void
@@ -161,7 +161,7 @@ static BugseePlugin.Bugsee.IsSupported.get -> bool
 static BugseePlugin.Bugsee.SetLogFilter(BugseePlugin.BugseeLogEventFilterHandler? handler) -> void
 static BugseePlugin.Bugsee.SetLogFilter(System.Func<BugseePlugin.BugseeLogEvent!, BugseePlugin.BugseeLogEvent?>? filter) -> void
 static BugseePlugin.Bugsee.SetNetworkEventFilter(BugseePlugin.BugseeNetworkEventFilterHandler? handler) -> void
-static BugseePlugin.Bugsee.SetNetworkEventFilter(System.Func<BugseePlugin.BugseeNetworkEvent!, BugseePlugin.BugseeNetworkEvent?>? filter) -> void
+static BugseePlugin.Bugsee.SetNetworkEventFilter(System.Func<BugseePlugin.BugseeNetworkEventInfo!, BugseePlugin.BugseeNetworkEventInfo?>? filter) -> void
 static BugseePlugin.Bugsee.UninstallTraceListener() -> void
 static BugseePlugin.BugseeColor.Empty.get -> BugseePlugin.BugseeColor
 static BugseePlugin.BugseeColor.FromArgb(byte a, byte r, byte g, byte b) -> BugseePlugin.BugseeColor
