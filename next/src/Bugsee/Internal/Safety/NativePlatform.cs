@@ -4,7 +4,7 @@ namespace BugseePlugin.Internal.Safety;
 /// The native SDK a rule applies to. Shared primitive of the managed privacy/report/options core.
 /// Not public API; the facade will hide it.
 /// </summary>
-public enum NativePlatform
+internal enum NativePlatform
 {
     Android = 0,
     Ios = 1,

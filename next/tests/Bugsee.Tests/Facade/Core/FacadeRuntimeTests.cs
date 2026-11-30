@@ -20,8 +20,9 @@ public class FacadeRuntimeTests
     [Theory]
     [InlineData(NativePlatform.Android)]
     [InlineData(NativePlatform.Ios)]
-    public void ASeamThatNamesAPlatformMakesTheRuntimeSupported(NativePlatform platform)
+    public void ASeamThatNamesAPlatformMakesTheRuntimeSupported(object platformValue)
     {
+        var platform = (NativePlatform)platformValue;
         var fake = new FakeNativeCore(platform);
         var runtime = new FacadeRuntime(fake);
         Assert.Equal(platform, runtime.Platform);
