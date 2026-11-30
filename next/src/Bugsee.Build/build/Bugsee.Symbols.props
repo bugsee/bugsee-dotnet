@@ -1,0 +1,30 @@
+<Project>
+  <!--
+    Defaults for Bugsee symbol upload. Every value can be overridden in the customer's project, which is imported after
+    this file. NOTHING here ever holds a token: the token comes from the environment variable named below, at run time.
+  -->
+  <PropertyGroup>
+    <BugseeUploadSymbols Condition="'$(BugseeUploadSymbols)' == ''">true</BugseeUploadSymbols>
+    <!-- pdb;dsym;mapping;native. Native is opt-in: NDK .so symbol upload is not proven (workbook 16.20). -->
+    <BugseeSymbolKinds Condition="'$(BugseeSymbolKinds)' == ''">pdb;dsym;mapping</BugseeSymbolKinds>
+    <!-- A debug build does not upload (workbook 16.10) unless opted in. -->
+    <BugseeSymbolUploadInDebug Condition="'$(BugseeSymbolUploadInDebug)' == ''">false</BugseeSymbolUploadInDebug>
+    <BugseeSymbolUploadDryRun Condition="'$(BugseeSymbolUploadDryRun)' == ''">false</BugseeSymbolUploadDryRun>
+    <!-- Default: a failed upload is only a message and never fails the build (workbook 16.18). -->
+    <BugseeSymbolUploadFailOnError Condition="'$(BugseeSymbolUploadFailOnError)' == ''">false</BugseeSymbolUploadFailOnError>
+    <!-- Default false: the upload runs detached and the build never waits (workbook 16.12). true waits, bounded by the timeout.
+         BugseeSymbolUploadFailOnError=true also waits, since the build can only fail on a result it has. -->
+    <BugseeSymbolUploadWait Condition="'$(BugseeSymbolUploadWait)' == ''">false</BugseeSymbolUploadWait>
+    <!-- The standalone tool (tools/Bugsee.SymbolTool) that a detached upload runs. Name on PATH or an absolute path. -->
+    <BugseeSymbolsTool Condition="'$(BugseeSymbolsTool)' == ''">bugsee-symbols</BugseeSymbolsTool>
+    <BugseeSymbolUploadTimeoutSeconds Condition="'$(BugseeSymbolUploadTimeoutSeconds)' == ''">300</BugseeSymbolUploadTimeoutSeconds>
+    <!-- The NAME of the environment variable that holds the app token. -->
+    <BugseeTokenVariable Condition="'$(BugseeTokenVariable)' == ''">BUGSEE_APP_TOKEN</BugseeTokenVariable>
+    <!-- Endpoint WITHOUT an API version (the upload adds it). Empty: the BUGSEE_ENDPOINT environment variable. -->
+    <BugseeEndpoint Condition="'$(BugseeEndpoint)' == ''"></BugseeEndpoint>
+    <BugseeUploadCli Condition="'$(BugseeUploadCli)' == ''">bugsee-cli</BugseeUploadCli>
+    <!-- Not specified by the workbook, so no default: unset means the upload is refused with a low-importance BSYMR message (visible at -v:d; never a warning, so -warnaserror builds are unaffected). -->
+    <BugseeUploadCliTokenVariable Condition="'$(BugseeUploadCliTokenVariable)' == ''"></BugseeUploadCliTokenVariable>
+    <BugseeUploadCliEndpointVariable Condition="'$(BugseeUploadCliEndpointVariable)' == ''"></BugseeUploadCliEndpointVariable>
+  </PropertyGroup>
+</Project>

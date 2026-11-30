@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Thin CLI over Bugsee.Build (argument parsing and the exit code live in the library, where they are tested). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <AssemblyName>bugsee-symbols</AssemblyName>
+    <RootNamespace>Bugsee.Tools</RootNamespace>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>bugsee-symbols</ToolCommandName>
+    <IsPackable>true</IsPackable>
+    <PackageId>Bugsee.SymbolTool</PackageId>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Bugsee.Build/Bugsee.Build.csproj" />
+  </ItemGroup>
+</Project>

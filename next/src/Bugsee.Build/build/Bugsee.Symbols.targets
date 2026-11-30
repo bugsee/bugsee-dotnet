@@ -1,0 +1,71 @@
+<Project>
+  <PropertyGroup>
+    <!-- Package layout: build/ (this file) next to tasks/net8.0/. The repo tests override this property. -->
+    <BugseeBuildTaskAssembly Condition="'$(BugseeBuildTaskAssembly)' == ''">$(MSBuildThisFileDirectory)../tasks/net8.0/Bugsee.Build.dll</BugseeBuildTaskAssembly>
+  </PropertyGroup>
+
+  <UsingTask TaskName="Bugsee.Build.Tasks.BugseeUploadSymbols" AssemblyFile="$(BugseeBuildTaskAssembly)" />
+  <UsingTask TaskName="Bugsee.Build.Tasks.BugseeFindSymbols" AssemblyFile="$(BugseeBuildTaskAssembly)" />
+  <UsingTask TaskName="Bugsee.Build.Tasks.BugseeEditProjectFile" AssemblyFile="$(BugseeBuildTaskAssembly)" />
+
+  <!--
+    Upload step. Runs after Build on Release (or an iOS archive), or on Debug only when opted in (workbook 16.10).
+    It never edits a file, does not make the build wait (the upload is a detached process;
+    BugseeSymbolUploadWait=true opts in to waiting; workbook 16.12), never fails the build unless BugseeSymbolUploadFailOnError is true, and sends nothing
+    without a real token (a missing or placeholder token logs one skip line; workbook 16.18).
+    Where the files are is NOT assumed beyond OutDir: set BugseeSymbolRoots (';'-separated) for anything else
+    (the Android mapping file and the iOS .dSYM locations are unverified; see docs/build/README.md).
+  -->
+  <Target Name="BugseeSymbols_Upload"
+          AfterTargets="Build"
+          Condition="'$(BugseeUploadSymbols)' == 'true' and ('$(Configuration)' == 'Release' or '$(ArchiveOnBuild)' == 'true' or '$(BugseeSymbolUploadInDebug)' == 'true')">
+    <PropertyGroup>
+      <_BugseeUploadLog>$(BugseeSymbolUploadLog)</_BugseeUploadLog>
+      <_BugseeUploadLog Condition="'$(_BugseeUploadLog)' == ''">$(IntermediateOutputPath)bugsee-symbols-upload.log</_BugseeUploadLog>
+    </PropertyGroup>
+    <ItemGroup>
+      <_BugseeSymbolRoot Include="$(BugseeSymbolRoots)" Condition="'$(BugseeSymbolRoots)' != ''" />
+      <_BugseeSymbolRoot Include="$(OutDir)" Condition="'$(BugseeSymbolRoots)' == ''" />
+    </ItemGroup>
+    <BugseeUploadSymbols Roots="@(_BugseeSymbolRoot)"
+                         Files="@(BugseeSymbolFile)"
+                         Kinds="$(BugseeSymbolKinds)"
+                         Endpoint="$(BugseeEndpoint)"
+                         TokenEnvironmentVariable="$(BugseeTokenVariable)"
+                         CliPath="$(BugseeUploadCli)"
+                         CliTokenEnvironmentVariable="$(BugseeUploadCliTokenVariable)"
+                         CliEndpointEnvironmentVariable="$(BugseeUploadCliEndpointVariable)"
+                         UploadTypes="@(BugseeSymbolUploadType)"
+                         Wait="$(BugseeSymbolUploadWait)"
+                         ToolPath="$(BugseeSymbolsTool)"
+                         LogFile="$(_BugseeUploadLog)"
+                         DryRun="$(BugseeSymbolUploadDryRun)"
+                         FailOnError="$(BugseeSymbolUploadFailOnError)"
+                         TimeoutSeconds="$(BugseeSymbolUploadTimeoutSeconds)" />
+  </Target>
+
+  <!-- Explicit, on-demand: dotnet build -t:BugseeSymbols_Find (prints what would be uploaded; no network). -->
+  <Target Name="BugseeSymbols_Find">
+    <ItemGroup>
+      <_BugseeFindRoot Include="$(BugseeSymbolRoots)" Condition="'$(BugseeSymbolRoots)' != ''" />
+      <_BugseeFindRoot Include="$(OutDir)" Condition="'$(BugseeSymbolRoots)' == ''" />
+    </ItemGroup>
+    <BugseeFindSymbols Roots="@(_BugseeFindRoot)" Kinds="$(BugseeSymbolKinds)">
+      <Output TaskParameter="Symbols" ItemName="BugseeFoundSymbol" />
+    </BugseeFindSymbols>
+    <Message Importance="high" Text="%(BugseeFoundSymbol.Kind) %(BugseeFoundSymbol.Filename)%(BugseeFoundSymbol.Extension) id=%(BugseeFoundSymbol.DebugId)" Condition="'@(BugseeFoundSymbol)' != ''" />
+  </Target>
+
+  <!--
+    Project-file edits are NEVER part of a normal build. Run them on purpose:
+      dotnet msbuild -t:BugseeSymbols_AddBlock  [-p:BugseeEditDryRun=true]
+      dotnet msbuild -t:BugseeSymbols_RemoveBlock
+    (RemoveBlock removes exactly the block AddBlock added, byte for byte. It does NOT turn uploads off: set BugseeUploadSymbols=false for that; see docs/build/README.md.)
+  -->
+  <Target Name="BugseeSymbols_AddBlock">
+    <BugseeEditProjectFile File="$(MSBuildProjectFullPath)" Kinds="$(BugseeEditKinds)" DryRun="$(BugseeEditDryRun)" />
+  </Target>
+  <Target Name="BugseeSymbols_RemoveBlock">
+    <BugseeEditProjectFile File="$(MSBuildProjectFullPath)" Remove="true" DryRun="$(BugseeEditDryRun)" />
+  </Target>
+</Project>

@@ -1,0 +1,185 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
+using Bugsee.Build.Safety;
+
+namespace Bugsee.Build.Edit;
+
+internal enum EditAction
+{
+    Apply,
+    Remove,
+}
+
+internal sealed record FileEditOutcome(EditStatus Status, bool Written, string Note, string[] AddedLines, string[] RemovedLines);
+
+/// <summary>
+/// Reads, transforms and (unless dry-run) safely replaces ONE project file the user named. Safety rules:
+///  - only .csproj/.props/.targets, never a symlink, never read-only, UTF-8 only (a BOM is preserved);
+///  - the new bytes are written to a temp file beside the original and swapped in only if the original is still
+///    byte-for-byte what was read (a concurrent edit is never clobbered), keeping the file's Unix mode;
+///  - nothing is written when the result equals the input (idempotence), and a dry run never writes;
+///  - a token can never be written: the recipe has no free-text field, and as a second check the output is refused if
+///    it contains the credential the caller holds (workbook 17, and the rule that a token never lands in a tracked file).
+/// </summary>
+internal static class ProjectFileEditor
+{
+    private static readonly string[] AllowedExtensions = { ".csproj", ".props", ".targets" };
+    private static readonly UTF8Encoding StrictUtf8 = new(false, true);
+
+    public static FileEditOutcome Run(string path, EditAction action, SymbolsOptions? options, bool dryRun, Secret guardSecret, Action? beforeSwap = null)
+    {
+        var name = Path.GetFileName(path);
+        var ext = Path.GetExtension(path);
+        if (Array.FindIndex(AllowedExtensions, a => a.Equals(ext, StringComparison.OrdinalIgnoreCase)) < 0)
+        {
+            return Refused("'" + name + "' is not a .csproj, .props or .targets file; only those are edited.");
+        }
+        var info = new FileInfo(path);
+        if (!info.Exists)
+        {
+            return Refused("'" + name + "' does not exist; the tool never creates a project file.");
+        }
+        if (info.LinkTarget != null)
+        {
+            return Refused("'" + name + "' is a symbolic link; edit the real file instead.");
+        }
+        if (info.IsReadOnly)
+        {
+            return Refused("'" + name + "' is read-only; it was not touched.");
+        }
+
+        byte[] original;
+        try
+        {
+            original = File.ReadAllBytes(path);
+        }
+        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+        {
+            return Refused(SafeText.Describe("Reading '" + name + "'", e));
+        }
+
+        var hasBom = original.Length >= 3 && original[0] == 0xEF && original[1] == 0xBB && original[2] == 0xBF;
+        if (original.Length >= 2 && ((original[0] == 0xFF && original[1] == 0xFE) || (original[0] == 0xFE && original[1] == 0xFF)))
+        {
+            return Refused("'" + name + "' is UTF-16; only UTF-8 project files are edited.");
+        }
+        string text;
+        try
+        {
+            text = StrictUtf8.GetString(original, hasBom ? 3 : 0, original.Length - (hasBom ? 3 : 0));
+        }
+        catch (DecoderFallbackException)
+        {
+            return Refused("'" + name + "' is not valid UTF-8; it was not touched.");
+        }
+        if (text.Contains('\0'))
+        {
+            return Refused("'" + name + "' contains NUL characters; it was not touched.");
+        }
+
+        var result = action == EditAction.Apply
+            ? SymbolsRecipe.Apply(text, options ?? new SymbolsOptions(true, null))
+            : SymbolsRecipe.Remove(text);
+        var note = "'" + name + "': " + result.Note;
+        if (result.Status == EditStatus.Refused)
+        {
+            return new FileEditOutcome(EditStatus.Refused, false, note, Array.Empty<string>(), Array.Empty<string>());
+        }
+        var (added, removed) = Diff(text, result.Text);
+        if (added.Any(l => guardSecret.AppearsIn(l)))
+        {
+            return Refused("The edit would write the credential into '" + name + "'; refused.");
+        }
+        if (result.Status == EditStatus.Unchanged || string.Equals(result.Text, text, StringComparison.Ordinal))
+        {
+            return new FileEditOutcome(EditStatus.Unchanged, false, note, Array.Empty<string>(), Array.Empty<string>());
+        }
+        if (dryRun)
+        {
+            return new FileEditOutcome(result.Status, false, note + " (dry run: not written)", added, removed);
+        }
+
+        var newBytes = Encode(result.Text, hasBom);
+        var failure = SafeReplace(path, original, newBytes, beforeSwap);
+        if (failure != null)
+        {
+            return Refused("'" + name + "': " + failure);
+        }
+        return new FileEditOutcome(result.Status, true, note, added, removed);
+    }
+
+    internal static byte[] Encode(string text, bool bom)
+    {
+        var body = StrictUtf8.GetBytes(text);
+        if (!bom)
+        {
+            return body;
+        }
+        var all = new byte[body.Length + 3];
+        all[0] = 0xEF; all[1] = 0xBB; all[2] = 0xBF;
+        Buffer.BlockCopy(body, 0, all, 3, body.Length);
+        return all;
+    }
+
+    private static string? SafeReplace(string path, byte[] expectedOriginal, byte[] newBytes, Action? beforeSwap)
+    {
+        var dir = Path.GetDirectoryName(Path.GetFullPath(path))!;
+        var temp = Path.Combine(dir, ".bugsee-edit-" + Guid.NewGuid().ToString("N") + ".tmp");
+        try
+        {
+            File.WriteAllBytes(temp, newBytes);
+            if (!OperatingSystem.IsWindows())
+            {
+                File.SetUnixFileMode(temp, File.GetUnixFileMode(path));
+            }
+            beforeSwap?.Invoke(); // test seam: a concurrent writer
+            // Re-check just before the swap: never overwrite a change made since we read the file.
+            var now = File.ReadAllBytes(path);
+            if (!SHA256.HashData(now).AsSpan().SequenceEqual(SHA256.HashData(expectedOriginal)))
+            {
+                return "the file changed while it was being edited; nothing was written. Run again.";
+            }
+            File.Move(temp, path, overwrite: true);
+            return null;
+        }
+        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+        {
+            return SafeText.Describe("Writing the file", e);
+        }
+        finally
+        {
+            try
+            {
+                if (File.Exists(temp))
+                {
+                    File.Delete(temp);
+                }
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+            }
+        }
+    }
+
+    private static (string[] Added, string[] Removed) Diff(string before, string after)
+    {
+        var a = XmlLineScanner.Scan(before).Lines;
+        var b = XmlLineScanner.Scan(after).Lines;
+        var i = 0;
+        while (i < a.Count && i < b.Count && a[i].Text == b[i].Text && a[i].Terminator == b[i].Terminator) i++;
+        var ja = a.Count - 1;
+        var jb = b.Count - 1;
+        while (ja >= i && jb >= i && a[ja].Text == b[jb].Text && a[ja].Terminator == b[jb].Terminator) { ja--; jb--; }
+        var removed = new string[Math.Max(0, ja - i + 1)];
+        for (var k = 0; k < removed.Length; k++) removed[k] = a[i + k].Text;
+        var added = new string[Math.Max(0, jb - i + 1)];
+        for (var k = 0; k < added.Length; k++) added[k] = b[i + k].Text;
+        return (added, removed);
+    }
+
+    private static FileEditOutcome Refused(string note) =>
+        new(EditStatus.Refused, false, note, Array.Empty<string>(), Array.Empty<string>());
+}
