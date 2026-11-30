@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    SHELL of the MAUI sample app (owner: P6, used by the verification gate V). It is NOT part of the default solution
+    build: a real MAUI app needs the maui-android and maui-ios workloads (and a .NET SDK that ships them), which the
+    default CI runner does not install. The solution lists it with its Build step disabled; build it explicitly:
+      dotnet build samples/Bugsee.Sample.Maui
+    P6 turns this into the app (UseMaui, OutputType Exe) when the workloads are available. Until then it is a plain
+    library that references the facade, so it restores and compiles on the .NET 8 workloads already installed.
+  -->
+  <PropertyGroup>
+    <TargetFrameworks>net8.0-android;net8.0-ios</TargetFrameworks>
+    <RootNamespace>SampleApp</RootNamespace>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <PropertyGroup Condition="$(TargetFramework.EndsWith('-android'))">
+    <SupportedOSPlatformVersion>$(BugseeAndroidMinSdkVersion).0</SupportedOSPlatformVersion>
+  </PropertyGroup>
+  <PropertyGroup Condition="$(TargetFramework.EndsWith('-ios'))">
+    <SupportedOSPlatformVersion>$(BugseeIosDeploymentTarget)</SupportedOSPlatformVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Bugsee\Bugsee.csproj" />
+    <ProjectReference Include="..\..\src\Bugsee.Maui\Bugsee.Maui.csproj" />
+    <ProjectReference Include="..\..\src\Bugsee.Feedback\Bugsee.Feedback.csproj" />
+    <ProjectReference Include="..\..\src\Bugsee.Extensions.Logging\Bugsee.Extensions.Logging.csproj" />
+  </ItemGroup>
+</Project>

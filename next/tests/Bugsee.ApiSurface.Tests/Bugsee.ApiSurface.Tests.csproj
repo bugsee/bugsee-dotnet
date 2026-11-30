@@ -22,15 +22,24 @@
   <!-- Ordering only: the dlls are inspected as files, never loaded into the test process. -->
   <ItemGroup>
     <ProjectReference Include="../../src/Bugsee/Bugsee.csproj" SetTargetFramework="TargetFramework=net8.0" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../src/Bugsee.Maui/Bugsee.Maui.csproj" SetTargetFramework="TargetFramework=net8.0" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../src/Bugsee.Feedback/Bugsee.Feedback.csproj" SetTargetFramework="TargetFramework=net8.0" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../src/Bugsee.Extensions.Logging/Bugsee.Extensions.Logging.csproj" SetTargetFramework="TargetFramework=net8.0" ReferenceOutputAssembly="false" />
   </ItemGroup>
 
   <PropertyGroup>
     <SrcBinRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../src/'))</SrcBinRoot>
   </PropertyGroup>
 
+  <!-- The android and ios builds of every multi-targeted package (net8.0 comes with the project references above). -->
+  <ItemGroup>
+    <MultiTargeted Include="../../src/Bugsee/Bugsee.csproj" />
+    <MultiTargeted Include="../../src/Bugsee.Maui/Bugsee.Maui.csproj" />
+    <MultiTargeted Include="../../src/Bugsee.Feedback/Bugsee.Feedback.csproj" />
+  </ItemGroup>
   <Target Name="BuildShippedAssemblies" AfterTargets="ResolveProjectReferences">
-    <MSBuild Projects="../../src/Bugsee/Bugsee.csproj" Targets="Build" Properties="TargetFramework=net8.0-android;Configuration=$(Configuration)" BuildInParallel="false" />
-    <MSBuild Projects="../../src/Bugsee/Bugsee.csproj" Targets="Build" Properties="TargetFramework=net8.0-ios;Configuration=$(Configuration)" BuildInParallel="false" />
+    <MSBuild Projects="@(MultiTargeted)" Targets="Build" Properties="TargetFramework=net8.0-android;Configuration=$(Configuration)" BuildInParallel="false" />
+    <MSBuild Projects="@(MultiTargeted)" Targets="Build" Properties="TargetFramework=net8.0-ios;Configuration=$(Configuration)" BuildInParallel="false" />
   </Target>
 
   <ItemGroup>

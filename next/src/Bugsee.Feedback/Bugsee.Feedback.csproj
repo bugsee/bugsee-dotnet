@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    SHELL created by the foundation gate (G0) so that no later module edits the solution. The owner (P6) adds the feedback bindings references.
+    Same TFM matrix and conventions as src/Bugsee. Not packable until its owner decides the packaging.
+  -->
+  <PropertyGroup>
+    <TargetFrameworks>net8.0;net8.0-android;net8.0-ios</TargetFrameworks>
+    <RootNamespace>BugseePlugin</RootNamespace>
+    <AssemblyName>Bugsee.Feedback</AssemblyName>
+    <PackageId>Bugsee.Feedback</PackageId>
+    <IsPackable>false</IsPackable>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);1591</NoWarn>
+  </PropertyGroup>
+  <PropertyGroup Condition="$(TargetFramework.EndsWith('-android'))">
+    <SupportedOSPlatformVersion>$(BugseeAndroidMinSdkVersion).0</SupportedOSPlatformVersion>
+  </PropertyGroup>
+  <PropertyGroup Condition="$(TargetFramework.EndsWith('-ios'))">
+    <SupportedOSPlatformVersion>$(BugseeIosDeploymentTarget)</SupportedOSPlatformVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Bugsee\Bugsee.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Bugsee.Feedback.Tests" />
+  </ItemGroup>
+</Project>
