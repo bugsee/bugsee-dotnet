@@ -1,0 +1,81 @@
+using System;
+using Bugsee.Internal.Channel;
+using Bugsee.Internal.Lifecycle;
+
+namespace Bugsee.Internal.Adapters.Droid;
+
+/// <summary>
+/// Gives <see cref="ChannelHolder"/> the status when the managed layer starts AFTER the SDK already launched (4.4): the
+/// events dispatched before the delegate attached are gone, so the status is read from the SDK instead. A seed never
+/// overwrites what a real lifecycle event said: once a transition event was seen, a (possibly older) seed is skipped.
+/// The SDK getter is read OUTSIDE the lock: the SDK may be dispatching to us under its own lock.
+/// </summary>
+internal sealed class AndroidStatusSeeder
+{
+    private readonly ChannelHolder _holder;
+    private readonly object _gate = new object();
+    private bool _transitionSeen;
+    private SdkStatus _lastTransition;
+
+    public AndroidStatusSeeder(ChannelHolder holder)
+    {
+        _holder = holder ?? throw new ArgumentNullException(nameof(holder));
+    }
+
+    /// <summary>Test seam: runs after the "no transition yet" check and before the seed is written, where a real event can race in.</summary>
+    internal Action? BetweenCheckAndWrite { get; set; }
+
+    /// <summary>The Java enum constant name to the managed status; null for a name this wrapper does not know.</summary>
+    public static SdkStatus? FromNativeName(string? name)
+    {
+        switch (name)
+        {
+            case LifecycleEventNames.Launching: return SdkStatus.Launching;
+            case LifecycleEventNames.Launched: return SdkStatus.Launched;
+            case LifecycleEventNames.Stopping: return SdkStatus.Stopping;
+            case LifecycleEventNames.Stopped: return SdkStatus.Stopped;
+            default: return null;
+        }
+    }
+
+    /// <summary>The observer of every lifecycle event: records that a real transition happened, then feeds the holder.</summary>
+    public void OnEvent(LifecycleEvent lifecycleEvent)
+    {
+        if (lifecycleEvent == null) throw new ArgumentNullException(nameof(lifecycleEvent));
+        if (lifecycleEvent.StatusChange.HasValue)
+        {
+            lock (_gate)
+            {
+                _transitionSeen = true;
+                _lastTransition = lifecycleEvent.StatusChange.Value;
+            }
+        }
+        _holder.OnLifecycle(lifecycleEvent);
+    }
+
+    /// <summary>Reads the SDK status and applies it unless a transition event already spoke (an event that races the write wins). True when applied.</summary>
+    public bool Seed(IAndroidWrapperNative native)
+    {
+        if (native == null) throw new ArgumentNullException(nameof(native));
+        string? name;
+        try { name = native.GetStatusName(); }
+        catch (Exception) { return false; }
+        var status = FromNativeName(name);
+        if (!status.HasValue) return false;
+        lock (_gate)
+        {
+            if (_transitionSeen) return false;
+        }
+        BetweenCheckAndWrite?.Invoke();
+        // No lock while the holder runs: applying a status flushes buffered items into the native channel.
+        _holder.SetStatus(status.Value);
+        SdkStatus? newer = null;
+        lock (_gate)
+        {
+            if (_transitionSeen) newer = _lastTransition;
+        }
+        // A real event slipped in between the check and the write: the event wins over the seed.
+        if (newer.HasValue) _holder.SetStatus(newer.Value);
+        return true;
+    }
+}
