@@ -1,1 +1,7 @@
 #nullable enable
+BugseePlugin.Maui.BugseeMauiOptions
+BugseePlugin.Maui.BugseeMauiOptions.BugseeMauiOptions() -> void
+BugseePlugin.Maui.BugseeMauiOptions.CaptureManagedViewTree.get -> bool
+BugseePlugin.Maui.BugseeMauiOptions.CaptureManagedViewTree.set -> void
+BugseePlugin.Maui.BugseeMauiOptions.IncludeAutomationIds.get -> bool
+BugseePlugin.Maui.BugseeMauiOptions.IncludeAutomationIds.set -> void

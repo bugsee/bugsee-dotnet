@@ -1,0 +1,15 @@
+namespace BugseePlugin.Maui
+{
+    /// <summary>
+    /// What the Bugsee MAUI integration does besides launching the SDK: the managed view tree of the MAUI element tree that
+    /// accompanies the native one in a report. (Stub.)
+    /// </summary>
+    public sealed class BugseeMauiOptions
+    {
+        /// <summary>Whether a report carries the MAUI element tree next to the native view hierarchy. Default true.</summary>
+        public bool CaptureManagedViewTree { get; set; }
+
+        /// <summary>Whether the tree carries developer-assigned <c>AutomationId</c>s (never any text). Default true.</summary>
+        public bool IncludeAutomationIds { get; set; }
+    }
+}
