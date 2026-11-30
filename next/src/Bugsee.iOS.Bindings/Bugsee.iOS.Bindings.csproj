@@ -1,0 +1,49 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Binding library for the Bugsee iOS SDK ($(BugseeIosSdkVersion), build/Versions.props) plus our
+    hand-written Objective-C glue. net8.0-ios only (no Xamarin, no netstandard).
+    Read docs/README.md first: the native binaries are NOT in git; run scripts/fetch-native.sh and
+    scripts/build-glue.sh before building.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0-ios</TargetFramework>
+    <SupportedOSPlatformVersion>$(BugseeIosDeploymentTarget)</SupportedOSPlatformVersion>
+    <AssemblyName>Bugsee.iOS.Bindings</AssemblyName>
+    <RootNamespace>Bugsee.iOS.Bindings</RootNamespace>
+    <IsBindingProject>true</IsBindingProject>
+    <IsPackable>false</IsPackable>
+    <!-- The Bugsee assembly (customer API) is the only consumer; every binding type is internal. -->
+    <NoWarn>$(NoWarn);1591</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ObjcBindingApiDefinition Include="ApiDefinition.cs;ApiDefinition.OptionKeys.cs" />
+    <ObjcBindingCoreSource Include="StructsAndEnums.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Bugsee" />
+    <InternalsVisibleTo Include="Bugsee.iOS.Bindings.Tests" />
+  </ItemGroup>
+
+  <!-- The SDK: dynamic framework, embedded into the app's Frameworks/ and signed with it. -->
+  <ItemGroup>
+    <NativeReference Include="native/Bugsee.xcframework">
+      <Kind>Framework</Kind>
+      <SmartLink>false</SmartLink>
+    </NativeReference>
+    <!-- Our glue: static library, force-loaded so +[BGSNetBridge load] runs at start-up. -->
+    <NativeReference Include="native/BugseeGlue.xcframework">
+      <Kind>Static</Kind>
+      <ForceLoad>true</ForceLoad>
+      <SmartLink>false</SmartLink>
+    </NativeReference>
+  </ItemGroup>
+
+  <Target Name="BugseeRequireNative" BeforeTargets="BeforeBuild;ResolveReferences">
+    <Error Condition="!Exists('$(MSBuildThisFileDirectory)native/Bugsee.xcframework')"
+           Text="native/Bugsee.xcframework is missing. Run scripts/fetch-native.sh (see docs/README.md)." />
+    <Error Condition="!Exists('$(MSBuildThisFileDirectory)native/BugseeGlue.xcframework')"
+           Text="native/BugseeGlue.xcframework is missing. Run scripts/build-glue.sh (see docs/README.md)." />
+  </Target>
+</Project>

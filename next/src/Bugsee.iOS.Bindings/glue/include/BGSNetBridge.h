@@ -1,0 +1,98 @@
+// Hand-written glue between the Bugsee iOS SDK (7.1.0) and the .NET binding.
+//
+// What lives here, and why it is native rather than managed:
+//   - the BGSBugseeWrapper the SDK talks to (registered BEFORE launch, from this library's own
+//     +load, so it does not depend on managed start-up; workbook 2.3)
+//   - the launch helper (adds wrapper_info {type: DOTNET}, optional explicit crash signals)
+//   - the main-thread hop for launch / stop / showReportDialog / deleteCollectedDataOnDevice
+//
+// The SDK's Bugsee.SPI contract is used from the .m file only. Managed code implements the small
+// BGSNetWrapperDelegate protocol below and never sees BGSBugseeWrapper.
+//
+// Privacy (workbook 1.6): this library writes no log lines and builds no error text. Nothing from
+// a native error or a user value is formatted anywhere in it.
+#import <Foundation/Foundation.h>
+#import <Bugsee/BugseeSPI.h>
+
+NS_ASSUME_NONNULL_BEGIN
+
+/// Implemented by managed code. Every method is optional; a missing one is answered natively
+/// (requests get a nil reply, report hooks complete immediately).
+@protocol BGSNetWrapperDelegate <NSObject>
+@optional
+
+/// A lifecycle event. `name` has the SDK's `com.bugsee.lifecycle.` prefix stripped once; a name
+/// the glue does not know is forwarded all the same. Called on an SDK worker thread, one at a
+/// time. Must not block and must not call back into Bugsee and wait for the result.
+- (void)lifecycleEvent:(NSString *)name data:(nullable id)data;
+
+/// A data request (the only type today is "vh"). Called on the main thread. `reply` may be called
+/// from any thread, once; further calls are ignored. Do NOT block the main thread waiting for the
+/// managed runtime.
+- (void)requestDataWithType:(NSString *)dataType reply:(void (^)(NSString *_Nullable data))reply;
+
+/// Secure rectangles for `display`, as packed little-endian int32 [version, count, l,t,r,b, ...],
+/// or nil for none. Called once per frame on the thread that snapshots it (currently main): keep
+/// it cheap, never block. nil from the delegate (or no delegate) means "no rectangles" and clears the previous set. When the delegate throws or answers with a non-NSData object, the glue answers with a non-NSData object ([NSNull null]) so the SDK keeps the previous set; it never turns a failure into nil (that would unmask secure areas).
+- (nullable NSData *)secureRectanglesForDisplay:(NSInteger)display;
+
+/// Report hooks. `completion` must be called; the glue guards it to run exactly once and also
+/// completes natively when this method throws. When the process is terminating the hook is NOT
+/// forwarded (workbook 8.1.1): the glue completes it.
+- (void)beforeReportCreated:(id<BGSReportContract>)report completion:(BGSCallback)completion;
+- (void)afterReportCreated:(id<BGSReportContract>)report completion:(BGSCallback)completion;
+
+@end
+
+@interface BGSNetBridge : NSObject
+
+/// The compile-time identity (see BGSNetIdentity.h). Managed code compares its own copy to these.
+@property(class, nonatomic, readonly) NSString *wrapperType;
+@property(class, nonatomic, readonly) NSString *wrapperVersion;
+
+/// Registers the wrapper with the SDK. Idempotent (dispatch_once). Already done by +load; the
+/// launch helper calls it again, before launching, in case the linker dropped +load.
++ (void)ensureRegistered;
+
+/// The managed delegate. Held strongly. Set it before launch.
++ (void)setDelegate:(nullable id<BGSNetWrapperDelegate>)delegate;
+
+/// The newest channel the SDK delivered, or nil before registration finished. Always read through
+/// this accessor, never cache the value (a re-registration mints a new channel). The channel
+/// drops everything it receives while the SDK is not running. Submit with requiresFiltering = YES.
++ (nullable id<BGSWrapperChannel>)channel;
+
+/// Refines the identity once the managed runtime is up. Keeps the same registered object (so no
+/// new channel). `build` may be nil. Non-string context values are dropped, not stringified.
++ (void)refineIdentityWithBuild:(nullable NSString *)build context:(nullable NSDictionary<NSString *, id> *)context;
+
+/// Launches the SDK. `options` is the caller's launch dictionary (copied, may be nil). The helper
+/// sets wrapper_info = {type: DOTNET, version, build} itself (replacing any caller value) and puts
+/// `crashSignals` under the capture.crash-signals option ONLY when it is non-nil: there is no
+/// default mask here (open question, docs/README.md). Registers the wrapper first. Runs inline on
+/// the main thread, asynchronously otherwise. `started` is called with the SDK's own result, on
+/// whichever thread the SDK uses. A missing/empty token calls `started(NO)` without touching the SDK.
++ (void)launchWithToken:(NSString *)token
+                options:(nullable NSDictionary<NSString *, id> *)options
+           crashSignals:(nullable NSNumber *)crashSignals
+                started:(nullable void (^)(BOOL success))started;
+
+/// The dictionary the launch helper hands the SDK. Exposed so it can be inspected without a launch.
++ (NSDictionary<NSString *, id> *)launchOptionsFromOptions:(nullable NSDictionary<NSString *, id> *)options
+                                               crashSignals:(nullable NSNumber *)crashSignals;
+
++ (void)stop:(nullable void (^)(void))completion;
+
+/// With a nil summary shows the plain dialog; otherwise the summary/description/severity/labels form.
++ (void)showReportDialogWithSummary:(nullable NSString *)summary
+                        description:(nullable NSString *)description
+                           severity:(BugseeSeverityLevel)severity
+                             labels:(nullable NSArray<NSString *> *)labels;
+
++ (void)deleteCollectedDataIncludingIntermediate:(BOOL)includingIntermediate
+                                includingBundles:(BOOL)includingBundles
+                                      completion:(nullable void (^)(BOOL success))completion;
+
+@end
+
+NS_ASSUME_NONNULL_END
