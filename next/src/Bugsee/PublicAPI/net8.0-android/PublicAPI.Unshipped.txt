@@ -84,6 +84,7 @@ BugseePlugin.IBugseeSecureRect.Height.get -> int
 BugseePlugin.IBugseeSecureRect.Width.get -> int
 BugseePlugin.IBugseeSecureRect.X.get -> int
 BugseePlugin.IBugseeSecureRect.Y.get -> int
+BugseePlugin.Platforms.BugseeSecureViews
 override BugseePlugin.BugseeColor.Equals(object? obj) -> bool
 override BugseePlugin.BugseeColor.GetHashCode() -> int
 override BugseePlugin.BugseeColor.ToString() -> string!
@@ -119,3 +120,7 @@ static BugseePlugin.BugseeColor.FromArgb(byte a, byte r, byte g, byte b) -> Bugs
 static BugseePlugin.BugseeColor.FromArgb(int argb) -> BugseePlugin.BugseeColor
 static BugseePlugin.BugseeColor.operator !=(BugseePlugin.BugseeColor left, BugseePlugin.BugseeColor right) -> bool
 static BugseePlugin.BugseeColor.operator ==(BugseePlugin.BugseeColor left, BugseePlugin.BugseeColor right) -> bool
+static BugseePlugin.Platforms.BugseeSecureViews.AddSecureActivity(System.Type! activityType) -> bool
+static BugseePlugin.Platforms.BugseeSecureViews.AddSecureView(Android.Views.View! view) -> bool
+static BugseePlugin.Platforms.BugseeSecureViews.AddSecureWebView(Android.Webkit.WebView! webView) -> bool
+static BugseePlugin.Platforms.BugseeSecureViews.RemoveSecureView(Android.Views.View! view) -> bool

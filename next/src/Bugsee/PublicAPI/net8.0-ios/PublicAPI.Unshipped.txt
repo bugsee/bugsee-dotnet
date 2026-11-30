@@ -84,6 +84,7 @@ BugseePlugin.IBugseeSecureRect.Height.get -> int
 BugseePlugin.IBugseeSecureRect.Width.get -> int
 BugseePlugin.IBugseeSecureRect.X.get -> int
 BugseePlugin.IBugseeSecureRect.Y.get -> int
+BugseePlugin.Platforms.BugseeSecureViews
 override BugseePlugin.BugseeColor.Equals(object? obj) -> bool
 override BugseePlugin.BugseeColor.GetHashCode() -> int
 override BugseePlugin.BugseeColor.ToString() -> string!
@@ -119,3 +120,6 @@ static BugseePlugin.BugseeColor.FromArgb(byte a, byte r, byte g, byte b) -> Bugs
 static BugseePlugin.BugseeColor.FromArgb(int argb) -> BugseePlugin.BugseeColor
 static BugseePlugin.BugseeColor.operator !=(BugseePlugin.BugseeColor left, BugseePlugin.BugseeColor right) -> bool
 static BugseePlugin.BugseeColor.operator ==(BugseePlugin.BugseeColor left, BugseePlugin.BugseeColor right) -> bool
+static BugseePlugin.Platforms.BugseeSecureViews.AddSecureView(UIKit.UIView! view) -> bool
+static BugseePlugin.Platforms.BugseeSecureViews.AddSecureWebView(WebKit.WKWebView! webView) -> bool
+static BugseePlugin.Platforms.BugseeSecureViews.RemoveSecureView(UIKit.UIView! view) -> bool
