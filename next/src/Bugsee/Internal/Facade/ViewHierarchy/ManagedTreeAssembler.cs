@@ -90,11 +90,7 @@ namespace BugseePlugin.Internal.Facade.ViewHierarchy
             var windows = new List<Emitted>();
             foreach (var c in top.Kids)
             {
-                var e = Assemble(c, results);
-                if (e != null)
-                {
-                    windows.Add(e);
-                }
+                Assemble(c, results, Clip.Unbounded, windows);
             }
             if (windows.Count == 0)
             {
@@ -117,16 +113,52 @@ namespace BugseePlugin.Internal.Facade.ViewHierarchy
             return Write(root, _probe.Rounding);
         }
 
-        private Emitted? Assemble(Collected c, ProbeResult[] results)
+        /// <summary>
+        /// Decides one collected node. It adds to <paramref name="into"/> either the node (with what it holds), or, when the
+        /// node itself is off screen but not clipping, the nodes that came back on screen below it, or nothing.
+        /// Recursion depth is bounded by the depth cap applied in the collect phase.
+        /// </summary>
+        private void Assemble(Collected c, ProbeResult[] results, Clip clip, List<Emitted> into)
         {
             var node = c.Node!;
             var e = new Emitted();
+            var childClip = clip;
             if (c.HandleIndex >= 0)
             {
                 var r = results[c.HandleIndex];
+                if (!r.Ok || !r.Attached || !r.Shown || r.Alpha <= (float)HiddenOpacity)
+                {
+                    return;
+                }
+
+                Rect? rect = null;
                 if (IsFinite(r.X) && IsFinite(r.Y) && IsFinite(r.Width) && IsFinite(r.Height))
                 {
-                    e.Rect = new Rect(r.X, r.Y, r.Width, r.Height);
+                    rect = new Rect(r.X, r.Y, r.Width, r.Height);
+                }
+
+                var onScreen = rect == null || clip.Admits(rect.Value);
+                if (!onScreen)
+                {
+                    if (c.Kind == BugseeViewNodeKind.Page || r.ClipsChildren)
+                    {
+                        return;
+                    }
+
+                    // Not emitted itself; what a translated or re-parented child shows is still on screen.
+                    foreach (var k in c.Kids)
+                    {
+                        Assemble(k, results, clip, into);
+                    }
+                    return;
+                }
+
+                e.Rect = rect;
+                if (rect != null)
+                {
+                    childClip = c.Kind == BugseeViewNodeKind.Window
+                        ? Clip.Of(rect.Value)
+                        : (r.ClipsChildren ? clip.Intersect(rect.Value) : clip);
                 }
                 if (r.NativeClass != null)
                 {
@@ -136,18 +168,14 @@ namespace BugseePlugin.Internal.Facade.ViewHierarchy
 
             foreach (var k in c.Kids)
             {
-                var child = Assemble(k, results);
-                if (child != null)
-                {
-                    e.Kids.Add(child);
-                }
+                Assemble(k, results, childClip, e.Kids);
             }
 
             if (c.Kind == BugseeViewNodeKind.Composite)
             {
                 if (e.Kids.Count == 0)
                 {
-                    return null;
+                    return;
                 }
                 e.Rect = Union(e.Kids);
                 e.Options.Insert(0, ("kind", "composite"));
@@ -198,7 +226,7 @@ namespace BugseePlugin.Internal.Facade.ViewHierarchy
             {
                 e.Options.Add(("name", name));
             }
-            return e;
+            into.Add(e);
         }
 
         private static string? ContentKindName(BugseeViewContentKind kind) => kind switch
@@ -314,6 +342,42 @@ namespace BugseePlugin.Internal.Facade.ViewHierarchy
         }
 
         private readonly record struct Rect(double X, double Y, double W, double H);
+
+        /// <summary>The visible region so far: unbounded, a rectangle, or empty (nothing can intersect).</summary>
+        private readonly struct Clip
+        {
+            private readonly Rect? _rect;
+            private readonly bool _empty;
+
+            private Clip(Rect? rect, bool empty)
+            {
+                _rect = rect;
+                _empty = empty;
+            }
+
+            public static Clip Unbounded => default;
+
+            public static Clip Of(Rect rect) => new Clip(rect, false);
+
+            /// <summary>True when the rectangle overlaps the region with a positive extent (touching an edge is outside).</summary>
+            public bool Admits(Rect r)
+            {
+                if (_empty) return false;
+                if (_rect is not Rect c) return true;
+                return r.X < c.X + c.W && r.X + r.W > c.X && r.Y < c.Y + c.H && r.Y + r.H > c.Y;
+            }
+
+            public Clip Intersect(Rect r)
+            {
+                if (_empty) return this;
+                if (_rect is not Rect c) return Of(r);
+                var l = Math.Max(c.X, r.X);
+                var t = Math.Max(c.Y, r.Y);
+                var right = Math.Min(c.X + c.W, r.X + r.W);
+                var bottom = Math.Min(c.Y + c.H, r.Y + r.H);
+                return right > l && bottom > t ? Of(new Rect(l, t, right - l, bottom - t)) : new Clip(null, true);
+            }
+        }
 
         private sealed class Collected
         {
