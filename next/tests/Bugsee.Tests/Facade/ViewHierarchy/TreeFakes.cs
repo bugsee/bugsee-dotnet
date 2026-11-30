@@ -162,8 +162,9 @@ internal sealed class FakeSecure : ISecureRegions
 {
     public List<ScreenRect> Rects { get; } = new();
     public bool Throw { get; set; }
+    public int Calls { get; private set; }
 
-    public IReadOnlyList<ScreenRect> Snapshot() => Throw ? throw new InvalidOperationException("SECRET") : Rects.ToList();
+    public IReadOnlyList<ScreenRect> Snapshot() => Calls++ >= 0 && Throw ? throw new InvalidOperationException("SECRET") : Rects.ToList();
 }
 
 /// <summary>Everything a walk needs, with fakes, and the parsed result.</summary>
