@@ -56,6 +56,7 @@ static NSObject<BGSWrapperChannel> *gFakeChannel;
 @property(nonatomic) BOOL callCompletionTwice;
 @property(nonatomic) BOOL throwInReport;
 @property(nonatomic) BOOL throwInRequest;
+@property(nonatomic) BOOL throwInSecure;
 @property(nonatomic) BOOL replyTwice;
 @property(nonatomic, strong) id secureAnswer;
 @end
@@ -66,7 +67,10 @@ static NSObject<BGSWrapperChannel> *gFakeChannel;
     if (self.throwInRequest) @throw [NSException exceptionWithName:@"X" reason:@"secret" userInfo:nil];
     reply(@"first"); if (self.replyTwice) reply(@"second");
 }
-- (NSData *)secureRectanglesForDisplay:(NSInteger)d { return self.secureAnswer; }
+- (NSData *)secureRectanglesForDisplay:(NSInteger)d {
+    if (self.throwInSecure) @throw [NSException exceptionWithName:@"X" reason:@"secret" userInfo:nil];
+    return self.secureAnswer;
+}
 - (void)beforeReportCreated:(id<BGSReportContract>)r completion:(BGSCallback)c {
     self.reportCalls++;
     if (self.throwInReport) @throw [NSException exceptionWithName:@"X" reason:@"secret" userInfo:nil];
@@ -137,7 +141,13 @@ int main(void) {
         d.secureAnswer = [NSData dataWithBytes:"abcd" length:4];
         CHECK([W() secureRectanglesForDisplay:0] == d.secureAnswer, "NSData passes");
         d.secureAnswer = @"not data";
-        CHECK([W() secureRectanglesForDisplay:0] == nil, "non-NSData dropped");
+        { id r = [W() secureRectanglesForDisplay:0];
+          CHECK(r != nil && ![r isKindOfClass:[NSData class]], "non-NSData must not become nil (SDK keeps previous)"); }
+        d.throwInSecure = YES;
+        { id r = [W() secureRectanglesForDisplay:0];
+          CHECK(r != nil && ![r isKindOfClass:[NSData class]], "throwing delegate must not become nil"); }
+        d.throwInSecure = NO; d.secureAnswer = nil;
+        CHECK([W() secureRectanglesForDisplay:0] == nil, "delegate nil stays nil (clears)");
 
         // 6. identity refinement drops non-string context values
         [BGSNetBridge refineIdentityWithBuild:@"b1" context:(NSDictionary<NSString *, id> *)@{@"a": @"x", @"n": @1, (id)@2: @"k"}];

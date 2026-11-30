@@ -140,10 +140,17 @@ static BGSCallback BGSNetOnceCallback(BGSCallback callback) {
         return nil;
     }
     @try {
-        NSData *data = [delegate secureRectanglesForDisplay:display];
-        return [data isKindOfClass:[NSData class]] ? data : nil;
+        id data = [delegate secureRectanglesForDisplay:display];
+        // nil is a real "no rectangles" answer (clears). Anything else that is
+        // not NSData must NOT come back as nil: the SDK keeps the previous set
+        // only when it sees a non-NSData answer or an exception.
+        if (data == nil || [data isKindOfClass:[NSData class]]) {
+            return data;
+        }
+        return (NSData *)(id)[NSNull null];
     } @catch (NSException *exception) {
-        return nil;
+        // Keep-previous signal, never nil (nil would clear every secure rectangle).
+        return (NSData *)(id)[NSNull null];
     }
 }
 

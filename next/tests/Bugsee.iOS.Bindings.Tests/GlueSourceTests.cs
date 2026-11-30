@@ -212,6 +212,12 @@ public class GlueSourceTests
         var body = Method(@"-\s*\(NSData \*\)secureRectanglesForDisplay:");
         Assert.Contains("isKindOfClass:[NSData class]", body);
         Assert.Contains("@catch", body);
+        // SDK contract: nil clears the published rectangles; only an exception or a
+        // non-NSData answer keeps them. A failure must never be turned into nil.
+        var catchBlock = Regex.Match(body, @"@catch \(NSException \*exception\) \{(?<b>.*?)\}", RegexOptions.Singleline).Groups["b"].Value;
+        Assert.DoesNotMatch(@"return\s+nil\s*;", catchBlock);
+        Assert.Matches(@"return\s+\(NSData \*\)\(id\)\[NSNull null\]\s*;", catchBlock);
+        Assert.Matches(@"return\s+\(NSData \*\)\(id\)\[NSNull null\]\s*;", body.Replace(catchBlock, ""));
         Assert.Contains("little-endian int32", Paths.ReadBinding("glue/include/BGSNetBridge.h"));
     }
 

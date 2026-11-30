@@ -33,7 +33,7 @@ NS_ASSUME_NONNULL_BEGIN
 
 /// Secure rectangles for `display`, as packed little-endian int32 [version, count, l,t,r,b, ...],
 /// or nil for none. Called once per frame on the thread that snapshots it (currently main): keep
-/// it cheap, never block. An exception or a non-NSData answer keeps the previous set (SDK rule).
+/// it cheap, never block. nil from the delegate (or no delegate) means "no rectangles" and clears the previous set. When the delegate throws or answers with a non-NSData object, the glue answers with a non-NSData object ([NSNull null]) so the SDK keeps the previous set; it never turns a failure into nil (that would unmask secure areas).
 - (nullable NSData *)secureRectanglesForDisplay:(NSInteger)display;
 
 /// Report hooks. `completion` must be called; the glue guards it to run exactly once and also
