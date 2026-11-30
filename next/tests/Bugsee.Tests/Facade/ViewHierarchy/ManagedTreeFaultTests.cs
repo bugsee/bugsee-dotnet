@@ -130,6 +130,50 @@ public class ManagedTreeFaultTests
         Assert.DoesNotContain("SECRET", json ?? "");
     }
 
+    [Theory]
+    [InlineData(double.NaN)]
+    [InlineData(double.PositiveInfinity)]
+    public void ANonFiniteOpacityIsHiddenBecauseItCannotBeWritten(double opacity)
+    {
+        var h = new WalkHarness();
+        Assert.Equal(new[] { "Kept" }, Names(Kids(h.Run(WalkHarness.Window(new FakeNode("Odd") { OpacityValue = opacity }, new FakeNode("Kept"))))));
+    }
+
+    [Theory]
+    [InlineData("com.microsoft.maui.platform.ContentViewGroup", true)]
+    [InlineData("UIKit.UIView", true)]
+    [InlineData("Outer$Inner", true)]
+    [InlineData("has space", false)]
+    [InlineData("<script>", false)]
+    [InlineData("", false)]
+    public void ANativeClassIsEmittedOnlyWhenItLooksLikeAClassName(string nativeClass, bool kept)
+    {
+        var h = new WalkHarness();
+        var n = Kids(h.Run(WalkHarness.Window(new FakeNode("A") { NativeClassValue = nativeClass }))).Single();
+        Assert.Equal(kept ? nativeClass : null, Opt(n, "native_class"));
+    }
+
+    [Fact]
+    public void ANativeClassWithALoneSurrogateIsOmittedAndTheJsonStaysValid()
+    {
+        var h = new WalkHarness();
+        var n = Kids(h.Run(WalkHarness.Window(new FakeNode("A") { NativeClassValue = "Bad" + '\ud800' }))).Single();
+        Assert.Null(Opt(n, "native_class"));
+    }
+
+    [Theory]
+    [InlineData("maui", "9.0.120", "maui", "9.0.120")]
+    [InlineData("Has Space", "9.0", null, "9.0")]
+    [InlineData("maui", "a b", "maui", null)]
+    [InlineData("maui", "", "maui", null)]
+    public void ProviderFactsAreEmittedOnlyWhenTheyLookLikeNamesAndVersions(string framework, string version, string? expectedFramework, string? expectedVersion)
+    {
+        var h = new WalkHarness();
+        var root = Parse(h.Run(new FakeProvider(WalkHarness.Window()) { Framework = framework, FrameworkVersion = version }));
+        Assert.Equal(expectedFramework, Opt(root, "framework"));
+        Assert.Equal(expectedVersion, Opt(root, "framework_version"));
+    }
+
     [Fact]
     public void ARootListThatThrowsAnswersNull()
     {
