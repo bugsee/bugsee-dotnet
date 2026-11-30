@@ -18,5 +18,20 @@ internal static class ForwardFirstPredicate
     /// <summary>Default size of the null area: Mono's implicit null check is the first page, CoreCLR and NativeAOT may use more.</summary>
     public const ulong DefaultNullAreaLimit = 0x10000;
 
-    public static bool MayRecover(CrashSignals signal, int siCode, ulong faultAddress, ulong ip, ulong nullAreaLimit, Architecture arch) => false;
+    public static bool MayRecover(CrashSignals signal, int siCode, ulong faultAddress, ulong ip, ulong nullAreaLimit, Architecture arch)
+    {
+        switch (signal)
+        {
+            case CrashSignals.Segv:
+            case CrashSignals.Bus:
+                // A jump to the faulting address (ip == address) is a call through a null pointer, not a read.
+                return faultAddress < nullAreaLimit && faultAddress != ip;
+            case CrashSignals.Fpe:
+                // arm64 divides by zero without a signal and the runtimes emit an explicit check there.
+                return (arch == Architecture.X86 || arch == Architecture.X64) && (siCode == FpeIntDiv || siCode == FpeIntOvf);
+            default:
+                // SIGABRT, SIGILL, SIGTRAP are never converted to managed exceptions; a combined mask is not one signal.
+                return false;
+        }
+    }
 }

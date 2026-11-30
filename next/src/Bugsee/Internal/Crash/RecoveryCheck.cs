@@ -7,5 +7,5 @@ namespace BugseePlugin.Internal.Crash;
 /// </summary>
 internal static class RecoveryCheck
 {
-    public static bool Recovered(ulong ipBefore, ulong spBefore, ulong ipAfter, ulong spAfter) => false;
+    public static bool Recovered(ulong ipBefore, ulong spBefore, ulong ipAfter, ulong spAfter) => ipBefore != ipAfter || spBefore != spAfter;
 }
