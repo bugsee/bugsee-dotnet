@@ -127,7 +127,7 @@ The iOS seam file calls the SDK through the alias `NativeSdk` because `IosLaunch
 
 ## Test evidence
 
-Red/green commit pairs in `git log` (`red:` then `green:`), 4 slices: payload, `LogException` family, hooks, requests, proxy and handler. `dotnet test tests/Bugsee.Tests` was green with the G0 guard edits applied; without them (this branch alone) the known failures above remain until G0 merges the follow-up; consumer probes build for net8.0, android, ios; Release solution build with 0 warnings.
+Red/green commit pairs in `git log` (`red:` then `green:`), 4 slices: payload, `LogException` family, hooks, requests, proxy and handler. `dotnet test tests/Bugsee.Tests` is green on this branch alone (900 passed at the end of phase b); consumer probes build for net8.0, android, ios; Release solution build with 0 warnings.
 Mutation checks (each applied to the source, the module tests run, the mutant must fail; every mutant listed here failed a test): no running check (exceptions, reports);
 payload reason from `ToString()`; deadline ignored (exceptions, create); native throw not faulted (survived once, test strengthened); no abort; abort before record;
 no dedupe for hooks; abort more than once; platform hook aborts; uninstall does not detach; install replaces; assert reason dropped; severity unchecked; blank labels accepted;
@@ -136,7 +136,8 @@ uses the full budget, does not seal, does not cancel the token; handler not regi
 
 ## Phase (b) test evidence
 
-Red/green pairs: `red: shared exceptions seam adapter ...` / `green: ...`, `red: shared reports seam adapter ...` / `green: ...`, `red: report call shapes ...` / `green: ...` (7 failing for NotImplementedException, then 8 passing).
+Red/green pairs: `red: shared exceptions seam adapter ...` / `green: ...`, `red: shared reports seam adapter ...` / `green: ...`, `red: report call shapes ...` / `green: ...` (8 failing for NotImplementedException, then 8 passing).
+Review fix: `red: iOS report proxy adapter reads labels, attributes, count and clears attachments` / `green: ...` (5 failing by assertion, then 904 passing in total); the iOS proxy adapter now reads labels, attributes and the attachment count from the report and clears attachments over the binding (mutation-checked: labels, attributes, count, clear and the limiter reset each fail a test when removed).
 The platform files have no host red test (they need the Android and iOS runtimes); they are checked by building `net8.0-android` and `net8.0-ios` (0 warnings, 0 errors), by the shared guards (no `.Message`, no logging, facade seams never touch the wrapper channel) and by thinness: every decision lives in a tested Internal file.
 Mutation checks for `ReportNativeRules`: label threshold, text flag, severity gate, ulong accepted as integer or floating point, sbyte as number (the last survived once, the test was strengthened); the reports adapter's once-only delivery guard was disabled and failed its test.
 Final run (Release): `dotnet test tests/Bugsee.Tests` 900 passed, ApiSurface 139, Android bindings 65, iOS bindings 121 (1 skipped, not P5); `dotnet build Bugsee.Next.sln -c Release` 0 warnings, 0 errors.
@@ -152,4 +153,5 @@ Final run (Release): `dotnet test tests/Bugsee.Tests` 900 passed, ApiSurface 139
 * Phase (b) on devices: nothing in `Platforms/*/Facade/{Exceptions,Reports}` ran. In particular: that `DotnetManagedException` shows the right name and JSON on Android; the Android `Report` setters and `Bugsee.upload(Report)` accepting a report the app edited; iOS `BugseeExtendedReport` setters and `setAttachment:` semantics (replace by name?); `IssueSeverity.fromIntValue` mapping of 1..5; the report hooks on both platforms (hosts reach `AndroidReportHandlerGlue` / the iOS router only after the wrapper is started by the lifecycle seam).
 * Android `logUnhandledException` is not documented as persisting before it returns; a dying process may lose the record (request 4 to P1 above is still open). iOS waits at most 2 s for the completion.
 * The iOS `IsLaunched` reads the lifecycle status, not an SDK getter; a launch that finished before the wrapper delegate attached reads as not launched.
+* iOS report handler proxy reads (`BindingReportNative.Labels`, `Attributes`): the NSMutableArray/NSMutableDictionary snapshot and the NSNumber kind mapping (boolean, double, otherwise integer) ran only in a build, not on a device.
 * Reading a created report back: attachments and screenshot are not read on either platform; iOS attribute values read as text, boolean, integer or double only.

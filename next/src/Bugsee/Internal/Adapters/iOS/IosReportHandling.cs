@@ -26,7 +26,7 @@ namespace BugseePlugin.Internal.Adapters.Ios
     internal sealed class IosReportProxy
     {
         private readonly IIosReportNative _native;
-        private readonly AttachmentLimiter _limiter;
+        private AttachmentLimiter _limiter;
 
         public IosReportProxy(IIosReportNative native)
         {
@@ -54,6 +54,19 @@ namespace BugseePlugin.Internal.Adapters.Ios
         public void SetLabels(IEnumerable<string?> labels) => ReportCollections.SetLabels(_native, labels);
 
         public void ClearLabels() => _native.ClearLabels();
+
+        public IReadOnlyList<string> Labels => _native.Labels;
+
+        public IReadOnlyDictionary<string, object> Attributes => _native.Attributes;
+
+        public int AttachmentCount => _native.AttachmentCount;
+
+        /// <summary>Removes every attachment and frees the wrapper's slots.</summary>
+        public void ClearAttachments()
+        {
+            _native.ClearAttachments();
+            Volatile.Write(ref _limiter, new AttachmentLimiter());
+        }
 
         public bool AddAttachmentFile(string path, string name, string? mimeType = null, bool move = false)
         {
