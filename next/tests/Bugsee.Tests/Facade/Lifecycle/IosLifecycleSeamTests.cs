@@ -100,6 +100,15 @@ public class IosLifecycleSeamTests
     }
 
     [Fact]
+    public void AThrowingStopCompletionNeverReachesTheNativeThread()
+    {
+        var seam = new RecordingIosSeam();
+        seam.Stop(() => throw new InvalidOperationException("boom"));
+        var ex = Record.Exception(() => seam.Stopped!());
+        Assert.Null(ex);
+    }
+
+    [Fact]
     public void StopRunsItsCompletionOnce()
     {
         var seam = new RecordingIosSeam();

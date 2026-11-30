@@ -153,6 +153,15 @@ public class AndroidLifecycleSeamTests
     }
 
     [Fact]
+    public void AThrowingStopCompletionNeverReachesTheNativeThread()
+    {
+        var seam = new RecordingAndroidSeam();
+        seam.Stop(() => throw new InvalidOperationException("boom"));
+        var ex = Record.Exception(() => seam.Stopped!());
+        Assert.Null(ex);
+    }
+
+    [Fact]
     public void StopForwardsAndTheCompletionRunsAtMostOnce()
     {
         var seam = new RecordingAndroidSeam();

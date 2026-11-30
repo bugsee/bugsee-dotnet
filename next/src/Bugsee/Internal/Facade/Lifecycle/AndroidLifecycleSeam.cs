@@ -105,8 +105,7 @@ namespace BugseePlugin.Internal.Facade.Lifecycle
             return () =>
             {
                 if (Interlocked.Exchange(ref done, 1) != 0) return;
-                try { callback(); }
-                catch (Exception) { }
+                callback();
             };
         }
     }
