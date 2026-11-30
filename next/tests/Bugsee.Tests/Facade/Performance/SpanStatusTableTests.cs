@@ -44,8 +44,11 @@ public class SpanStatusTableTests
         Assert.Equal(6, constants.Length);
         var mapped = Enum.GetValues<BugseeSpanStatus>().Select(s => SpanStatusTable.AndroidName(s)).ToArray();
         Assert.Equal(constants.OrderBy(c => c, StringComparer.Ordinal), mapped.OrderBy(c => c, StringComparer.Ordinal));
-        Assert.Equal("DEADLINE_EXCEEDED", SpanStatusTable.AndroidName(BugseeSpanStatus.DeadlineExceeded));
-        Assert.Equal("OK", SpanStatusTable.AndroidName(BugseeSpanStatus.Ok));
+        foreach (var status in Enum.GetValues<BugseeSpanStatus>())
+        {
+            var expected = constants.Single(c => string.Equals(c.Replace("_", ""), status.ToString(), StringComparison.OrdinalIgnoreCase));
+            Assert.Equal(expected, SpanStatusTable.AndroidName(status));
+        }
     }
 
     [Fact]
