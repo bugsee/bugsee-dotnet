@@ -138,4 +138,20 @@ public class SurfaceTests
         ClassFile.StringConstant(
             BuildProducts.NestedZipEntryBytes(BuildProducts.CoreAar(), "classes.jar", "com/bugsee/library/contracts/internal/DataRequestTypes.class"),
             "VIEW_HIERARCHY");
+
+    /// <summary>The SDK's bounded early-crash-recovery thread name, confirmed present in the pinned core classes.jar.</summary>
+    internal static string BoundedReportHandlerThreadName()
+    {
+        const string name = "bugsee-report-handler-bounded";
+        var bytes = BuildProducts.NestedZipEntryBytes(BuildProducts.CoreAar(), "classes.jar", "com/bugsee/library/reporting/BugseeIssueReportingCoordinator.class");
+        Assert.Contains(name, System.Text.Encoding.UTF8.GetString(bytes));
+        return name;
+    }
+
+    [Fact]
+    public void AdapterBoundedThreadNameIsTheOneTheSdkUses()
+    {
+        Assert.Contains("\"" + BoundedReportHandlerThreadName() + "\"",
+            File.ReadAllText(Path.Combine(Paths.JavaDir, "com", "bugsee", "dotnet", "wrapper", "DotNetWrapper.java")));
+    }
 }

@@ -59,7 +59,7 @@ public class WrapperBehaviourTests
             var javac = Run(tc.Javac, $"-nowarn -Xlint:-options -source 8 -target 8 -d \"{classes}\" -classpath \"{string.Join(Path.PathSeparator, core, tc.AndroidJar)}\" @\"{list}\"");
             Assert.True(javac.exit == 0, "javac failed:\n" + javac.output);
 
-            var run = Run(tc.Java, $"-cp \"{cp}\" harness.Harness \"{ExpectedType()}\" \"{version}\" \"{SurfaceTests.LifecycleEventPrefix()}\" \"{SurfaceTests.ViewHierarchyRequestType()}\"");
+            var run = Run(tc.Java, $"-cp \"{cp}\" harness.Harness \"{ExpectedType()}\" \"{version}\" \"{SurfaceTests.LifecycleEventPrefix()}\" \"{SurfaceTests.ViewHierarchyRequestType()}\" \"{SurfaceTests.BoundedReportHandlerThreadName()}\"");
             Assert.True(run.exit == 0, "harness reported failures:\n" + run.output);
             Assert.Matches(@"CHECKS \d+ FAILED 0", run.output);
             var checks = int.Parse(System.Text.RegularExpressions.Regex.Match(run.output, @"CHECKS (\d+)").Groups[1].Value);

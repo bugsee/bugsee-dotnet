@@ -40,11 +40,15 @@ meta-data can release the hold.** Reasons:
 
 - With the hold on, the SDK blacks out every display from the first frame until `channel.onWrapperReady()`. If the managed
   runtime never calls it, recording is black for good (the SDK only warns after 15 s). Because the hold would
-  ship in every app that references this package, a missed call is a silent product failure, and the .NET runtime starts
-  later than the provider, so the window exists on every cold start.
-- The privacy window the hold closes is the one before the wrapper has published its own secure rectangles. In .NET for
-  Android and MAUI the views are native Android views, which the SDK's own secure-view support covers. The managed side has
-  nothing it must publish before the first frame, unlike a framework that draws its own pixels.
+  ship in every app that references this package, a missed call is a silent product failure.
+- **Consequence of leaving it off, stated plainly:** the window before the first `publishSecureRectangles` is unredacted
+  for anything the managed side would have marked secure. The public secure-view methods (`addSecureView`,
+  `addSecureRectangle`, `addSecureActivity`, `addSecureWebView`) are deliberately not bound (see below), so
+  `publishSecureRectangles` is the managed side's only privacy channel and nothing covers that window. Whether to turn the
+  hold on, or to bind those methods, is the open product question.
+- Ordering: in .NET for Android the runtime is started by `mono.MonoRuntimeProvider` (highest initOrder), so it is up
+  before the Bugsee providers run. What runs later is managed app code (`Application.OnCreate`, launch), so the first
+  publication happens after the provider registered the wrapper.
 - `onWrapperReady()` before launch is sticky and idempotent, so the facade can call `notifyWrapperReady()` unconditionally once
   it has published its initial rectangles. It is harmless without the hold.
 
@@ -60,7 +64,7 @@ Implemented in `DotNetWrapper.java` and exercised on a host JVM by `WrapperBehav
 | 4.2 / 4.3 | The lifecycle prefix is removed once, natively; it is derived from the SDK's own `LifecycleEvents` constant, not typed. A name without the prefix, or one the wrapper has never heard of, is forwarded unchanged. |
 | 5.1.1 | `onWrapperChannelAvailable` stores the channel in a static volatile field and returns. The managed side reads `DotNetWrapper.getChannel()` on every use, so a superseded channel is never kept. |
 | 7.1 | `requestData` answers `null` natively for any type but the view hierarchy (`DataRequestTypes.VIEW_HIERARCHY`), and with no delegate. A second reply is dropped. A throw answers `null`. |
-| 8.1.1 / 8.1.2 | Report handler hooks never call into .NET when `isTerminating` is true or no delegate is attached (early-crash recovery, before the runtime exists). The completion is run exactly once whatever happens. |
+| 8.1.1 / 8.1.2 | Report handler hooks never call into .NET when `isTerminating` is true, no delegate is attached, or the call is on the SDK's bounded early-crash-recovery path (thread `bugsee-report-handler-bounded` or the main looper; the SDK caps it at 3 s, does not await the completion, and may run it inline in `Application.onCreate`, where an in-code launch has already attached a delegate). The thread name is SDK-internal and is read from the pinned classes.jar by a test. The completion is run exactly once whatever happens. |
 | 6.4 | Secure rectangles are held Java-side as immutable per-display snapshots; `getSecureRectangles` is a map read with no managed call (it runs on the capture thread). C# publishes with `publishSecureRectangles(display, int[])`; the array is copied. |
 | 1.6 | The only log line is `"<operation> failed: <exception class name>"`. No exception message, no value. A test throws an exception with a marker message and checks it never appears in the log. |
 

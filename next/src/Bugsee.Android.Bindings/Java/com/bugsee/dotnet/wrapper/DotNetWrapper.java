@@ -1,5 +1,6 @@
 package com.bugsee.dotnet.wrapper;
 
+import android.os.Looper;
 import android.util.Log;
 
 import com.bugsee.library.Bugsee;
@@ -28,6 +29,15 @@ import java.util.concurrent.atomic.AtomicBoolean;
  */
 public final class DotNetWrapper implements BugseeWrapper {
     private static final String TAG = "BugseeDotNet";
+
+    /**
+     * SDK-INTERNAL thread name of the bounded early-crash-recovery report handler (Android sync
+     * report 5.3/5.4): the SDK runs the hooks there with isTerminating=false, caps the wait at
+     * 3 s, does not await the completion and may run it inline on the main thread inside
+     * Application.onCreate. The managed runtime cannot serve it, so the hooks complete natively.
+     * Read from the pinned classes.jar by a test so a rename fails the suite.
+     */
+    public static final String BOUNDED_REPORT_HANDLER_THREAD = "bugsee-report-handler-bounded";
 
     /**
      * Derived from the SDK's own constants, never hand-written: everything up to and including
@@ -222,9 +232,10 @@ public final class DotNetWrapper implements BugseeWrapper {
                                       final Runnable completionCallback) {
         final Runnable done = once(completionCallback);
         final WrapperDelegate delegate = mDelegate;
+        // Also complete natively on the bounded early-crash-recovery path (see BOUNDED_REPORT_HANDLER_THREAD).
         // A terminating process may already have lost the managed runtime (workbook 8.1.1), and
         // with no delegate there is nothing to ask: complete natively in both cases.
-        if (delegate == null || isTerminating || report == null) {
+        if (delegate == null || isTerminating || report == null || isBoundedRecoveryPath()) {
             done.run();
             return;
         }
@@ -241,7 +252,7 @@ public final class DotNetWrapper implements BugseeWrapper {
                                      final Runnable completionCallback) {
         final Runnable done = once(completionCallback);
         final WrapperDelegate delegate = mDelegate;
-        if (delegate == null || isTerminating || report == null) {
+        if (delegate == null || isTerminating || report == null || isBoundedRecoveryPath()) {
             done.run();
             return;
         }
@@ -254,6 +265,18 @@ public final class DotNetWrapper implements BugseeWrapper {
     }
 
     // ---------------------------------------------------------------- helpers
+
+    /**
+     * True on the bounded early-crash-recovery path: the SDK's bounded thread, or the main
+     * thread (a live report handler never runs on main, sync report 5.4).
+     */
+    static boolean isBoundedRecoveryPath() {
+        if (BOUNDED_REPORT_HANDLER_THREAD.equals(Thread.currentThread().getName())) {
+            return true;
+        }
+        final Looper main = Looper.getMainLooper();
+        return main != null && Looper.myLooper() == main;
+    }
 
     static void logFailure(final String operation, final Throwable t) {
         // Operation and exception class only: a message may carry the very value a filter removes.

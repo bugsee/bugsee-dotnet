@@ -127,6 +127,7 @@ public final class Harness {
         final String expectedVersion = args[1];
         final String prefix = args[2];
         final String viewHierarchy = args[3];
+        final String boundedThread = args[4];
         final DotNetWrapper w = DotNetWrapper.getInstance();
         final Report report = fakeReport();
 
@@ -225,6 +226,29 @@ public final class Harness {
         c = new Counter();
         w.onAfterReportCreated(report, false, c);
         check(c.runs == 1, "a throwing hook still completes; got " + c.runs);
+        // bounded early-crash-recovery path: SDK thread name, or main looper; never call .NET
+        check(boundedThread.equals(DotNetWrapper.BOUNDED_REPORT_HANDLER_THREAD), "adapter thread name equals the SDK's");
+        d.mode = "ok";
+        final int beforeB = d.beforeCalls, afterB = d.afterCalls;
+        final Counter cb = new Counter();
+        final Counter ca = new Counter();
+        final Thread t = new Thread(new Runnable() {
+            @Override
+            public void run() {
+                w.onBeforeReportCreated(report, false, cb);
+                w.onAfterReportCreated(report, false, ca);
+            }
+        }, boundedThread);
+        t.start();
+        t.join();
+        check(cb.runs == 1 && ca.runs == 1 && d.beforeCalls == beforeB && d.afterCalls == afterB,
+                "bounded thread: completed natively once, delegate not called");
+        android.os.Looper.onMain = true;
+        final Counter cm = new Counter();
+        w.onBeforeReportCreated(report, false, cm);
+        w.onAfterReportCreated(report, false, cm);
+        android.os.Looper.onMain = false;
+        check(cm.runs == 2 && d.beforeCalls == beforeB && d.afterCalls == afterB, "main thread: completed natively, delegate not called");
         w.setDelegate(null);
         c = new Counter();
         w.onBeforeReportCreated(report, false, c);

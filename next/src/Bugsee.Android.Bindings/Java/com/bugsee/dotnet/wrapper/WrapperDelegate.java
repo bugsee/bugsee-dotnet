@@ -28,8 +28,10 @@ public interface WrapperDelegate {
     void requestData(String dataType, DataRequestResultCallback callback);
 
     /**
-     * Report handler hook, before creation. Never called for a terminating process (the
-     * adapter completes natively, workbook 8.1.1). The completion MUST be run, even on failure;
+     * Report handler hook, before creation. Never called for a terminating process or on the SDK's
+     * bounded early-crash-recovery path (thread bugsee-report-handler-bounded, or the main thread;
+     * the SDK does not await the completion there), where the adapter completes natively without
+     * calling .NET (workbook 8.1.1, sync report 5.3/5.4). Called on a live handler thread, never main. The completion MUST be run, even on failure;
      * the adapter guards it so that running it twice is harmless.
      */
     void onBeforeReportCreated(Report report, Runnable completion);
