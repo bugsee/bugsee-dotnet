@@ -129,8 +129,14 @@ namespace Bugsee.Internal.Adapters.Ios
 
         public IReadOnlyDictionary<string, object?>? Data { get; }
 
-        /// <summary>0: let the SDK stamp it (<c>createBreadcrumb</c>); otherwise epoch milliseconds.</summary>
+        /// <summary>Epoch milliseconds; meaningful only when <see cref="UseSdkStamp"/> is false.</summary>
         public long TimestampMillis { get; }
+
+        /// <summary>
+        /// True when the stamp is 0 or negative (no usable clock): the implementation must use the no-argument
+        /// <c>createBreadcrumb</c> so the SDK stamps it. A verbatim 0 would be epoch 1970 and the aggregator drops it.
+        /// </summary>
+        public bool UseSdkStamp => TimestampMillis <= 0;
     }
 
     /// <summary>What the glue's <c>BGSNetWrapperDelegate</c> forwards. Implemented by <see cref="IosWrapperCallbacks"/>.</summary>

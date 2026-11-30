@@ -197,6 +197,22 @@ public class IosLifecycleAndChannelTests
     }
 
     [Fact]
+    public void BreadcrumbWithoutAUsableStampAsksTheSdkToStampItAndAPositiveStampPassesUnchanged()
+    {
+        var bridge = new FakeIosBridge();
+        var core = IosT.Core(bridge);
+        core.Start();
+        core.NativeChannel.AddBreadcrumb(IosT.Crumb("zero", "info", 0), true);
+        core.NativeChannel.AddBreadcrumb(IosT.Crumb("neg", "info", -5), true);
+        core.NativeChannel.AddBreadcrumb(IosT.Crumb("ok", "info", 1700000000123), true);
+        var crumbs = bridge.Channel!.Crumbs;
+        Assert.True(crumbs[0].Crumb.UseSdkStamp);
+        Assert.True(crumbs[1].Crumb.UseSdkStamp);
+        Assert.False(crumbs[2].Crumb.UseSdkStamp);
+        Assert.Equal(1700000000123, crumbs[2].Crumb.TimestampMillis);
+    }
+
+    [Fact]
     public void BreadcrumbDataKeepsOnlyScalarsAndNeverStringifiesObjects()
     {
         var data = new Dictionary<string, object?>

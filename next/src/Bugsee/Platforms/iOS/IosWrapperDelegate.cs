@@ -68,7 +68,8 @@ namespace Bugsee.Platforms.Ios
         /// The glue's "keep the previous set" signal is a NON-NSData object ([NSNull null]); nil would CLEAR every secure
         /// area. The binding declares the return type as NSData, so the NSNull instance is handed back as one without a
         /// cast the runtime would refuse (its handle is what the trampoline returns). UNVERIFIED on a device; the clean fix
-        /// is a binding change to <c>NSObject</c> (see the report, sharedFileRequests).
+        /// is a binding change to <c>NSObject</c> (see the report, sharedFileRequests). Backstop: if the runtime ever refuses the
+        /// punned return, the exception reaches the glue's @catch, which also answers [NSNull null] (BGSNetBridge.m), so the path stays fail-closed.
         /// </summary>
         private static NSData KeepPrevious() => Unsafe.As<NSData>(NSNull.Null);
 
