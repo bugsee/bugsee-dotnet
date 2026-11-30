@@ -140,10 +140,18 @@ internal static class RawMessageScanner
         var all = new List<ScanFinding>();
         foreach (var path in SourceFiles(root))
         {
+            if (IsAuditedReportReason(root, path))
+            {
+                continue;
+            }
             all.AddRange(Scan(Path.GetRelativePath(root, path), File.ReadAllText(path)));
         }
         return all;
     }
+
+    // Plan F1: the one file that reads Exception.Message on purpose, to fill the report's own `reason`.
+    private static bool IsAuditedReportReason(string root, string path) =>
+        Path.GetRelativePath(root, path).Replace('\\', '/') == "Internal/Facade/Exceptions/ReportReason.cs";
 
     public static IEnumerable<string> SourceFiles(string root) =>
         Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories)

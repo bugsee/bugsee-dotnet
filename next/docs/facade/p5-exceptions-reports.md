@@ -64,7 +64,7 @@ stamp, 8 hex digits; read from the module file with `PEReader`, null when the mo
 + `method_token` + `il_offset`. `signature` is SHA-256 over type name and `mvid-token-trace` per frame; with an inner exception
 it is hashed with the inner signature; an aggregate hashes its inner signatures.
 
-Differences from the old serializer, all for the privacy rule: **`reason` is empty** (the old one carried `Exception.Message`), no
+`reason` is the exception's `Message` per plan F1, as in the old serializer, for every node of the chain; it is read in one audited file (`ReportReason.cs`, the only file the scanner exempts) and never reaches a log or an SDK exception. Differences from the old serializer, for the privacy rule: no
 `Exception.Data` (`user_info`), no `original_stack_trace` text, no Ben.Demystifier alternative frames. Depth is capped at 16 and
 the document at 64 exceptions, frames at 256. A hidden flag marks leading frames of the library's own assembly.
 
@@ -120,7 +120,7 @@ uses the full budget, does not seal, does not cancel the token; handler not regi
 
 * The real `AppDomain.UnhandledException` and `TaskScheduler.UnobservedTaskException` subscriptions (the event wiring is process-wide and cannot be raised in a unit test without polluting other suites); device scenarios D-A / D-i.
 * Whether Android files a second JVM-side crash for the same incident after our record and abort, and whether iOS keeps the override report (plan F4 open item): measure on device.
-* The backend route and field acceptance for the payload above (open question 1), including the empty `reason` and `pdb_id`.
+* The backend route and field acceptance for the payload above (open question 1), including `pdb_id`.
 * That `abort()` after recording yields exactly one crash in the SDK on CoreCLR and on Mono (plan says record yourself and abort; unmeasured here).
 * The default domain `DotNet` and `skipFrames = 0` against the real SDKs; Android handler thread names and the budget fractions are the existing policy table's.
 * P/Invoke `libc` `abort` resolution on iOS (expected through libSystem), compile-only here.

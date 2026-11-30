@@ -10,7 +10,7 @@ These need someone else.
    declaration itself. Interim: the public/instance declarations use `using CaughtError = System.Exception;` and internal helpers are named `Report*`. Please teach the
    scanner that declaration (or exempt `Public/Bugsee.Exceptions.cs` and `Public/IBugsee.Exceptions.cs`), then remove the alias.
 2. **Reading the inner chain.** `ExceptionPayloadBuilder` must read `Exception.InnerException` to describe the chain (plan F1: inner/aggregate). R2 flags `v.InnerException`;
-   the builder reads it with a property pattern (`exception is { InnerException: { } link }`), which the scanner does not see. Nothing but the link is read (no message, no data).
+   the builder reads it with a property pattern (`exception is { InnerException: { } link }`), which the scanner does not see. Nothing but the link is read there (the message is read only in `ReportReason.cs` for the report's `reason`).
    Please confirm this is acceptable or add an audited-sink exemption for `Internal/Facade/Exceptions/ExceptionPayloadBuilder.cs`.
 3. **Public delegates.** `PublicDocumentationTests` and `DesignRuleTests` (nullability) fail on the compiler-generated `.ctor`, `Invoke`, `BeginInvoke`, `EndInvoke` of any public
    delegate, so P5 replaced `BugseeAttachmentsHandler` and `BugseeExtendedReportCreationHandler` with `Func`/`Action` (P2 declares delegates too and will hit this). When the guards skip delegate

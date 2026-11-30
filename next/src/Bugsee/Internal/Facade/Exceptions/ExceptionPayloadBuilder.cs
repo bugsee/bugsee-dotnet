@@ -15,8 +15,8 @@ namespace BugseePlugin.Internal.Facade.Exceptions
     /// field names of the previous SDK (name, reason, signature, frames, inner, inners, mvid) so the backend route does not
     /// change, and adds what symbolication needs for a portable PDB: per frame the module MVID, the portable PDB id, the
     /// method metadata token and the IL offset.
-    /// Privacy rule: the exception message, <c>Exception.Data</c> and any other value are NEVER read. <c>reason</c> is empty
-    /// unless the caller passes text on purpose (<c>Bugsee.Assert</c>: the description the app wrote for that report).
+    /// <c>reason</c> is the exception's <c>Message</c> (plan F1, as in the previous SDK) unless the caller passes text on
+    /// purpose (<c>Bugsee.Assert</c>: the description the app wrote for that report). <c>Exception.Data</c> is never read.
     /// Nothing here throws: a frame or a symbol id that cannot be read is left out.
     /// </summary>
     internal static class ExceptionPayloadBuilder
@@ -47,7 +47,7 @@ namespace BugseePlugin.Internal.Facade.Exceptions
             {
                 json.WriteStartObject();
                 json.WriteNumber("schema", 1);
-                signature = Describe(json, exception, explicitReason ?? "", 0, context);
+                signature = Describe(json, exception, explicitReason, 0, context);
                 var entryMvid = EntryAssemblyMvid();
                 if (entryMvid != null)
                 {
@@ -59,12 +59,13 @@ namespace BugseePlugin.Internal.Facade.Exceptions
         }
 
         // Writes the members of one exception into the open object of the caller and returns its signature.
-        private static string Describe(Utf8JsonWriter json, Exception exception, string reason, int depth, BuildContext context)
+        private static string Describe(Utf8JsonWriter json, Exception exception, string? reason, int depth, BuildContext context)
         {
             context.Nodes++;
             var name = TypeName(exception.GetType());
             json.WriteString("name", name);
-            json.WriteString("reason", reason);
+            var reasonText = reason ?? ReportReason.Of(exception);
+            json.WriteString("reason", reasonText);
 
             var frames = FramesOf(exception, context);
             json.WriteStartArray("frames");
@@ -89,7 +90,7 @@ namespace BugseePlugin.Internal.Facade.Exceptions
                         break;
                     }
                     json.WriteStartObject();
-                    combined.Append(Describe(json, child, "", depth + 1, context));
+                    combined.Append(Describe(json, child, null, depth + 1, context));
                     json.WriteEndObject();
                 }
                 json.WriteEndArray();
@@ -103,7 +104,7 @@ namespace BugseePlugin.Internal.Facade.Exceptions
             if (canGoDeeper && exception is { InnerException: { } innerLink })
             {
                 json.WriteStartObject("inner");
-                var innerSignature = Describe(json, innerLink, "", depth + 1, context);
+                var innerSignature = Describe(json, innerLink, null, depth + 1, context);
                 json.WriteEndObject();
                 own = Hash(own + innerSignature);
             }
