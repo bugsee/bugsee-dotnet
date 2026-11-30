@@ -29,6 +29,28 @@ public class HoldPairingTests
     }
 
     [Fact]
+    public void TheManifestCommentKeepsTheExampleMetaDataLine()
+    {
+        var comments = string.Join("\n", XDocument.Parse(File.ReadAllText(Manifest)).DescendantNodes().OfType<XComment>().Select(c => c.Value));
+        Assert.Contains("<meta-data android:name=\"" + HoldKey + "\" android:value=\"true\" />", comments);
+        Assert.DoesNotContain("shipping\n", comments.Replace("\r", ""));
+    }
+
+    [Fact]
+    public void TheNativeSourceCommentDoesNotClaimTheHoldIsOn()
+    {
+        Assert.DoesNotContain("hold is ON", NativeSource);
+        Assert.Contains("hold is OFF", NativeSource);
+    }
+
+    [Fact]
+    public void TheReadmeDecisionsTableIsOwnedByG0()
+    {
+        var readme = File.ReadAllText(Path.Combine(RepoPaths.NextRoot, "README.md"));
+        Assert.DoesNotContain("no production Android lifecycle seam (phase b)", readme);
+    }
+
+    [Fact]
     public void TheAndroidPlatformClassReallyCallsNotifyWrapperReady()
     {
         var src = NativeSource;
