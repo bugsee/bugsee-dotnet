@@ -36,25 +36,129 @@ namespace BugseePlugin.Internal.Facade.Data
         public bool Urgent { get; }
     }
 
+    /// <summary>
+    /// Phase (b): what the Android and iOS data seams hand to native, decided here so that the platform files only convert
+    /// (design rules 7 and 8): numbers are normalised to long or double, a notify call picks its overload, levels cross by
+    /// name (Android) or by the channel table's value (iOS).
+    /// </summary>
     internal static class NativeDataMarshal
     {
+        /// <summary>
+        /// The severity sent when the app gave none but a longer overload is needed (fields or urgent). Neither SDK documents a
+        /// default for the shorter overloads, so Medium (2) is an assumption listed as unverified in docs/facade/p3-data.md.
+        /// </summary>
         public const int DefaultNotifySeverity = 2;
 
-        public static object? Normalize(object? value) => null;
+        /// <summary>A validated leaf or container as string, bool, long, double, a dictionary or a list; anything else becomes null.</summary>
+        public static object? Normalize(object? value)
+        {
+            switch (value)
+            {
+                case null:
+                    return null;
+                case string _:
+                case bool _:
+                    return value;
+                case sbyte i: return (long)i;
+                case byte i: return (long)i;
+                case short i: return (long)i;
+                case ushort i: return (long)i;
+                case int i: return (long)i;
+                case uint i: return (long)i;
+                case long i: return i;
+                case ulong i: return i <= long.MaxValue ? (object)(long)i : (double)i;
+                case float f: return (double)f;
+                case double d: return d;
+                case decimal m: return (double)m;
+                case IEnumerable<KeyValuePair<string, object?>> members:
+                    return NormalizeMembers(members);
+                case System.Collections.IEnumerable items:
+                {
+                    var list = new List<object?>();
+                    foreach (var item in items)
+                    {
+                        list.Add(Normalize(item));
+                    }
+                    return list;
+                }
+                default:
+                    return null;
+            }
+        }
 
-        public static IReadOnlyDictionary<string, object?>? NormalizeTree(IReadOnlyDictionary<string, object?>? tree) => null;
+        public static IReadOnlyDictionary<string, object?>? NormalizeTree(IReadOnlyDictionary<string, object?>? tree) =>
+            tree == null ? null : NormalizeMembers(tree);
 
-        public static NotifyCall PlanNotify(string title, string? body, BugseeSeverityLevel? severity, IReadOnlyDictionary<string, string>? fields, bool urgent) =>
-            default;
+        /// <summary>The shortest overload that carries every given argument; urgent and fields need the severity, which then defaults.</summary>
+        public static NotifyCall PlanNotify(string title, string? body, BugseeSeverityLevel? severity, IReadOnlyDictionary<string, string>? fields, bool urgent)
+        {
+            var value = severity.HasValue ? (int)severity.Value : DefaultNotifySeverity;
+            NotifyShape shape;
+            if (urgent)
+            {
+                shape = NotifyShape.Urgent;
+            }
+            else if (fields != null)
+            {
+                shape = NotifyShape.Fields;
+            }
+            else if (severity.HasValue)
+            {
+                shape = NotifyShape.Severity;
+            }
+            else if (body != null)
+            {
+                shape = NotifyShape.Body;
+            }
+            else
+            {
+                shape = NotifyShape.Title;
+            }
+            return new NotifyCall(shape, title, body, value, fields, urgent);
+        }
 
-        public static string? AndroidSeverityName(int value) => null;
+        public static string? AndroidSeverityName(int value) =>
+            BugseePlugin.Internal.Reports.NativeEnumTable.MemberName(
+                BugseePlugin.Internal.Safety.NativePlatform.Android,
+                BugseePlugin.Internal.Reports.NativeEnumTable.AndroidSeverityEnum,
+                value);
 
-        public static string? AndroidLogLevelName(BugseeLogLevel level) => null;
+        public static string? AndroidLogLevelName(BugseeLogLevel level) => level switch
+        {
+            BugseeLogLevel.Error => "Error",
+            BugseeLogLevel.Warning => "Warning",
+            BugseeLogLevel.Info => "Info",
+            BugseeLogLevel.Debug => "Debug",
+            BugseeLogLevel.Verbose => "Verbose",
+            _ => null,
+        };
 
-        public static int? IosLogLevelValue(BugseeLogLevel level) => null;
+        public static int? IosLogLevelValue(BugseeLogLevel level) => level switch
+        {
+            BugseeLogLevel.Error => 1,
+            BugseeLogLevel.Warning => 2,
+            BugseeLogLevel.Info => 3,
+            BugseeLogLevel.Debug => 4,
+            BugseeLogLevel.Verbose => 5,
+            _ => null,
+        };
 
-        public static string? AndroidBreadcrumbLevel(string? name) => null;
+        public static string? AndroidBreadcrumbLevel(string? name) =>
+            BugseePlugin.Internal.Adapters.Droid.AndroidNativeNames.BreadcrumbLevel(name);
 
-        public static int? IosBreadcrumbLevel(string? name) => null;
+        public static int? IosBreadcrumbLevel(string? name) =>
+            BugseePlugin.Internal.Channel.BreadcrumbLevelTable.TryToNative(BugseePlugin.Internal.Channel.ChannelPlatform.Ios, name, out var native)
+                ? native
+                : (int?)null;
+
+        private static Dictionary<string, object?> NormalizeMembers(IEnumerable<KeyValuePair<string, object?>> members)
+        {
+            var copy = new Dictionary<string, object?>(System.StringComparer.Ordinal);
+            foreach (var member in members)
+            {
+                copy[member.Key] = Normalize(member.Value);
+            }
+            return copy;
+        }
     }
 }
