@@ -10,7 +10,7 @@
     <!-- A debug build does not upload (workbook 16.10) unless opted in. -->
     <BugseeSymbolUploadInDebug Condition="'$(BugseeSymbolUploadInDebug)' == ''">false</BugseeSymbolUploadInDebug>
     <BugseeSymbolUploadDryRun Condition="'$(BugseeSymbolUploadDryRun)' == ''">false</BugseeSymbolUploadDryRun>
-    <!-- Default: a failed upload warns and never fails the build (workbook 16.18). -->
+    <!-- Default: a failed upload is only a message and never fails the build (workbook 16.18). -->
     <BugseeSymbolUploadFailOnError Condition="'$(BugseeSymbolUploadFailOnError)' == ''">false</BugseeSymbolUploadFailOnError>
     <!-- Default false: the upload runs detached and the build never waits (workbook 16.12). true waits, bounded by the timeout.
          BugseeSymbolUploadFailOnError=true also waits, since the build can only fail on a result it has. -->

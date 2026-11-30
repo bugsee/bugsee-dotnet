@@ -109,7 +109,7 @@ remaining files are **not** attempted, so a rejected token is not hammered), 413
 unknown, so it is not guessed (open question 8).
 
 The MSBuild task **never fails a build unless `BugseeSymbolUploadFailOnError=true`** (16.18): a failed upload, a refusal
-and an unexpected exception are never errors; a refusal or exception (`BSYMR`) is a low-importance message (so `-warnaserror` is unaffected; visible at `-v:d`), a launch failure is a warning (`BSYMW`), and a skip is a normal-importance message. With `FailOnError` a failed upload logs `BSYME` with the outcome name before the task fails. On Windows the upload CLI is resolved through PATH/PATHEXT; a `.cmd`/`.bat` (npm style) runs through `cmd.exe /c` with every argument quoted, and an argument containing a quote, `%` or a line break is refused rather than passed.
+and an unexpected exception are never errors; a refusal or exception (`BSYMR`) is a low-importance message (so `-warnaserror` is unaffected; visible at `-v:d`), and every other task message (`BSYMW`: a failed launch, a per-file upload failure, no symbol files found, a discovery problem) and a skip is a normal-importance message, so none of them can trip `-warnaserror`; with `FailOnError` the `BSYMW` messages are real warnings. With `FailOnError` a failed upload logs `BSYME` with the outcome name before the task fails. On Windows the upload CLI is resolved through PATH/PATHEXT; a `.cmd`/`.bat` (npm style) runs through `cmd.exe /c` with every argument quoted, and an argument containing a quote, `%` or a line break is refused rather than passed.
 
 ## MSBuild integration
 
@@ -198,7 +198,7 @@ lines contain the credential the process holds is refused.
     environment, never an argument) and returns; the build log says only that it started and where the log is. The
     synchronous path (`BugseeSymbolUploadWait=true`, or `FailOnError=true`) is the opt-in. **Unproven**: that a child
     survives its MSBuild node on Windows (job objects) and in CI runners that kill the process group; that the tool is
-    resolvable from the package layout (not decided; `BugseeSymbolsTool` is the seam). A failed launch warns once.
+    resolvable from the package layout (not decided; `BugseeSymbolsTool` is the seam). A failed launch is reported once (a message, or a warning with `FailOnError`).
 13. **Trimming / AOT / assembly stores**: the PDB beside the output may not belong to the assembly the app actually loads
     (16.7). A device proof that "every debug id in the report equals the id of the file we upload" (16.8) is needed.
 
