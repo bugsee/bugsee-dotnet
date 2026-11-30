@@ -45,7 +45,10 @@ internal sealed class AndroidWrapperNative : IAndroidWrapperNative
         instance.PublishSecureRectangles(display, buffer);
     }
 
-    public void NotifyWrapperReady() => DotNetWrapper.NotifyWrapperReady();
+    // Deliberately no native call yet: the startup hold is OFF in the bindings manifest, and the manifest meta-data and a
+    // managed caller of notifyWrapperReady must be added in the same change (the facade phase; ProviderTests enforces it).
+    public void NotifyWrapperReady() =>
+        throw new NotSupportedException("notifyWrapperReady is wired in the facade phase together with the startup-hold manifest entry.");
 
     public string? GetStatusName() => Com.Bugsee.Library.Bugsee.Status.Name();
 }
