@@ -1,4 +1,7 @@
+using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Threading;
 
 namespace BugseePlugin.Internal.Facade.Data
 {
@@ -9,27 +12,38 @@ namespace BugseePlugin.Internal.Facade.Data
     /// </summary>
     internal sealed class NeutralData : INativeData
     {
+        private readonly ConcurrentDictionary<string, object> _attributes = new ConcurrentDictionary<string, object>(StringComparer.Ordinal);
+        private string? _user;
+
         public bool AttributesWidenFloats => false;
 
-        public void SetUserIdentifier(string? identifier)
+        public void SetUserIdentifier(string? identifier) => Volatile.Write(ref _user, identifier);
+
+        public string? GetUserIdentifier() => Volatile.Read(ref _user);
+
+        public void ClearUserIdentifier() => Volatile.Write(ref _user, null);
+
+        public bool SetAttribute(string name, object value)
         {
+            _attributes[name] = value;
+            return true;
         }
 
-        public string? GetUserIdentifier() => null;
+        public object? GetAttribute(string name) => _attributes.TryGetValue(name, out var value) ? value : null;
 
-        public void ClearUserIdentifier()
+        public IReadOnlyDictionary<string, object> GetAllAttributes() => new Dictionary<string, object>(_attributes, StringComparer.Ordinal);
+
+        public bool ClearAttribute(string name)
         {
+            _attributes.TryRemove(name, out _);
+            return true;
         }
 
-        public bool SetAttribute(string name, object value) => false;
-
-        public object? GetAttribute(string name) => null;
-
-        public IReadOnlyDictionary<string, object> GetAllAttributes() => new Dictionary<string, object>();
-
-        public bool ClearAttribute(string name) => false;
-
-        public bool ClearAllAttributes() => false;
+        public bool ClearAllAttributes()
+        {
+            _attributes.Clear();
+            return true;
+        }
 
         public bool Event(string name, IReadOnlyDictionary<string, object?>? parameters) => false;
 

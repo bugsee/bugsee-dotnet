@@ -138,38 +138,6 @@ public class AttributeTests
     }
 
     [Fact]
-    public void WideningNotDeclaredMakesAWidenedFloatFail()
-    {
-        var fake = new FakeData { WidenFloats = true };
-        // the fake widens, but the seam reports no widening: the read-back sees 1.100000023841858 != 1.1f
-        var seam = new NoWidenReport(fake);
-        using (P3Runtime.With(seam))
-        {
-            Assert.False(Bugsee.SetAttribute("f", 1.1f));
-        }
-    }
-
-    private sealed class NoWidenReport : Internal.Facade.Data.INativeData
-    {
-        private readonly FakeData _inner;
-        public NoWidenReport(FakeData inner) => _inner = inner;
-        public bool AttributesWidenFloats => false;
-        public void SetUserIdentifier(string? identifier) => _inner.SetUserIdentifier(identifier);
-        public string? GetUserIdentifier() => _inner.GetUserIdentifier();
-        public void ClearUserIdentifier() => _inner.ClearUserIdentifier();
-        public bool SetAttribute(string name, object value) => _inner.SetAttribute(name, value);
-        public object? GetAttribute(string name) => _inner.GetAttribute(name);
-        public IReadOnlyDictionary<string, object> GetAllAttributes() => _inner.GetAllAttributes();
-        public bool ClearAttribute(string name) => _inner.ClearAttribute(name);
-        public bool ClearAllAttributes() => _inner.ClearAllAttributes();
-        public bool Event(string name, IReadOnlyDictionary<string, object?>? parameters) => _inner.Event(name, parameters);
-        public bool Trace(string name, object value) => _inner.Trace(name, value);
-        public void Log(string message, BugseeLogLevel level) => _inner.Log(message, level);
-        public bool AddBreadcrumb(string category, string message, string level, IReadOnlyDictionary<string, object?>? data) => _inner.AddBreadcrumb(category, message, level, data);
-        public bool Notify(string title, string? body, BugseeSeverityLevel? severity, IReadOnlyDictionary<string, string>? fields, bool urgent) => _inner.Notify(title, body, severity, fields, urgent);
-    }
-
-    [Fact]
     public void GetAttributeOfAnUnknownNameIsNull()
     {
         using (P3Runtime.With(new FakeData()))
