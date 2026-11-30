@@ -47,7 +47,7 @@ There is **no native answer** for `Event`, `Trace`, `Log`, `AddBreadcrumb` and `
 |---|---|
 | `StartBlackout()`, `EndBlackout()`, `bool IsBlackout`, `[Obsolete] Pause()/Resume()` | forward inline; Pause/Resume are aliases |
 | `AddSecureRect/RemoveSecureRect(IBugseeSecureRect)`, `IBugseeSecureRect[] GetAllSecureRects()`, `RemoveAllSecureRects()` | see decision Q4 below; set semantics, insertion order, width/height must be > 0, an app-implemented rect that throws is dropped (fail closed) |
-| `BugseePlugin.Platforms.BugseeSecureViews` (platform builds only) | Android: `AddSecureView(View)`, `RemoveSecureView(View)`, `AddSecureWebView(WebView)`, `AddSecureActivity(Type)`; iOS: `AddSecureView(UIView)`, `RemoveSecureView(UIView)`, `AddSecureWebView(WKWebView)`. One-line forwarders to `PrivacyOperations` (null checks, neutral note); they return `false` until phase (b) |
+| `BugseePlugin.Platforms.BugseeSecureViews` (platform builds only) | Android: `AddSecureView(View)`, `RemoveSecureView(View)`, `AddSecureWebView(WebView)`, `AddSecureActivity(Type)`; iOS: `AddSecureView(UIView)`, `RemoveSecureView(UIView)`, `AddSecureWebView(WKWebView)`. One-line forwarders to `PrivacyOperations` (null checks, neutral note); they return `true` after a call that did not throw and `false` for a null argument or on the neutral platform. The returned bool is not an SDK answer (the native calls return void) |
 
 ### J1 spans
 `IBugseeTransaction StartTransaction(name, operation, attributes?)`, `IBugseeSpan StartSpan(operation, description?)`,
@@ -81,7 +81,7 @@ and the hard rule is "non-exception property not named Message". The public prop
 **Return types.** `Event`, `AddBreadcrumb`, `Notify` return `bool` (plan); `Trace` and `Log` keep the old `void` signature (plan: "same"). `Start/EndBlackout`, the secure-rectangle members and
 `SetUserIdentifier` keep `void`.
 
-**Neutral platform (plain net8.0, also what Android and iOS builds use until phase b).** User identifier, attributes, blackout flag and manual rectangles live in memory
+**Neutral platform (plain net8.0; Android and iOS builds use the native seams of phase (b)).** User identifier, attributes, blackout flag and manual rectangles live in memory
 (per `FacadeRuntime`, so tests that override the runtime do not share state); events, traces, logs, breadcrumbs, notify, native-view calls are dropped (`false`) with the one-per-process
 neutral warning (`FacadeRuntime.NoteDropped`); spans are managed-only objects that record nothing.
 
@@ -183,4 +183,5 @@ What the host tests cover is the logic in `Internal/**`.
 - iOS `PublishSecureRectangles` as a no-op (pull model), and that `AndroidPlatformHost.PublishSecureRectangles()` is enough on Android without `EnsureStarted`.
 - That a `Stopped` lifecycle event always precedes a relaunch (the session counter relies on it) and the residual native-thread-local parenting of a root `startSpan` (Q8).
 - Passing the lifecycle callbacks through `LifecycleDispatcher.Subscribe` from the performance seam on a device.
+- On iOS the secure-view calls go through the glue's main-thread hop (`BGSNetBridge` / `BGSNetRunOnMain`), not inline to the public `+addSecureView:` as the mapping table (line 106) shows. Not verified: that the hop preserves ordering and semantics, and that the SDK call may not have run yet when `true` comes back, so the returned bool says nothing about the call having taken effect. The public returns docs say so ("handed to the SDK without error", "no answer"; red/green: 4 doc-pin tests).
 - That the `BugseeSecureViews` forwarders behave on a device: they call the native secure-view APIs through the platform classes above.
