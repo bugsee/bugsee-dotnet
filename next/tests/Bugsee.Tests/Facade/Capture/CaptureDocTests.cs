@@ -45,4 +45,34 @@ public class CaptureDocTests
         Assert.DoesNotContain("verified on a device", doc.Replace("not verified on a device", "").Replace("Not verified on a device", ""));
         Assert.DoesNotContain("verified on device", doc.Replace("not verified on device", "").Replace("Not verified on device", ""));
     }
+
+    [Fact]
+    public void TheDocNoLongerSaysTheIosReasonIsPassedThroughUnchecked() =>
+        Assert.DoesNotContain("passed through unchecked", Doc());
+
+    [Fact]
+    public void TheIosEntryCommentNoLongerSaysTheReasonPassesThrough()
+    {
+        var src = File.ReadAllText(Path.Combine(RepoPaths.NextRoot, "src", "Bugsee", "Platforms", "iOS", "Facade", "Capture", "IosEntries.cs"));
+        Assert.DoesNotContain("passes through as the SDK wrote it", src);
+        Assert.DoesNotContain("are not mapped", src);
+    }
+
+    [Theory]
+    [InlineData("`tests/Bugsee.Tests` 949")]
+    [InlineData("`NativeCaptureNamesTests` (56)")]
+    [InlineData("`NativeLogGlueTests` (17)")]
+    [InlineData("`NativeNetworkGlueTests` (19)")]
+    [InlineData("`NativeBreadcrumbGlueTests` (9)")]
+    [InlineData("`tests/Bugsee.iOS.Bindings.Tests` 122 (0 skipped)")]
+    public void TheDocTestEvidenceMatchesTheTree(string needle) => Assert.Contains(needle, Doc());
+
+    [Fact]
+    public void TheDocSaysThePlatformKeepAndDropLambdasAreUnguarded()
+    {
+        var doc = Doc();
+        Assert.Contains("guarded by no test", doc);
+        Assert.Contains("IosCapture.SetLogFilter", doc);
+        Assert.Contains("callback.Run(entry)", doc);
+    }
 }
