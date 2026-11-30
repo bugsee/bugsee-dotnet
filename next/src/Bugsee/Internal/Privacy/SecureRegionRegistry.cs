@@ -1,0 +1,321 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace Bugsee.Internal.Privacy;
+
+/// <summary>
+/// One registry, keyed by owner id AND surface AND display (workbook 6.5.1, 6.8.1), that serves the per-display union
+/// of every owner's rectangles (6.5.2). It lives outside the wrapper object (6.4.2): the wrapper is replaced when
+/// identity is refined, the registry (and its lanes, versions and published state) is not.
+///
+/// Behaviour, by rule:
+/// 6.2   a per-display version moves whenever the served rectangles change and does not move on a no-op write
+///       (the version is derived by comparing the freshly computed served set with the previous one, so a density,
+///       display-size or origin change moves it too, not only a rectangle write). Versions start at 1 and skip 0,
+///       which the SDK reserves as "unknown" (iOS BGSSecureRectanglesVersionUnknown).
+/// 6.4.1 a snapshot is immutable once published.
+/// 6.5.2 <see cref="TryTakePublication"/> says "cross the bridge" for the first call for a display (even when the set
+///       is empty) and afterwards only when the version moved. The union is the set union across owners: exact
+///       duplicates collapse and the order is canonical, so reordering writes is not a change.
+/// 6.5.3 <see cref="RemoveOwner"/> removes only that owner's entries.
+/// 6.8.4 a lane that holds rectangles but whose origin is unknown is served as ONE display-bounds rectangle until the
+///       origin is set (fail closed); <see cref="ForgetOrigin"/> makes it unknown again. A lane with no rectangles
+///       serves nothing: there is nothing to misplace.
+/// 6.8.5 <see cref="ClaimLane"/> supersedes any earlier claim on the surface (dropping its rectangles and origin);
+///       writes with a released or superseded <see cref="LaneToken"/> are ignored.
+/// 6.8.8 every served rectangle is clamped to the display, right/bottom included.
+/// If the display metrics cannot be read, the previous snapshot is kept only while no write happened since it was
+/// computed; otherwise (and with none yet) ONE rectangle covering everything is served (fail closed, 6.6.3).
+/// IDisplayMetrics is called OUTSIDE the registry lock, so it may block or hop threads. Nothing is ever logged here.
+///
+/// Not public API; the facade will hide it.
+/// </summary>
+public sealed class SecureRegionRegistry
+{
+    private readonly object _gate = new();
+    private readonly NativeUnit _unit;
+    private readonly IDisplayMetrics _metrics;
+    private readonly Dictionary<string, Lane> _lanes = new(StringComparer.Ordinal);
+    private readonly Dictionary<int, DisplayState> _displays = new();
+    private long _generation;
+    private long _changes; // bumped by every state-changing call; lets a metrics failure tell removals from additions
+
+    public SecureRegionRegistry(NativeUnit unit, IDisplayMetrics metrics)
+    {
+        _unit = unit;
+        _metrics = metrics ?? throw new ArgumentNullException(nameof(metrics));
+    }
+
+    public NativeUnit Unit => _unit;
+
+    /// <summary>Claims a surface (a root, a modal, a dialog, a second window). Supersedes an earlier claim.</summary>
+    public LaneToken ClaimLane(string surface)
+    {
+        if (string.IsNullOrEmpty(surface)) throw new ArgumentException("Surface id must not be empty.", nameof(surface));
+        lock (_gate)
+        {
+            _changes++;
+            var lane = new Lane(++_generation);
+            _lanes[surface] = lane;
+            return new LaneToken(surface, lane.Generation);
+        }
+    }
+
+    /// <summary>Releases a claim and drops its rectangles. False (and a no-op) when the token is stale.</summary>
+    public bool ReleaseLane(LaneToken token)
+    {
+        lock (_gate)
+        {
+            if (!IsCurrentLocked(token))
+            {
+                return false;
+            }
+            _changes++;
+            _lanes.Remove(token.Surface);
+            return true;
+        }
+    }
+
+    public bool IsCurrent(LaneToken token)
+    {
+        lock (_gate)
+        {
+            return IsCurrentLocked(token);
+        }
+    }
+
+    /// <summary>Sets the lane's origin in the NATIVE unit, applied at serve time (6.8.3). False when the token is stale.</summary>
+    public bool SetOrigin(LaneToken token, double x, double y)
+    {
+        lock (_gate)
+        {
+            if (!IsCurrentLocked(token))
+            {
+                return false;
+            }
+            _changes++;
+            var lane = _lanes[token.Surface];
+            lane.OriginKnown = true;
+            lane.OriginX = x;
+            lane.OriginY = y;
+            return true;
+        }
+    }
+
+    /// <summary>The surface may have moved: serve it display-bounds until the origin is read again.</summary>
+    public bool ForgetOrigin(LaneToken token)
+    {
+        lock (_gate)
+        {
+            if (!IsCurrentLocked(token))
+            {
+                return false;
+            }
+            _changes++;
+            _lanes[token.Surface].OriginKnown = false;
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// Replaces this owner's rectangles for one display on one surface. An empty list removes the entry.
+    /// False (ignored) when the token is stale.
+    /// </summary>
+    public bool Update(LaneToken token, string owner, int display, IReadOnlyList<SecureRect> rects)
+    {
+        if (string.IsNullOrEmpty(owner)) throw new ArgumentException("Owner id must not be empty.", nameof(owner));
+        if (rects == null) throw new ArgumentNullException(nameof(rects));
+        var copy = rects.ToArray();
+        lock (_gate)
+        {
+            if (!IsCurrentLocked(token))
+            {
+                return false;
+            }
+            _changes++;
+            var lane = _lanes[token.Surface];
+            if (copy.Length == 0)
+            {
+                lane.Entries.Remove((owner, display));
+            }
+            else
+            {
+                lane.Entries[(owner, display)] = copy;
+            }
+            return true;
+        }
+    }
+
+    /// <summary>Removes one owner's entry for one display on one surface.</summary>
+    public bool Remove(LaneToken token, string owner, int display)
+    {
+        lock (_gate)
+        {
+            if (!IsCurrentLocked(token)) return false;
+            _changes++;
+            return _lanes[token.Surface].Entries.Remove((owner, display));
+        }
+    }
+
+    /// <summary>An owner disposing (6.5.3): removes every entry of that owner only, on every surface and display.</summary>
+    public int RemoveOwner(string owner)
+    {
+        var removed = 0;
+        lock (_gate)
+        {
+            _changes++;
+            foreach (var lane in _lanes.Values)
+            {
+                foreach (var key in lane.Entries.Keys.Where(k => k.Owner == owner).ToList())
+                {
+                    lane.Entries.Remove(key);
+                    removed++;
+                }
+            }
+        }
+        return removed;
+    }
+
+    /// <summary>The current served set for a display; moves the version when it differs from the previous one.</summary>
+    public SecureSnapshot GetSnapshot(int display)
+    {
+        var geometry = ReadGeometry(display); // outside the gate: the platform callback may block or hop threads
+        lock (_gate)
+        {
+            return RefreshLocked(display, geometry);
+        }
+    }
+
+    /// <summary>
+    /// True when the adapter must cross the bridge for this display now: the first call for the display (even when
+    /// empty) or a version change since the last crossing (6.5.2). Marks the returned snapshot as published.
+    /// </summary>
+    public bool TryTakePublication(int display, out SecureSnapshot snapshot)
+    {
+        var geometry = ReadGeometry(display);
+        lock (_gate)
+        {
+            snapshot = RefreshLocked(display, geometry);
+            var state = _displays[display];
+            if (state.Published && state.PublishedVersion == snapshot.Version)
+            {
+                return false;
+            }
+            state.Published = true;
+            state.PublishedVersion = snapshot.Version;
+            return true;
+        }
+    }
+
+    private bool IsCurrentLocked(LaneToken token) =>
+        token != null && _lanes.TryGetValue(token.Surface, out var lane) && lane.Generation == token.Generation;
+
+    private SecureSnapshot RefreshLocked(int display, DisplayGeometry? geometry)
+    {
+        if (!_displays.TryGetValue(display, out var state))
+        {
+            state = new DisplayState();
+            _displays[display] = state;
+        }
+
+        var served = ComputeLocked(display, state, geometry);
+        if (state.Snapshot != null && state.Snapshot.RawRects.AsSpan().SequenceEqual(served))
+        {
+            return state.Snapshot;
+        }
+
+        state.Version = state.Snapshot == null ? 1 : NextVersion(state.Version);
+        state.Snapshot = new SecureSnapshot(display, state.Version, served);
+        state.ComputedAtChange = _changes;
+        return state.Snapshot;
+    }
+
+    private DisplayGeometry? ReadGeometry(int display)
+    {
+        try
+        {
+            var geometry = _metrics.GetGeometry(display);
+            return IsUsable(geometry) ? geometry : null;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    private IntRect[] ComputeLocked(int display, DisplayState state, DisplayGeometry? measured)
+    {
+        if (measured is not { } geometry)
+        {
+            // Fail closed (6.6.3). Keeping the last served set is only safe while nothing was added or moved since
+            // it was computed (a removal can only shrink what needs covering); otherwise cover everything.
+            return state.Snapshot != null && state.ComputedAtChange == _changes
+                ? state.Snapshot.RawRects
+                : new[] { new IntRect(0, 0, int.MaxValue, int.MaxValue) };
+        }
+
+        var all = new List<IntRect>();
+        foreach (var lane in _lanes.Values)
+        {
+            var any = false;
+            foreach (var entry in lane.Entries)
+            {
+                if (entry.Key.Display != display)
+                {
+                    continue;
+                }
+                any = true;
+                if (!lane.OriginKnown)
+                {
+                    continue;
+                }
+                foreach (var rect in entry.Value)
+                {
+                    if (SecureRectConverter.TryConvert(rect, _unit, geometry, lane.OriginX, lane.OriginY, out var converted))
+                    {
+                        all.Add(converted);
+                    }
+                }
+            }
+
+            if (any && !lane.OriginKnown)
+            {
+                var w = (int)Math.Ceiling(geometry.Width);
+                var h = (int)Math.Ceiling(geometry.Height);
+                all.Add(new IntRect(0, 0, w, h));
+            }
+        }
+
+        var distinct = all.Distinct().ToList();
+        distinct.Sort();
+        return distinct.ToArray();
+    }
+
+    private static bool IsUsable(DisplayGeometry g) =>
+        IsPositiveFinite(g.Width) && IsPositiveFinite(g.Height) && IsPositiveFinite(g.Density)
+        && g.Width < int.MaxValue && g.Height < int.MaxValue;
+
+    private static bool IsPositiveFinite(double v) => !double.IsNaN(v) && !double.IsInfinity(v) && v > 0;
+
+    private static int NextVersion(int current) => current == int.MaxValue ? 1 : current + 1;
+
+    private sealed class Lane
+    {
+        public Lane(long generation) => Generation = generation;
+        public long Generation { get; }
+        public bool OriginKnown;
+        public double OriginX;
+        public double OriginY;
+        public Dictionary<(string Owner, int Display), SecureRect[]> Entries { get; } = new();
+    }
+
+    private sealed class DisplayState
+    {
+        public int Version;
+        public SecureSnapshot? Snapshot;
+        public long ComputedAtChange;
+        public bool Published;
+        public int PublishedVersion;
+    }
+}

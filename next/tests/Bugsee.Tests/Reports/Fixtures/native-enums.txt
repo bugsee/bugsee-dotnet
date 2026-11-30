@@ -1,0 +1,37 @@
+# Native enum values, extracted by script from the pinned SDK sources (never hand-written; workbook 8.5, 9.6).
+# Format: <platform> <native enum> <member>=<value>   (expressions such as 1 << 3 and ALL = A | B are evaluated).
+# android: git tag v7.6.1: library/.../contracts/options/IssueSeverity.java (constructor argument per constant);
+#          ndk/.../contracts/options/CrashSignals.java (public static final int constants).
+# ios: SDK 7.1.0 shipped header Bugsee.xcframework/ios-arm64/Bugsee.framework/Headers/BugseeConstants.h
+#      (BugseeSeverityLevel, BugseeCrashSignals NS_OPTIONS, BugseeCrashHandlerType). The member names drop the Bugsee<Enum> prefix.
+android IssueSeverity VeryLow=1
+android IssueSeverity Medium=2
+android IssueSeverity High=3
+android IssueSeverity Critical=4
+android IssueSeverity Blocker=5
+android CrashSignals NONE=0
+android CrashSignals ABRT=1
+android CrashSignals SEGV=2
+android CrashSignals BUS=4
+android CrashSignals ILL=8
+android CrashSignals FPE=16
+android CrashSignals TRAP=32
+android CrashSignals ALL=63
+android CrashSignals DEFAULT=128
+ios BugseeSeverityLevel Low=1
+ios BugseeSeverityLevel Medium=2
+ios BugseeSeverityLevel High=3
+ios BugseeSeverityLevel Critical=4
+ios BugseeSeverityLevel Blocker=5
+ios BugseeCrashSignals None=0
+ios BugseeCrashSignals ABRT=1
+ios BugseeCrashSignals SEGV=2
+ios BugseeCrashSignals BUS=4
+ios BugseeCrashSignals ILL=8
+ios BugseeCrashSignals FPE=16
+ios BugseeCrashSignals TRAP=32
+ios BugseeCrashSignals All=63
+ios BugseeCrashSignals Default=128
+ios BugseeCrashHandlerType BSD=1
+ios BugseeCrashHandlerType Mach=2
+ios BugseeCrashHandlerType MachAndBSD=3
