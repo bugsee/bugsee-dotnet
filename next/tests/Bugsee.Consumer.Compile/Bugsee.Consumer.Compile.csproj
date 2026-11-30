@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Consumer-compile gate (facade plan 1.2 and 5.2.3), the namespace probe turned permanent.
+    This project is "a customer app": it references the Bugsee library the way a customer does and contains
+    old-style customer code ("using BugseePlugin; Bugsee.Launch(...);" and friends). It has no tests to run: the
+    gate is that it BUILDS, for all three target frameworks, with no warning except CS0618 (a call to an
+    [Obsolete] member is allowed to warn; anything else, including CS0234/CS0104 from a shadowing namespace, fails).
+    It is part of the default solution build, so a regression in the public names breaks CI.
+    Each module adds its own old-style call sites as Probe.<Area>.cs (new files only; this csproj globs them).
+  -->
+  <PropertyGroup>
+    <TargetFrameworks>net8.0;net8.0-android;net8.0-ios</TargetFrameworks>
+    <OutputType>Library</OutputType>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>MyApp</RootNamespace>
+    <WarningsNotAsErrors>$(WarningsNotAsErrors);CS0618</WarningsNotAsErrors>
+  </PropertyGroup>
+  <PropertyGroup Condition="$(TargetFramework.EndsWith('-android'))">
+    <SupportedOSPlatformVersion>$(BugseeAndroidMinSdkVersion).0</SupportedOSPlatformVersion>
+  </PropertyGroup>
+  <PropertyGroup Condition="$(TargetFramework.EndsWith('-ios'))">
+    <SupportedOSPlatformVersion>$(BugseeIosDeploymentTarget)</SupportedOSPlatformVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Bugsee/Bugsee.csproj" />
+  </ItemGroup>
+</Project>
