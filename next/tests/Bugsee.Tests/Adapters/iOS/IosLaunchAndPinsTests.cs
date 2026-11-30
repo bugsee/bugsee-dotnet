@@ -246,7 +246,9 @@ public class IosLaunchAndPinsTests
             Path.Combine(RepoPaths.NextRoot, "src", "Bugsee", "Platforms", "iOS"),
             Path.Combine(RepoPaths.NextRoot, "src", "Bugsee", "Internal", "Adapters", "iOS"),
         };
-        foreach (var file in dirs.SelectMany(d => Directory.GetFiles(d, "*.cs", SearchOption.AllDirectories)))
+        var facadeRoot = Path.Combine(RepoPaths.NextRoot, "src", "Bugsee", "Platforms", "iOS", "Facade") + Path.DirectorySeparatorChar;
+        foreach (var file in dirs.SelectMany(d => Directory.GetFiles(d, "*.cs", SearchOption.AllDirectories))
+                     .Where(f => !f.StartsWith(facadeRoot, StringComparison.Ordinal))) // Facade forwards customer-facing public API: allowed
         {
             var text = File.ReadAllText(file);
             foreach (Match m in Regex.Matches(text, @"BugseeNative\.(\w+)"))
