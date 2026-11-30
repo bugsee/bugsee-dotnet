@@ -54,7 +54,7 @@ public sealed class BugseeUploadSymbols : Microsoft.Build.Utilities.Task
 
     public override bool Execute()
     {
-        var log = new MsBuildLog(Log, warnOnly: !FailOnError, codePrefix: "BSYM");
+        var log = new MsBuildLog(Log, warnOnly: !FailOnError, codePrefix: "BSYM", quietWarnings: !FailOnError);
         var env = EnvironmentOverride ?? new ProcessEnvironment();
         try
         {

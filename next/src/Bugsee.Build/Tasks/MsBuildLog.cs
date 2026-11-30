@@ -15,9 +15,11 @@ internal sealed class MsBuildLog : IToolLog
     private readonly TaskLoggingHelper _log;
     private readonly bool _warnOnly;
     private readonly string _prefix;
+    private readonly bool _quietWarnings;
 
-    public MsBuildLog(TaskLoggingHelper log, bool warnOnly, string codePrefix)
+    public MsBuildLog(TaskLoggingHelper log, bool warnOnly, string codePrefix, bool quietWarnings = false)
     {
+        _quietWarnings = quietWarnings;
         _log = log;
         _warnOnly = warnOnly;
         _prefix = codePrefix;
@@ -25,7 +27,18 @@ internal sealed class MsBuildLog : IToolLog
 
     public void Info(string message) => _log.LogMessage(MessageImportance.High, message);
 
-    public void Warn(string message) => _log.LogWarning(null, _prefix + "W", null, null, 0, 0, 0, 0, "{0}", message);
+    public void Warn(string message)
+    {
+        if (_quietWarnings)
+        {
+            // Not a warning: -warnaserror / TreatWarningsAsErrors would turn it into a build error (workbook 16.18).
+            _log.LogMessage(MessageImportance.Normal, _prefix + "W: " + message);
+        }
+        else
+        {
+            _log.LogWarning(null, _prefix + "W", null, null, 0, 0, 0, 0, "{0}", message);
+        }
+    }
 
     public void Error(string message)
     {

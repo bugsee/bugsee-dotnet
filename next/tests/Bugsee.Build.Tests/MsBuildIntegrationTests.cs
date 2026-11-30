@@ -163,6 +163,64 @@ public class MsBuildIntegrationTests : IDisposable
         }
     }
 
+    private (int Exit, string Output) WerrorBuild(string name, bool wait, string targetsItems, params string[] extra)
+    {
+        var env = new Dictionary<string, string?> { ["BUGSEE_APP_TOKEN"] = Fake.Token, ["BUGSEE_ENDPOINT"] = Fake.Endpoint };
+        var project = Fixture(name);
+        File.WriteAllText(Path.Combine(Path.GetDirectoryName(project)!, "Directory.Build.targets"),
+            "<Project><ItemGroup><BugseeSymbolUploadType Include=\"pdb\" Type=\"fake-type\" />" + targetsItems + "</ItemGroup></Project>");
+        var args = new List<string> { "-p:Configuration=Release", "-warnaserror", "-p:BugseeSymbolKinds=pdb", "-p:BugseeSymbolUploadWait=" + (wait ? "true" : "false"),
+            "-p:BugseeUploadCliTokenVariable=FAKE_T", "-p:BugseeUploadCliEndpointVariable=FAKE_E" };
+        args.AddRange(extra);
+        return Dotnet(project, env, args.ToArray());
+    }
+
+    private void AssertNoBsymWarning(int exit, string output, string expectedText)
+    {
+        Assert.True(exit == 0, output);
+        Assert.Contains(expectedText, output, StringComparison.Ordinal);
+        Assert.DoesNotContain("warning BSYM", output, StringComparison.Ordinal);
+        Assert.DoesNotContain("error BSYM", output, StringComparison.Ordinal);
+        Assert.DoesNotContain(Fake.Token, output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_failed_detached_launch_does_not_fail_a_warnaserror_build()
+    {
+        var (exit, output) = WerrorBuild("werror-launch", wait: false, "", "-p:BugseeSymbolsTool=" + _work.Combine("no-such-tool"));
+        AssertNoBsymWarning(exit, output, "was not started");
+    }
+
+    [Fact]
+    public void A_failed_upload_does_not_fail_a_warnaserror_build()
+    {
+        var (exit, output) = WerrorBuild("werror-upload", wait: true, "", "-p:BugseeUploadCli=" + _work.Combine("no-such-cli"));
+        AssertNoBsymWarning(exit, output, "failed");
+    }
+
+    [Fact]
+    public void No_symbol_files_found_does_not_fail_a_warnaserror_build()
+    {
+        var (exit, output) = WerrorBuild("werror-empty", wait: true, "", "-p:DebugType=embedded", "-p:BugseeUploadCli=" + _work.Combine("no-such-cli"));
+        AssertNoBsymWarning(exit, output, "No symbol files were found");
+    }
+
+    [Fact]
+    public void A_discovery_warning_does_not_fail_a_warnaserror_build()
+    {
+        var missing = _work.Combine("missing-extra.pdb");
+        var (exit, output) = WerrorBuild("werror-discovery", wait: true, "<BugseeSymbolFile Include=\"" + missing + "\" />", "-p:BugseeUploadCli=" + _work.Combine("no-such-cli"));
+        AssertNoBsymWarning(exit, output, "BSYMW");
+    }
+
+    [Fact]
+    public void With_fail_on_error_the_failure_is_still_an_error()
+    {
+        var (exit, output) = WerrorBuild("werror-strict", wait: true, "", "-p:BugseeUploadCli=" + _work.Combine("no-such-cli"), "-p:BugseeSymbolUploadFailOnError=true");
+        Assert.NotEqual(0, exit);
+        Assert.Contains("BSYME", output, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void A_misconfigured_upload_never_warns_by_default_and_fails_the_build_only_on_request_and_never_prints_the_token()
     {
@@ -194,16 +252,16 @@ public class MsBuildIntegrationTests : IDisposable
         var project = Fixture();
         var original = File.ReadAllBytes(project);
 
-        var (e0, dry) = Dotnet(project, NoEnv, "-t:BugseeSymbols_Enable", "-p:BugseeEditDryRun=true");
+        var (e0, dry) = Dotnet(project, NoEnv, "-t:BugseeSymbols_AddBlock", "-p:BugseeEditDryRun=true");
         Assert.True(e0 == 0, dry);
         Assert.Equal(original, File.ReadAllBytes(project));
         Assert.Contains("+ ", dry, StringComparison.Ordinal);
 
-        var (e1, on) = Dotnet(project, NoEnv, "-t:BugseeSymbols_Enable");
+        var (e1, on) = Dotnet(project, NoEnv, "-t:BugseeSymbols_AddBlock");
         Assert.True(e1 == 0, on);
         Assert.Contains("bugsee:begin symbols v1", File.ReadAllText(project), StringComparison.Ordinal);
 
-        var (e2, off) = Dotnet(project, NoEnv, "-t:BugseeSymbols_Disable");
+        var (e2, off) = Dotnet(project, NoEnv, "-t:BugseeSymbols_RemoveBlock");
         Assert.True(e2 == 0, off);
         Assert.Equal(original, File.ReadAllBytes(project));
     }

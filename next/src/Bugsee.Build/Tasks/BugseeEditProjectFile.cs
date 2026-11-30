@@ -7,7 +7,7 @@ namespace Bugsee.Build.Tasks;
 
 /// <summary>
 /// Adds or removes the marked Bugsee symbols block in a project file. It is only ever reached through the explicit
-/// BugseeSymbols_Enable / BugseeSymbols_Disable targets: a normal build never edits a customer's file. A refusal is a
+/// BugseeSymbols_AddBlock / BugseeSymbols_RemoveBlock targets: a normal build never edits a customer's file. A refusal is a
 /// build error with a message that names the file and what to do by hand, never a thrown exception (workbook 17.7).
 /// </summary>
 public sealed class BugseeEditProjectFile : Microsoft.Build.Utilities.Task

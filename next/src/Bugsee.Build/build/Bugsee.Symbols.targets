@@ -58,14 +58,14 @@
 
   <!--
     Project-file edits are NEVER part of a normal build. Run them on purpose:
-      dotnet msbuild -t:BugseeSymbols_Enable  [-p:BugseeEditDryRun=true]
-      dotnet msbuild -t:BugseeSymbols_Disable
-    (Disable removes exactly the block Enable added, byte for byte; see docs/build/README.md.)
+      dotnet msbuild -t:BugseeSymbols_AddBlock  [-p:BugseeEditDryRun=true]
+      dotnet msbuild -t:BugseeSymbols_RemoveBlock
+    (RemoveBlock removes exactly the block AddBlock added, byte for byte. It does NOT turn uploads off: set BugseeUploadSymbols=false for that; see docs/build/README.md.)
   -->
-  <Target Name="BugseeSymbols_Enable">
+  <Target Name="BugseeSymbols_AddBlock">
     <BugseeEditProjectFile File="$(MSBuildProjectFullPath)" Kinds="$(BugseeEditKinds)" DryRun="$(BugseeEditDryRun)" />
   </Target>
-  <Target Name="BugseeSymbols_Disable">
+  <Target Name="BugseeSymbols_RemoveBlock">
     <BugseeEditProjectFile File="$(MSBuildProjectFullPath)" Remove="true" DryRun="$(BugseeEditDryRun)" />
   </Target>
 </Project>

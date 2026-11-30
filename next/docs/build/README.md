@@ -136,8 +136,8 @@ task path (the tests do).
 | `@(BugseeSymbolUploadType)` | none | items named by kind with `Type` metadata, the CLI `--type` value |
 
 Targets: `BugseeSymbols_Upload` (after `Build`, gated), `BugseeSymbols_Find` (on demand, no network), and
-`BugseeSymbols_Enable` / `BugseeSymbols_Disable` (project-file edits, **only ever run on purpose**; a normal build never edits
-a file, and a test proves it).
+`BugseeSymbols_AddBlock` / `BugseeSymbols_RemoveBlock` (project-file edits, **only ever run on purpose**; a normal build never edits
+a file, and a test proves it). They only add or remove the marked block; to turn uploads off set `BugseeUploadSymbols=false`.
 
 ## The project-file editor (Part 17)
 
