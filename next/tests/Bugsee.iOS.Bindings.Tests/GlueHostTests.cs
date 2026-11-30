@@ -27,9 +27,17 @@ public class GlueHostTests
         var psi = new ProcessStartInfo("/bin/bash") { RedirectStandardOutput = true, RedirectStandardError = true };
         psi.ArgumentList.Add(Paths.BindingFile("scripts/test-glue-host.sh"));
         using var p = Process.Start(psi)!;
-        var stdout = p.StandardOutput.ReadToEnd();
-        var stderr = p.StandardError.ReadToEnd();
-        p.WaitForExit();
+        // Both pipes drained concurrently so a burst on either cannot fill it and stall the child.
+        var stdoutTask = p.StandardOutput.ReadToEndAsync();
+        var stderrTask = p.StandardError.ReadToEndAsync();
+        if (!p.WaitForExit(TimeSpan.FromMinutes(3)))
+        {
+            p.Kill(entireProcessTree: true);
+            p.WaitForExit();
+            Assert.Fail("glue host run timed out and was killed");
+        }
+        var stdout = stdoutTask.GetAwaiter().GetResult();
+        var stderr = stderrTask.GetAwaiter().GetResult();
         Assert.True(p.ExitCode == 0, stdout + stderr);
         Assert.Contains("glue host tests: all passed", stdout);
     }

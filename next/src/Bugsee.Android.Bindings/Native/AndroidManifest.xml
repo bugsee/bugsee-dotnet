@@ -8,10 +8,14 @@
           above the core BugseeInitProvider (100). The class name deliberately does not match
           the Gradle plugin's Bugsee<X>InitProvider strip pattern.
 
-          Decided: the SDK's wrapper startup hold is ON by default. Every display is blacked out from the first
-          frame until the managed side calls DotNetWrapper.notifyWrapperReady() (after it published its secure
-          rectangles). An app that does not want it overrides this entry in its own manifest, see
-          docs/binding-surface.md ("Startup hold").
+          Startup hold. Decided: ON by default, i.e. this manifest is meant to carry
+              <meta-data android:name="com.bugsee.wrapper-hold" android:value="true" />
+          so every display is blacked out from the first frame until the managed side calls
+          DotNetWrapper.notifyWrapperReady() (after it published its secure rectangles).
+          It is currently OFF (entry deliberately absent) because no managed code calls notifyWrapperReady() yet;
+          shipping it on would give permanently black recordings. The facade change that adds the call must add the
+          meta-data above in the same change: ProviderTests fails on either half alone.
+          See docs/binding-surface.md ("Startup hold").
         -->
         <provider
             android:name="com.bugsee.dotnet.wrapper.DotNetWrapperInitProvider"
@@ -19,9 +23,6 @@
             android:directBootAware="true"
             android:exported="false"
             android:initOrder="200" />
-        <meta-data
-            android:name="com.bugsee.wrapper-hold"
-            android:value="true" />
     </application>
 
 </manifest>

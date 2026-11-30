@@ -85,6 +85,13 @@ public class ReportHandlerPolicyTests
     }
 
     [Fact]
+    public void UnmappedPathNeverRoundTripsAndDoesNotThrow()
+    {
+        Assert.False(ReportHandlerPolicy.ShouldRoundTripToManaged(NativePlatform.Android, (ReportPath)999, false));
+        Assert.False(ReportHandlerPolicy.ShouldRoundTripToManaged(NativePlatform.Ios, (ReportPath)(-1), false));
+    }
+
+    [Fact]
     public void DyingProcessNeverRoundTrips()
     {
         Assert.False(ReportHandlerPolicy.ShouldRoundTripToManaged(NativePlatform.Android, ReportPath.DyingProcess, true));

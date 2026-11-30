@@ -126,8 +126,16 @@ internal static class ReportHandlerPolicy
     /// The decision an adapter makes: forward to managed code only when the SDK will wait or the edit can still land
     /// (8.4.7), and never while the process is terminating (8.1.1).
     /// </summary>
-    public static bool ShouldRoundTripToManaged(NativePlatform platform, ReportPath path, bool isTerminating) =>
-        !isTerminating && Get(platform, path).RoundTripToManaged;
+    public static bool ShouldRoundTripToManaged(NativePlatform platform, ReportPath path, bool isTerminating)
+    {
+        // Runs on a native callback thread: an unmapped path never round-trips and must not throw.
+        if (isTerminating) return false;
+        foreach (var row in Rows)
+        {
+            if (row.Platform == platform && row.Path == path) return row.RoundTripToManaged;
+        }
+        return false;
+    }
 
     /// <summary>
     /// Android: classify by the calling thread's name. Live and bounded are distinguished only by name (8.4.7); an

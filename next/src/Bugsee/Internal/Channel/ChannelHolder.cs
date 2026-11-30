@@ -12,6 +12,20 @@ namespace Bugsee.Internal.Channel
         Network = 2,
     }
 
+    /// <summary>Runs backlog drain work off the producer and lifecycle threads.</summary>
+    internal interface IBacklogScheduler
+    {
+        void Post(Action work);
+    }
+
+    /// <summary>Production scheduler: the thread pool.</summary>
+    internal sealed class ThreadPoolBacklogScheduler : IBacklogScheduler
+    {
+        public static readonly ThreadPoolBacklogScheduler Instance = new ThreadPoolBacklogScheduler();
+
+        public void Post(Action work) => ThreadPool.UnsafeQueueUserWorkItem(_ => work(), null);
+    }
+
     /// <summary>
     /// Stores the LATEST native channel and is the single gate every submission passes through.
     ///
@@ -25,8 +39,11 @@ namespace Bugsee.Internal.Channel
     ///   when the last one is disposed.
     /// - No lock is ever held while the native channel is called (5.4.1): the native side may run the
     ///   customer's filter on this thread. An item that is deliverable now, with no older backlog of its kind,
-    ///   is sent inline on the producer's thread. Only items that cannot go yet are queued; the single drainer
-    ///   flushes that backlog (FIFO per kind) on registration dispose or status change.
+    ///   is sent inline on the producer's thread. Only items that cannot go yet are queued. The backlog is NEVER
+    ///   drained on a producer or lifecycle thread: <see cref="Submit"/>, <see cref="SetStatus"/> and registration
+    ///   dispose only ask the <see cref="IBacklogScheduler"/> for a drain job. At most one job exists at a time (so
+    ///   FIFO per kind holds); each job sends a bounded slice and reschedules itself while eligible work remains.
+    ///   Items are therefore sent on the scheduler's thread (the thread pool), not the producer's.
     /// - A send that throws drops that item and nothing else; no message is kept (1.6).
     /// - Network events on iOS are held until Launched (5.3.3), per <see cref="ChannelPlatformFacts"/>.
     /// </summary>
@@ -47,22 +64,32 @@ namespace Bugsee.Internal.Channel
         private IWrapperChannel? _channel;
         private int _status; // SdkStatus, guarded by _gate for writes, volatile reads
         private int _registering;
-        private bool _draining;
         private readonly bool[] _backlogInFlight = new bool[KindCount];
         private long _sendFailures;
 
-        public ChannelHolder(int maxBufferedPerKind = 1000)
+        public ChannelHolder(int maxBufferedPerKind = 1000, IBacklogScheduler? scheduler = null, int sliceSize = 32)
         {
             if (maxBufferedPerKind < 1) throw new ArgumentOutOfRangeException(nameof(maxBufferedPerKind));
+            if (sliceSize < 1) throw new ArgumentOutOfRangeException(nameof(sliceSize));
             _maxBufferedPerKind = maxBufferedPerKind;
+            _scheduler = scheduler ?? ThreadPoolBacklogScheduler.Instance;
+            _sliceSize = sliceSize;
         }
+
+        private readonly IBacklogScheduler _scheduler;
+        private readonly int _sliceSize;
+        private bool _drainScheduled;
 
         /// <summary>The latest channel, or null if none arrived yet (or it was cleared).</summary>
         public IWrapperChannel? Current => Volatile.Read(ref _channel);
 
         public SdkStatus Status => (SdkStatus)Volatile.Read(ref _status);
 
-        /// <summary>Items thrown away for this kind: policy drops, queue overflow (oldest first).</summary>
+        /// <summary>
+        /// Items thrown away for this kind: queue overflow (oldest first). Nothing else is dropped: there is one
+        /// policy, items produced while the SDK cannot take them are kept, including those produced after a stop
+        /// (they flush as a burst at the next Launching).
+        /// </summary>
         public long DroppedCount(SubmissionKind kind) => Interlocked.Read(ref _dropped[(int)kind]);
 
         /// <summary>Sends that threw. The item is gone; the exception is not kept.</summary>
@@ -111,15 +138,12 @@ namespace Bugsee.Internal.Channel
         /// </summary>
         public void SetStatus(SdkStatus status)
         {
-            lock (_gate)
-            {
-                Volatile.Write(ref _status, (int)status);
-            }
-            Pump();
+            lock (_gate) { Volatile.Write(ref _status, (int)status); }
+            RequestDrain();
         }
 
         /// <summary>Send what is buffered and eligible. Deferred while a registration is open.</summary>
-        public void Flush() => Pump();
+        public void Flush() => RequestDrain();
 
         /// <summary>
         /// Hand one item over. <paramref name="send"/> is invoked with the channel current at SEND time (never the
@@ -132,7 +156,6 @@ namespace Bugsee.Internal.Channel
             lock (_gate)
             {
                 var status = (SdkStatus)_status;
-                var runningOrStarting = status == SdkStatus.Launching || status == SdkStatus.Launched;
                 var queue = _queues[(int)kind];
                 var channel = Volatile.Read(ref _channel);
                 if (queue.Count == 0 && !_backlogInFlight[(int)kind] && channel != null
@@ -150,40 +173,56 @@ namespace Bugsee.Internal.Channel
             if (inline != null)
             {
                 // Deliverable and nothing older of this kind pending: send on the PRODUCER's thread, no lock held,
-                // outside the drainer. Program order per thread holds and the native filter runs on the caller (5.4, 5.6).
+                // not on the backlog drain job. Program order per thread holds and the native filter runs on the caller (5.4, 5.6).
                 try { send(inline); }
                 catch (Exception) { Interlocked.Increment(ref _sendFailures); }
                 return;
             }
-            Pump();
+            RequestDrain();
         }
 
-        private void Pump()
+        private void RequestDrain()
         {
             lock (_gate)
             {
-                if (_draining) return;
-                _draining = true;
+                if (_drainScheduled || !HasEligibleWork()) return;
+                _drainScheduled = true;
             }
-
-            var lastKind = -1;
-            int budget;
-            lock (_gate)
+            try { _scheduler.Post(DrainSlice); }
+            catch (Exception)
             {
-                budget = 0;
-                for (var i = 0; i < KindCount; i++) budget += _queues[i].Count;
+                lock (_gate) { _drainScheduled = false; }
             }
-            while (true)
+        }
+
+        // Caller holds _gate.
+        private bool HasEligibleWork()
+        {
+            if (Volatile.Read(ref _registering) != 0) return false;
+            var channel = Volatile.Read(ref _channel);
+            if (channel == null) return false;
+            for (var i = 0; i < KindCount; i++)
+            {
+                if (_queues[i].Count > 0 && Accepts((SubmissionKind)i, (SdkStatus)_status, channel)) return true;
+            }
+            return false;
+        }
+
+        /// <summary>One bounded slice on the scheduler's thread. The only place a backlog item is sent.</summary>
+        private void DrainSlice()
+        {
+            var lastKind = -1;
+            for (var sent = 0; ; sent++)
             {
                 Action<IWrapperChannel>? next = null;
                 IWrapperChannel? channel = null;
                 var nextKind = -1;
-                var reschedule = false;
+                var more = false;
                 lock (_gate)
                 {
                     if (lastKind >= 0) _backlogInFlight[lastKind] = false;
                     lastKind = -1;
-                    if (budget > 0 && Volatile.Read(ref _registering) == 0)
+                    if (sent < _sliceSize && Volatile.Read(ref _registering) == 0)
                     {
                         channel = Volatile.Read(ref _channel);
                         if (channel != null)
@@ -194,7 +233,6 @@ namespace Bugsee.Internal.Channel
                                 {
                                     next = _queues[i].Dequeue();
                                     nextKind = i;
-                                    budget--;
                                     _backlogInFlight[i] = true;
                                 }
                             }
@@ -202,35 +240,22 @@ namespace Bugsee.Internal.Channel
                     }
                     if (next == null)
                     {
-                        _draining = false;
-                        // Budget used up while eligible work remains (an item queued mid-send found _draining set
-                        // and returned): hand the rest to a fresh pass so nothing is left without a drainer.
-                        if (budget <= 0 && Volatile.Read(ref _registering) == 0)
-                        {
-                            var ch = Volatile.Read(ref _channel);
-                            if (ch != null)
-                            {
-                                for (var i = 0; i < KindCount; i++)
-                                {
-                                    if (_queues[i].Count > 0 && Accepts((SubmissionKind)i, (SdkStatus)_status, ch))
-                                    {
-                                        reschedule = true;
-                                        break;
-                                    }
-                                }
-                            }
-                        }
-                        if (!reschedule) return;
+                        more = HasEligibleWork();
+                        if (!more) _drainScheduled = false;
                     }
                 }
 
-                if (reschedule)
+                if (next == null)
                 {
-                    ThreadPool.UnsafeQueueUserWorkItem(_ => Pump(), null);
+                    if (more)
+                    {
+                        try { _scheduler.Post(DrainSlice); }
+                        catch (Exception) { lock (_gate) { _drainScheduled = false; } }
+                    }
                     return;
                 }
                 lastKind = nextKind;
-                try { next!(channel!); }
+                try { next(channel!); }
                 catch (Exception) { Interlocked.Increment(ref _sendFailures); }
             }
         }
@@ -260,7 +285,7 @@ namespace Bugsee.Internal.Channel
                 var owner = Interlocked.Exchange(ref _owner, null);
                 if (owner == null) return;
                 Interlocked.Decrement(ref owner._registering);
-                owner.Pump();
+                owner.RequestDrain();
             }
         }
     }
