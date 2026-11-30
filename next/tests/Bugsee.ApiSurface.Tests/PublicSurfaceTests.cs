@@ -55,3 +55,28 @@ public class PublicSurfaceTests
             $"{package} ({tfm}) leaks internals through public types:\n  " + string.Join("\n  ", offenders));
     }
 }
+
+/// <summary>Every package of the solution is built, named after its project, and keeps off the shadowing namespace.</summary>
+public class PackageShellTests
+{
+    [Theory]
+    [MemberData(nameof(PublicSurfaceTests.PackageTfms), MemberType = typeof(PublicSurfaceTests))]
+    public void ThePackageIsBuiltForEachTargetAndNamedAfterItsProject(string package, string tfm)
+    {
+        using var asm = ShippedPackages.Get(package).Open(tfm);
+        Assert.Equal(package, asm.Name);
+    }
+
+    [Theory]
+    [MemberData(nameof(PublicSurfaceTests.PackageTfms), MemberType = typeof(PublicSurfaceTests))]
+    public void NoTypeOfThePackageSitsUnderATopLevelBugseeNamespace(string package, string tfm)
+    {
+        using var asm = ShippedPackages.Get(package).Open(tfm);
+        var offenders = asm.Assembly.GetTypes()
+            .Select(t => t.Namespace ?? string.Empty)
+            .Where(ns => ns == "Bugsee" || ns.StartsWith("Bugsee.", StringComparison.Ordinal))
+            .Distinct()
+            .ToList();
+        Assert.True(offenders.Count == 0, string.Join(", ", offenders));
+    }
+}

@@ -92,7 +92,16 @@ internal static class ShippedPackages
     public static readonly ShippedPackage Library = new(
         "Bugsee", AllTfms, new[] { "BugseePlugin", "BugseePlugin.Platforms" });
 
-    public static readonly IReadOnlyList<ShippedPackage> All = new[] { Library };
+    public static readonly ShippedPackage Maui = new(
+        "Bugsee.Maui", AllTfms, new[] { "BugseePlugin.Maui" });
+
+    public static readonly ShippedPackage Feedback = new(
+        "Bugsee.Feedback", AllTfms, new[] { "BugseePlugin" });
+
+    public static readonly ShippedPackage Logging = new(
+        "Bugsee.Extensions.Logging", new[] { "net8.0" }, new[] { "BugseePlugin.Extensions.Logging" });
+
+    public static readonly IReadOnlyList<ShippedPackage> All = new[] { Library, Maui, Feedback, Logging };
 
     public static ShippedPackage Get(string name) => All.First(p => p.Name == name);
 
