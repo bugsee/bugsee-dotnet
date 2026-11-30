@@ -23,6 +23,7 @@ namespace BugseePlugin.Internal.Facade.ViewHierarchy
         private readonly ISecureRegions _secure;
         private readonly IWalkClock _clock;
         private readonly ViewTreeLimits _limits;
+        private IReadOnlyCollection<string> _lastFaults = Array.Empty<string>();
 
         public ManagedTreeAssembler(IGeometryProbe probe, ISecureRegions secure, IWalkClock clock, ViewTreeLimits? limits = null)
         {
@@ -33,28 +34,41 @@ namespace BugseePlugin.Internal.Facade.ViewHierarchy
         }
 
         /// <summary>The names of the node members that threw during the last <see cref="Build"/> (names only, never what they said).</summary>
-        public IReadOnlyCollection<string> FaultedMembers => Array.Empty<string>();
+        public IReadOnlyCollection<string> FaultedMembers => _lastFaults;
 
         /// <summary>The payload JSON, or null when there is nothing to report. Lets a probe exception escape (the source answers null).</summary>
         public string? Build(IBugseeViewHierarchyProvider provider)
         {
             var started = _clock.NowMs;
-            var roots = provider.GetRoots();
+            var top = new Collected(null, null);
+            var walk = new Walk(top, started);
+            _lastFaults = walk.Faults;
+            IReadOnlyList<IBugseeViewNode>? roots;
+            try
+            {
+                roots = provider.GetRoots();
+            }
+            catch (Exception)
+            {
+                walk.Faults.Add("GetRoots");
+                return null;
+            }
             if (roots == null || roots.Count == 0)
             {
                 return null;
             }
 
             // Phase 1: collect.
-            var top = new Collected(null, null);
-            var walk = new Walk(top, started);
             var handles = new List<object>();
             var seen = new HashSet<object>(ReferenceEqualityComparer.Instance);
             var visited = 0;
             var stack = new Stack<(IBugseeViewNode Node, Collected Parent, int Depth)>();
             for (var i = roots.Count - 1; i >= 0; i--)
             {
-                stack.Push((roots[i], top, 1));
+                if (roots[i] != null)
+                {
+                    stack.Push((roots[i], top, 1));
+                }
             }
             while (stack.Count > 0)
             {
@@ -78,18 +92,27 @@ namespace BugseePlugin.Internal.Facade.ViewHierarchy
                     continue; // a cycle, or a node reachable twice: reported once
                 }
                 visited++;
-                if (!node.IsVisible || node.Opacity <= HiddenOpacity)
+                if (!walk.Read(node, static n => n.IsVisible, false, "IsVisible"))
                 {
                     continue;
                 }
-                var kind = node.Kind;
-                var handle = node.PlatformHandle;
+                var opacity = walk.Read(node, static n => n.Opacity, 0d, "Opacity");
+                if (!(opacity > HiddenOpacity) || opacity > double.MaxValue)
+                {
+                    continue; // hidden, or an opacity that is not a number
+                }
+                var kind = walk.Read(node, static n => n.Kind, (BugseeViewNodeKind)(-1), "Kind");
+                if (!Enum.IsDefined(typeof(BugseeViewNodeKind), kind))
+                {
+                    continue; // a node that cannot say what it is is dropped with its subtree
+                }
+                var handle = walk.Read(node, static n => n.PlatformHandle, null, "PlatformHandle");
                 if (handle == null && kind != BugseeViewNodeKind.Composite)
                 {
                     continue;
                 }
 
-                var c = new Collected(node, parent) { Kind = kind, Secure = IsSecure(node) };
+                var c = new Collected(node, parent) { Kind = kind, Secure = walk.Read(node, static n => n.IsSecureBoundary, true, "IsSecureBoundary") };
                 parent.Kids.Add(c);
                 if (handle != null)
                 {
@@ -101,20 +124,30 @@ namespace BugseePlugin.Internal.Facade.ViewHierarchy
                 {
                     continue; // a secure boundary is reported alone: its children are never even enumerated
                 }
-                var content = node.Content;
+                var content = walk.Read(node, static n => n.Content, BugseeViewContentKind.None, "Content");
                 if (content != BugseeViewContentKind.None && content != BugseeViewContentKind.Image)
                 {
                     continue; // content that is not made of views is a leaf: its inside is never walked
                 }
-                var children = node.Children.Select((n, index) => (n, index, z: n.ZIndex)).OrderBy(t => t.z).ThenBy(t => t.index).ToList();
+                var children = ReadChildren(node, walk);
+                if (children == null)
+                {
+                    walk.Truncate(c); // the children cannot be known: the node stays as a marked leaf
+                    continue;
+                }
                 for (var i = children.Count - 1; i >= 0; i--)
                 {
-                    stack.Push((children[i].n, c, depth + 1));
+                    stack.Push((children[i].Node, c, depth + 1));
                 }
             }
 
             // Phase 2: probe, one crossing.
             var results = handles.Count == 0 ? Array.Empty<ProbeResult>() : _probe.Probe(handles);
+            if (results == null || results.Length != handles.Count)
+            {
+                walk.Faults.Add("Probe");
+                return null; // a probe that does not answer for every handle cannot be trusted for any
+            }
 
             // Phase 3: assemble.
             var regions = ReadRegions();
@@ -130,14 +163,19 @@ namespace BugseePlugin.Internal.Facade.ViewHierarchy
 
             var root = new Emitted
             {
-                ClassName = ClassNameOf(provider.RootTypeName, null),
+                ClassName = ClassNameOf(ReadFact(provider, static p => p.RootTypeName, walk, "RootTypeName"), null),
                 Rect = Union(windows),
             };
             root.Options.Add(("kind", "root"));
-            root.Options.Add(("framework", provider.Framework));
-            if (provider.FrameworkVersion != null)
+            var framework = ReadFact(provider, static p => p.Framework, walk, "Framework");
+            if (framework != null && FrameworkShape.IsMatch(framework))
             {
-                root.Options.Add(("framework_version", provider.FrameworkVersion));
+                root.Options.Add(("framework", framework));
+            }
+            var version = ReadFact(provider, static p => p.FrameworkVersion, walk, "FrameworkVersion");
+            if (version != null && VersionShape.IsMatch(version))
+            {
+                root.Options.Add(("framework_version", version));
             }
             if (walk.Any)
             {
@@ -188,7 +226,7 @@ namespace BugseePlugin.Internal.Facade.ViewHierarchy
             {
                 if (Reserve(c, walk))
                 {
-                    EmitSecure(node, null, null, into);
+                    EmitSecure(node, null, null, walk, into);
                 }
                 return;
             }
@@ -229,7 +267,7 @@ namespace BugseePlugin.Internal.Facade.ViewHierarchy
                 }
                 if (secure)
                 {
-                    EmitSecure(node, rect, r.NativeClass, into);
+                    EmitSecure(node, rect, r.NativeClass, walk, into);
                     return;
                 }
 
@@ -241,7 +279,7 @@ namespace BugseePlugin.Internal.Facade.ViewHierarchy
                         ? Clip.Of(rect.Value)
                         : (r.ClipsChildren ? clip.Intersect(rect.Value) : clip);
                 }
-                if (r.NativeClass != null)
+                if (r.NativeClass != null && NativeClassShape.IsMatch(r.NativeClass))
                 {
                     e.Options.Add(("native_class", r.NativeClass));
                 }
@@ -272,45 +310,45 @@ namespace BugseePlugin.Internal.Facade.ViewHierarchy
                 e.Options.Insert(0, ("kind", "window"));
             }
 
-            var typeName = node.TypeName;
-            var baseName = node.BaseTypeName;
+            var typeName = walk.Read(node, static n => n.TypeName, null, "TypeName");
+            var baseName = walk.Read(node, static n => n.BaseTypeName, null, "BaseTypeName");
             e.ClassName = ClassNameOf(typeName, baseName);
             if (baseName != null && ClassNameShape.IsMatch(baseName) && baseName.Length <= 120 && !string.Equals(baseName, e.ClassName, StringComparison.Ordinal))
             {
                 e.BaseClassName = baseName;
             }
 
-            var opacity = node.Opacity;
+            var opacity = walk.Read(node, static n => n.Opacity, 1d, "Opacity");
             if (opacity < 1)
             {
                 e.Options.Add(("alpha", Math.Round(opacity, 3)));
             }
-            if (!node.IsEnabled)
+            if (!walk.Read(node, static n => n.IsEnabled, true, "IsEnabled"))
             {
                 e.Options.Add(("enabled", false));
             }
-            if (node.InputTransparent)
+            if (walk.Read(node, static n => n.InputTransparent, false, "InputTransparent"))
             {
                 e.Options.Add(("input_transparent", true));
             }
-            var z = node.ZIndex;
+            var z = walk.Read(node, static n => n.ZIndex, 0, "ZIndex");
             if (z != 0)
             {
                 e.Options.Add(("z_index", z));
             }
-            var content = ContentKindName(node.Content);
+            var content = ContentKindName(walk.Read(node, static n => n.Content, BugseeViewContentKind.None, "Content"));
             if (content != null)
             {
                 e.Options.Add(("content_kind", content));
             }
             if (!regions.Intersects(nodeRect))
             {
-                var automation = CleanAutomationId(node.AutomationId);
+                var automation = CleanAutomationId(walk.Read(node, static n => n.AutomationId, null, "AutomationId"));
                 if (automation != null)
                 {
                     e.Options.Add(("automation_id", automation));
                 }
-                var name = CleanName(node.StyleId);
+                var name = CleanName(walk.Read(node, static n => n.StyleId, null, "StyleId"));
                 if (name != null)
                 {
                     e.Options.Add(("name", name));
@@ -335,29 +373,20 @@ namespace BugseePlugin.Internal.Facade.ViewHierarchy
 
         private bool OutOfTime(Walk walk) => _clock.NowMs - walk.Started > _limits.TimeBudgetMs;
 
-        private void EmitSecure(IBugseeViewNode node, Rect? rect, string? nativeClass, List<Emitted> into)
+        private void EmitSecure(IBugseeViewNode node, Rect? rect, string? nativeClass, Walk walk, List<Emitted> into)
         {
             // A secure boundary is one node: class, bounds, the flag. No identifiers, no other options, nothing below.
-            var e = new Emitted { Rect = rect, ClassName = ClassNameOf(node.TypeName, node.BaseTypeName) };
-            if (nativeClass != null)
+            var e = new Emitted
+            {
+                Rect = rect,
+                ClassName = ClassNameOf(walk.Read(node, static n => n.TypeName, null, "TypeName"), walk.Read(node, static n => n.BaseTypeName, null, "BaseTypeName")),
+            };
+            if (nativeClass != null && NativeClassShape.IsMatch(nativeClass))
             {
                 e.Options.Add(("native_class", nativeClass));
             }
             e.Options.Add(("secure", true));
             into.Add(e);
-        }
-
-        /// <summary>Fail closed: a secure check that throws means secure (more redaction).</summary>
-        private static bool IsSecure(IBugseeViewNode node)
-        {
-            try
-            {
-                return node.IsSecureBoundary;
-            }
-            catch (Exception)
-            {
-                return true;
-            }
         }
 
         private Regions ReadRegions()
@@ -369,6 +398,50 @@ namespace BugseePlugin.Internal.Facade.ViewHierarchy
             catch (Exception)
             {
                 return new Regions(null, true); // fail closed: treat every node as intersecting
+            }
+        }
+
+        private static readonly Regex FrameworkShape = new Regex("^[A-Za-z][A-Za-z0-9_.-]{0,31}$", RegexOptions.Compiled | RegexOptions.CultureInvariant);
+        private static readonly Regex VersionShape = new Regex("^[A-Za-z0-9][A-Za-z0-9_.+-]{0,39}$", RegexOptions.Compiled | RegexOptions.CultureInvariant);
+        private static readonly Regex NativeClassShape = new Regex("^[A-Za-z_$][A-Za-z0-9_.$+]{0,199}$", RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
+        private static string? ReadFact(IBugseeViewHierarchyProvider provider, Func<IBugseeViewHierarchyProvider, string?> get, Walk walk, string member)
+        {
+            try
+            {
+                return get(provider);
+            }
+            catch (Exception)
+            {
+                walk.Faults.Add(member);
+                return null;
+            }
+        }
+
+        /// <summary>The children back to front by z-index (stable), nulls skipped; null when the child list cannot be read.</summary>
+        private static List<(IBugseeViewNode Node, int Index, int Z)>? ReadChildren(IBugseeViewNode node, Walk walk)
+        {
+            try
+            {
+                var list = node.Children;
+                var result = new List<(IBugseeViewNode Node, int Index, int Z)>();
+                if (list != null)
+                {
+                    var index = 0;
+                    foreach (var child in list)
+                    {
+                        if (child != null)
+                        {
+                            result.Add((child, index++, walk.Read(child, static n => n.ZIndex, 0, "ZIndex")));
+                        }
+                    }
+                }
+                return result.OrderBy(t => t.Z).ThenBy(t => t.Index).ToList();
+            }
+            catch (Exception)
+            {
+                walk.Faults.Add("Children");
+                return null;
             }
         }
 
@@ -608,6 +681,21 @@ namespace BugseePlugin.Internal.Facade.ViewHierarchy
 
             public Collected Top { get; }
             public double Started { get; }
+            public HashSet<string> Faults { get; } = new HashSet<string>(StringComparer.Ordinal);
+
+            /// <summary>Reads one node member under its own guard: a throw is recorded by NAME and the safe fallback is used.</summary>
+            public T Read<T>(IBugseeViewNode node, Func<IBugseeViewNode, T> get, T fallback, string member)
+            {
+                try
+                {
+                    return get(node);
+                }
+                catch (Exception)
+                {
+                    Faults.Add(member);
+                    return fallback;
+                }
+            }
             public bool Any { get; private set; }
             public bool Stopped { get; set; }
             public int Emitted { get; set; }

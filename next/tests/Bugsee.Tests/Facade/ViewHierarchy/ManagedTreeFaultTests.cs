@@ -202,6 +202,35 @@ public class ManagedTreeFaultTests
         Assert.Null(h.Run(WalkHarness.Window(new FakeNode("A"))));
     }
 
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(1)]
+    public void AProbeThatAnswersForTooFewOrTooManyHandlesIsNotTrustedEvenIfEveryResultLooksFine(int delta)
+    {
+        var h = new WalkHarness();
+        h.Probe.Override = handles => Enumerable.Range(0, handles.Count + delta)
+            .Select(_ => new ProbeResult(true, true, true, 0, 0, 100, 100, 1f, false, false, false, null)).ToArray();
+        Assert.Null(h.Run(WalkHarness.Window(new FakeNode("A"))));
+    }
+
+    [Fact]
+    public void ASecureNodesNativeClassIsFilteredLikeAnyOther()
+    {
+        var h = new WalkHarness();
+        var n = Kids(h.Run(WalkHarness.Window(new FakeNode("S") { Secure = true, NativeClassValue = "has space <x>" }))).Single();
+        Assert.Equal("True", Opt(n, "secure"));
+        Assert.Null(Opt(n, "native_class"));
+    }
+
+    [Fact]
+    public void ANullChildIsNotEvenCountedAsAFault()
+    {
+        var assembler = new ManagedTreeAssembler(new FakeProbe(), new FakeSecure(), new FakeClock());
+        var parent = new FakeNode("P") { ChildrenOverride = () => new IBugseeViewNode[] { null!, new FakeNode("Ok") } };
+        Assert.NotNull(assembler.Build(new FakeProvider(WalkHarness.Window(parent))));
+        Assert.Empty(assembler.FaultedMembers);
+    }
+
     [Fact]
     public void TheFaultedMembersAreReportedForTheDeveloperByNameOnly()
     {
