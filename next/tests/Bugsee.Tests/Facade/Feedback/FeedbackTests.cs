@@ -244,6 +244,28 @@ public class FeedbackTests
     }
 
     [Fact]
+    public void AGreetingThatWasClearedIsAppliedAsAClearToALaterExtension()
+    {
+        var hub = new FeedbackHub();
+        hub.SetGreeting("x");
+        hub.SetGreeting(null);
+        var ext = new FakeFeedbackExtension();
+        hub.Register(ext);
+        Assert.Equal(new[] { "SetGreeting null", "SetListener hub" }, ext.Calls);
+    }
+
+    [Fact]
+    public void TheHubItselfContainsAnExtensionThatThrows()
+    {
+        using var log = FacadeDiagnostics.Capture();
+        var hub = new FeedbackHub();
+        hub.Register(new FakeFeedbackExtension { Throw = true });
+        Assert.True(hub.Show());
+        hub.SetGreeting("x");
+        Assert.All(log.Messages, m => Assert.DoesNotContain("SECRET", m));
+    }
+
+    [Fact]
     public void RegistrationNeverThrowsEvenIfTheExtensionDoes()
     {
         var hub = new FeedbackHub();

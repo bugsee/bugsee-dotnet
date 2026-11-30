@@ -1,43 +1,156 @@
 using System;
 using System.Collections.Generic;
+using BugseePlugin.Internal.Facade.Core;
 
 namespace BugseePlugin.Internal.Facade.Feedback
 {
     /// <summary>
     /// Keeps what the app set (greeting, handler) and the registered feedback extension, and joins them in any order: a value set
-    /// before the package registers is applied when it does. One hub per facade runtime. (Stub.)
+    /// before the package registers is applied when it does. One hub per facade runtime. It is the ONLY listener the native
+    /// extension ever gets (the native slot is single), so the app's handler and the package's sent-message event share it.
+    /// No lock is held while the extension or an app callback runs.
     /// </summary>
     internal sealed class FeedbackHub : IFeedbackListener
     {
-        public IFeedbackExtension? Extension => null;
+        private readonly object _gate = new object();
+        private IFeedbackExtension? _extension;
+        private string? _greeting;
+        private bool _greetingSet;
+        private BugseeNewFeedbackMessagesHandler? _handler;
+
+        public IFeedbackExtension? Extension
+        {
+            get
+            {
+                lock (_gate)
+                {
+                    return _extension;
+                }
+            }
+        }
 
         /// <summary>Raised for every message the user sent; subscribers are contained.</summary>
-        public event Action<string>? MessageSent
-        {
-            add { }
-            remove { }
-        }
+        public event Action<string>? MessageSent;
 
+        /// <summary>The package calls this when it can reach the native extension. Null unregisters. Never throws.</summary>
         public void Register(IFeedbackExtension? extension)
         {
+            IFeedbackExtension? previous;
+            string? greeting;
+            bool greetingSet;
+            lock (_gate)
+            {
+                previous = _extension;
+                _extension = extension;
+                greeting = _greeting;
+                greetingSet = _greetingSet;
+            }
+
+            if (previous != null && !ReferenceEquals(previous, extension))
+            {
+                Guard.Run(() => previous.SetListener(null), "Feedback extension");
+            }
+            if (extension != null)
+            {
+                if (greetingSet)
+                {
+                    Guard.Run(() => extension.SetGreeting(greeting), "Feedback extension");
+                }
+                Guard.Run(() => extension.SetListener(this), "Feedback extension");
+            }
         }
 
-        public bool Show() => false;
+        /// <summary>Presents the chat. False when no extension is registered.</summary>
+        public bool Show()
+        {
+            var extension = Extension;
+            if (extension == null)
+            {
+                return false;
+            }
+            Guard.Run(() => extension.Show(), "Feedback extension");
+            return true;
+        }
 
         public void SetGreeting(string? greeting)
         {
+            IFeedbackExtension? extension;
+            lock (_gate)
+            {
+                _greeting = greeting;
+                _greetingSet = true;
+                extension = _extension;
+            }
+            if (extension != null)
+            {
+                Guard.Run(() => extension.SetGreeting(greeting), "Feedback extension");
+            }
         }
 
         public void SetHandler(BugseeNewFeedbackMessagesHandler? handler)
         {
+            lock (_gate)
+            {
+                _handler = handler;
+            }
         }
 
         public void OnMessagesReceived(IReadOnlyList<string?>? messages)
         {
+            if (messages == null)
+            {
+                return;
+            }
+            BugseeNewFeedbackMessagesHandler? handler;
+            lock (_gate)
+            {
+                handler = _handler;
+            }
+            if (handler == null)
+            {
+                return;
+            }
+
+            var copy = new List<string>(messages.Count);
+            foreach (var m in messages)
+            {
+                if (m != null)
+                {
+                    copy.Add(m);
+                }
+            }
+            if (copy.Count == 0)
+            {
+                return;
+            }
+            var array = copy.ToArray();
+            Guard.Callback(() =>
+            {
+                handler(array);
+                return true;
+            }, false, "SetNewFeedbackMessagesHandler");
         }
 
         public void OnMessageSent(string? message)
         {
+            if (message == null)
+            {
+                return;
+            }
+            var subscribers = MessageSent;
+            if (subscribers == null)
+            {
+                return;
+            }
+            foreach (var subscriber in subscribers.GetInvocationList())
+            {
+                var one = (Action<string>)subscriber;
+                Guard.Callback(() =>
+                {
+                    one(message);
+                    return true;
+                }, false, "feedback message sent");
+            }
         }
     }
 }

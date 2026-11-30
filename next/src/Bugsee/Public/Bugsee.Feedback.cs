@@ -1,3 +1,5 @@
+using BugseePlugin.Internal.Facade.Core;
+
 namespace BugseePlugin
 {
     public static partial class Bugsee
@@ -7,22 +9,41 @@ namespace BugseePlugin
         /// warning says so.
         /// </summary>
         /// <remarks>Without a native SDK: does nothing (one debug warning per process). Never throws.</remarks>
-        public static void ShowFeedbackUI()
+        public static void ShowFeedbackUI() => Guard.Run(() =>
         {
-        }
+            var runtime = FacadeRuntime.Current;
+            if (!runtime.IsSupported)
+            {
+                runtime.NoteDropped(nameof(ShowFeedbackUI));
+                return;
+            }
+            if (!runtime.Feedback.Show())
+            {
+                FacadeDiagnostics.WarnOnce(
+                    "feedback-package-missing",
+                    nameof(ShowFeedbackUI) + ": the Bugsee.Feedback package is not installed or has not registered, so nothing was shown. "
+                    + "Add the package; if your app never touches its types otherwise, call BugseeFeedback.Register().");
+            }
+        });
 
         /// <summary>Replaces the greeting shown at the top of an empty feedback conversation. Null restores the default.</summary>
         /// <param name="message">The greeting, or null.</param>
         /// <remarks>Kept and applied when the feedback package registers, if that happens later. Without a native SDK: kept, never shown. Never throws.</remarks>
-        public static void SetFeedbackGreetingMessage(string? message)
+        public static void SetFeedbackGreetingMessage(string? message) => Guard.Run(() =>
         {
-        }
+            var runtime = FacadeRuntime.Current;
+            runtime.Feedback.SetGreeting(message);
+            runtime.NoteDropped(nameof(SetFeedbackGreetingMessage));
+        });
 
         /// <summary>Registers the handler called when new messages arrive in the feedback chat. Null removes it.</summary>
         /// <param name="handler">The handler, or null.</param>
         /// <remarks>Kept and applied when the feedback package registers, if that happens later. Without a native SDK: kept, never invoked. Never throws.</remarks>
-        public static void SetNewFeedbackMessagesHandler(BugseeNewFeedbackMessagesHandler? handler)
+        public static void SetNewFeedbackMessagesHandler(BugseeNewFeedbackMessagesHandler? handler) => Guard.Run(() =>
         {
-        }
+            var runtime = FacadeRuntime.Current;
+            runtime.Feedback.SetHandler(handler);
+            runtime.NoteDropped(nameof(SetNewFeedbackMessagesHandler));
+        });
     }
 }
