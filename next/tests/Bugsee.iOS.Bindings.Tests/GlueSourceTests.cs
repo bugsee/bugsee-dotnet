@@ -134,11 +134,46 @@ public class GlueSourceTests
     {
         foreach (var (path, text) in ObjcSource.AllGlue())
         {
-            Assert.DoesNotMatch(@"dispatch_sync|dispatch_barrier_sync|dispatch_group_wait|dispatch_semaphore_wait", text);
-            Assert.DoesNotMatch(@"waitUntilDone:\s*(YES|1|true)", text);
-            Assert.DoesNotMatch(@"NSLock|@synchronized|pthread_mutex", text); // nothing here may block a hop either
-            _ = path;
+            // The only wait that exists is the bounded appearance hop (next test); it is removed from the text before the scan.
+            var scan = path.EndsWith("BGSNetBridge.m", StringComparison.Ordinal) ? WithoutTheBoundedHop(text) : text;
+            Assert.DoesNotMatch(@"dispatch_sync|dispatch_barrier_sync|dispatch_group_wait|dispatch_semaphore_wait", scan);
+            Assert.DoesNotMatch(@"waitUntilDone:\s*(YES|1|true)", scan);
+            Assert.DoesNotMatch(@"NSLock|@synchronized|pthread_mutex", scan); // nothing here may block a hop either
         }
+    }
+
+    private static string WithoutTheBoundedHop(string text)
+    {
+        var m = Regex.Match(text, @"static BOOL BGSNetRunOnMainBounded\([^)]*\)\s*\{");
+        if (!m.Success) return text;
+        var body = ObjcSource.Body(text, @"static BOOL BGSNetRunOnMainBounded\([^)]*\)");
+        return text.Remove(m.Index, m.Length + body.Length + 1);
+    }
+
+    [Fact]
+    public void TheAppearanceHopIsInlineOnMainAndOtherwiseBoundedNeverForever()
+    {
+        var text = Bridge();
+        var body = Regex.Replace(ObjcSource.Body(text, @"static BOOL BGSNetRunOnMainBounded\([^)]*\)"), @"\s+", " ");
+        Assert.Contains("[NSThread isMainThread]", body);
+        Assert.Contains("dispatch_async(dispatch_get_main_queue()", body);
+        Assert.Contains("dispatch_semaphore_wait(", body);
+        Assert.DoesNotContain("DISPATCH_TIME_FOREVER", text);
+        Assert.DoesNotContain("dispatch_sync", text);
+        // a wait inside the hop is always a timed one
+        Assert.Matches(@"dispatch_semaphore_wait\(\w+, dispatch_time\(DISPATCH_TIME_NOW,", body);
+        // both accessors use it, and nothing else does
+        Assert.Contains("BGSNetRunOnMainBounded(", ObjcSource.Body(text, @"\+\s*\(BOOL\)setAppearanceValue:"));
+        Assert.Contains("BGSNetRunOnMainBounded(", ObjcSource.Body(text, @"\+\s*\(nullable id\)appearanceValueForName:|\+\s*\(id\)appearanceValueForName:"));
+        Assert.Equal(3, Regex.Matches(text, @"BGSNetRunOnMainBounded\(").Count); // the definition and the two accessors
+    }
+
+    [Fact]
+    public void AppearanceNamesAreRestrictedToReportAndFeedbackAndNeverFormatAnError()
+    {
+        var body = ObjcSource.Body(Bridge(), @"static BOOL BGSNetThemeNameAllowed\([^)]*\)");
+        Assert.Contains("hasPrefix:@\"report\"", body);
+        Assert.Contains("hasPrefix:@\"feedback\"", body);
     }
 
     [Fact]
@@ -154,6 +189,11 @@ public class GlueSourceTests
     [InlineData(@"\+\s*\(void\)stop:", @"\[Bugsee stop:")]
     [InlineData(@"\+\s*\(void\)showReportDialogWithSummary:", @"\[Bugsee showReportDialog")]
     [InlineData(@"\+\s*\(void\)deleteCollectedDataIncludingIntermediate:", @"\[Bugsee deleteCollectedDataOnDevice:")]
+    [InlineData(@"\+\s*\(void\)relaunchWithOptions:", @"\[Bugsee relaunchWithOptions:")]
+    [InlineData(@"\+\s*\(void\)captureViewHierarchy", @"\[Bugsee captureViewHierarchy\]")]
+    [InlineData(@"\+\s*\(void\)addSecureView:", @"\[Bugsee addSecureView:")]
+    [InlineData(@"\+\s*\(void\)removeSecureView:", @"\[Bugsee removeSecureView:")]
+    [InlineData(@"\+\s*\(void\)addSecureWebView:", @"\[Bugsee addSecureWebView:")]
     public void EveryEntryPointThatStartsTheSdkOrTouchesUiKitGoesThroughTheHop(string method, string sdkCall)
     {
         Assert.True(SdkCallIsInsideTheHopBlock(Method(method), sdkCall), "the SDK call must be inside the main-thread hop block");

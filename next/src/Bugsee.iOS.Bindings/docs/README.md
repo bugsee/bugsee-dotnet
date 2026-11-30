@@ -86,12 +86,13 @@ itself is unobserved.
 3. **Launch helper** builds the launch dictionary: `wrapper_info = {type: "DOTNET", version, build}` and, **only
    when the caller supplies one**, `capture.crash-signals` (via the SDK's exported key symbol). No default mask is
    chosen here. See "Open questions".
-4. **Main-thread hop** for `launch`, `stop`, `showReportDialog`, `deleteCollectedDataOnDevice` and the `vh` data request's delegate call: inline on main,
-   `dispatch_async` otherwise. There is no synchronous dispatch to main anywhere in the glue (the SDK does one itself
-   when launched off main). Public setters that must stay ordered with a later returning call (workbook 5.6) are
-   plain calls to the lock-only SDK setters; no UIKit-touching ordered setter is bound yet, so there is no
-   synchronous hop to write. If one is added (appearance, spans), it must run the call on the calling thread when
-   that is main and otherwise be reviewed as its own deadlock risk.
+4. **Main-thread hop** for `launch`, `relaunch`, `stop`, `showReportDialog`, `deleteCollectedDataOnDevice`, `captureViewHierarchy`, the secure-view calls and
+   the `vh` data request's delegate call: inline on main, `dispatch_async` otherwise. There is no synchronous dispatch to main (the SDK does one itself
+   when launched off main), with ONE exemption: appearance (`setAppearanceValue:forName:`, `appearanceValueForName:`, facade group 2) must be synchronous so a
+   set followed by a get agrees (workbook 5.6.2a). It runs inline on main and otherwise queues to main and waits with a BOUNDED wait
+   (`mainSyncTimeoutSeconds`, default 2 s, never forever), so a main thread that is itself waiting for the caller cannot deadlock it; on timeout the call
+   returns NO/nil and the queued set still lands. A test pins that this is the only wait in the glue. Public setters that must stay ordered with a later
+   returning call (workbook 5.6) are plain calls to the lock-only SDK setters.
 5. **No logs, no error text** (workbook 1.6): the glue has no `NSLog`, formats no `NSError` or exception text, and a
    test scans it for both.
 
