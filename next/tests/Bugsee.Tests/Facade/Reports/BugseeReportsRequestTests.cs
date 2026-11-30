@@ -394,7 +394,7 @@ public class BugseeReportsCreateTests
             Assert.Equal("hello", System.Text.Encoding.UTF8.GetString(kept[0].Data!));
             Assert.Equal(path, kept[1].Path);
             Assert.Equal("f.bin", kept[1].FileName);
-            Assert.Contains(log.Messages, m => m.Contains("attachments"));
+            Assert.Contains(log.Messages, m => m.Contains("5 attachment(s)"));
             Assert.All(log.Messages, m => Assert.DoesNotContain("too-big", m));
         }
         finally
