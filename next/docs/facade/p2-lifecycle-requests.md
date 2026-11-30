@@ -14,3 +14,6 @@ Nothing here was changed by P2; these are files owned by others.
 
 1. README decisions table lines (see the end of \`p2-lifecycle.md\`).
 2. \`FacadeSweep\` cannot sweep \`WaitUntilLaunchedAsync\` against a working Android fake (it would wait forever by design); P2 sweeps only neutral and throwing seams.
+3. Delegates: \`PublicDocumentationTests\` and the nullability rule of \`DesignRuleTests\` fail for ANY public delegate (the generated ctor, Invoke, BeginInvoke, EndInvoke
+   have no XML doc and no nullable annotation). Please skip compiler-generated delegate members in those guards; then P2 (and others) can restore the old named delegates
+   \`BugseeLifecycleEventHandler\` and \`BugseeLaunchContextProviderHandler\` for exact source compatibility. Until then P2 uses \`Action<BugseeLifecycleEventType>\` and \`Func<object>\`.

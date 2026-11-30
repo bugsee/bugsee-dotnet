@@ -98,12 +98,4 @@ namespace BugseePlugin
         /// <summary>The report id the event advertises, for the report events that carry one. An advertised id is not proof that a report exists.</summary>
         public string? ReportId { get; }
     }
-
-    /// <summary>A handler of lifecycle events (the previous SDK's form, see <c>Bugsee.SetLifecycleEventHandler</c>).</summary>
-    /// <param name="eventType">The kind of event.</param>
-    public delegate void BugseeLifecycleEventHandler(BugseeLifecycleEventType eventType);
-
-    /// <summary>Supplies an Android context for the obsolete context-provider launch.</summary>
-    /// <returns>The context object (ignored; the application context is used).</returns>
-    public delegate object BugseeLaunchContextProviderHandler();
 }

@@ -46,7 +46,7 @@ namespace BugseePlugin.Internal.Facade.Lifecycle
         private bool _holdReleasing;
         private EventHandler<BugseeStatusChangedEventArgs>[] _statusHandlers = NoStatusHandlers;
         private EventHandler<BugseeLifecycleEventArgs>[] _eventHandlers = NoEventHandlers;
-        private BugseeLifecycleEventHandler? _oldHandler;
+        private Action<BugseeLifecycleEventType>? _oldHandler;
         private readonly List<Waiter> _waiters = new List<Waiter>();
 
         public LifecycleController(
@@ -121,7 +121,7 @@ namespace BugseePlugin.Internal.Facade.Lifecycle
             }
         }
 
-        public void SetLifecycleHandler(BugseeLifecycleEventHandler? handler)
+        public void SetLifecycleHandler(Action<BugseeLifecycleEventType>? handler)
         {
             lock (_gate)
             {
@@ -202,7 +202,7 @@ namespace BugseePlugin.Internal.Facade.Lifecycle
             (SdkStatus Before, SdkStatus After)? change = null;
             EventHandler<BugseeStatusChangedEventArgs>[] statusHandlers;
             EventHandler<BugseeLifecycleEventArgs>[] eventHandlers;
-            BugseeLifecycleEventHandler? oldHandler;
+            Action<BugseeLifecycleEventType>? oldHandler;
 
             lock (_gate)
             {

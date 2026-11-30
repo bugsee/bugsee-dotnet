@@ -69,7 +69,6 @@ BugseePlugin.BugseeIssueType
 BugseePlugin.BugseeIssueType.Bug = 1 -> BugseePlugin.BugseeIssueType
 BugseePlugin.BugseeIssueType.Crash = 3 -> BugseePlugin.BugseeIssueType
 BugseePlugin.BugseeIssueType.Error = 2 -> BugseePlugin.BugseeIssueType
-BugseePlugin.BugseeLaunchContextProviderHandler
 BugseePlugin.BugseeLaunchOptions
 BugseePlugin.BugseeLaunchOptions.CaptureBreadcrumbs.get -> bool
 BugseePlugin.BugseeLaunchOptions.CaptureBreadcrumbs.set -> void
@@ -137,7 +136,6 @@ BugseePlugin.BugseeLifecycleEventArgs
 BugseePlugin.BugseeLifecycleEventArgs.Name.get -> string!
 BugseePlugin.BugseeLifecycleEventArgs.ReportId.get -> string?
 BugseePlugin.BugseeLifecycleEventArgs.Type.get -> BugseePlugin.BugseeLifecycleEventType
-BugseePlugin.BugseeLifecycleEventHandler
 BugseePlugin.BugseeLifecycleEventType
 BugseePlugin.BugseeLifecycleEventType.AfterFeedbackShown = 11 -> BugseePlugin.BugseeLifecycleEventType
 BugseePlugin.BugseeLifecycleEventType.AfterReportAssembled = 13 -> BugseePlugin.BugseeLifecycleEventType
@@ -197,13 +195,13 @@ BugseePlugin.IBugsee.GetHostLaunchOptions() -> System.Collections.Generic.IReadO
 BugseePlugin.IBugsee.GetLaunchOptions() -> System.Collections.Generic.IReadOnlyDictionary<string!, object!>!
 BugseePlugin.IBugsee.IsLaunched.get -> bool
 BugseePlugin.IBugsee.IsSupported.get -> bool
-BugseePlugin.IBugsee.Launch(BugseePlugin.BugseeLaunchContextProviderHandler! contextProvider, string! appToken, BugseePlugin.IBugseeLaunchOptions? options = null) -> void
+BugseePlugin.IBugsee.Launch(System.Func<object!>! contextProvider, string! appToken, BugseePlugin.IBugseeLaunchOptions? options = null) -> void
 BugseePlugin.IBugsee.Launch(string! appToken, BugseePlugin.BugseeLaunchOptions? options = null) -> void
 BugseePlugin.IBugsee.LaunchAsync(string! appToken, BugseePlugin.BugseeLaunchOptions? options = null) -> System.Threading.Tasks.Task<BugseePlugin.LaunchResult>!
 BugseePlugin.IBugsee.LifecycleEvent -> System.EventHandler<BugseePlugin.BugseeLifecycleEventArgs!>?
 BugseePlugin.IBugsee.Relaunch(BugseePlugin.BugseeLaunchOptions? options) -> void
 BugseePlugin.IBugsee.RelaunchAsync(BugseePlugin.BugseeLaunchOptions? options = null) -> System.Threading.Tasks.Task<BugseePlugin.LaunchResult>!
-BugseePlugin.IBugsee.SetLifecycleEventHandler(BugseePlugin.BugseeLifecycleEventHandler? handler) -> void
+BugseePlugin.IBugsee.SetLifecycleEventHandler(System.Action<BugseePlugin.BugseeLifecycleEventType>? handler) -> void
 BugseePlugin.IBugsee.Status.get -> BugseePlugin.BugseeStatus
 BugseePlugin.IBugsee.StatusChanged -> System.EventHandler<BugseePlugin.BugseeStatusChangedEventArgs!>?
 BugseePlugin.IBugsee.Stop() -> System.Threading.Tasks.Task!
@@ -285,13 +283,13 @@ static BugseePlugin.Bugsee.GetInstance() -> BugseePlugin.IBugsee!
 static BugseePlugin.Bugsee.GetLaunchOptions() -> System.Collections.Generic.IReadOnlyDictionary<string!, object!>!
 static BugseePlugin.Bugsee.IsLaunched.get -> bool
 static BugseePlugin.Bugsee.IsSupported.get -> bool
-static BugseePlugin.Bugsee.Launch(BugseePlugin.BugseeLaunchContextProviderHandler! contextProvider, string! appToken, BugseePlugin.IBugseeLaunchOptions? options = null) -> void
+static BugseePlugin.Bugsee.Launch(System.Func<object!>! contextProvider, string! appToken, BugseePlugin.IBugseeLaunchOptions? options = null) -> void
 static BugseePlugin.Bugsee.Launch(string! appToken, BugseePlugin.BugseeLaunchOptions? options = null) -> void
 static BugseePlugin.Bugsee.LaunchAsync(string! appToken, BugseePlugin.BugseeLaunchOptions? options = null) -> System.Threading.Tasks.Task<BugseePlugin.LaunchResult>!
 static BugseePlugin.Bugsee.LifecycleEvent -> System.EventHandler<BugseePlugin.BugseeLifecycleEventArgs!>?
 static BugseePlugin.Bugsee.Relaunch(BugseePlugin.BugseeLaunchOptions? options) -> void
 static BugseePlugin.Bugsee.RelaunchAsync(BugseePlugin.BugseeLaunchOptions? options = null) -> System.Threading.Tasks.Task<BugseePlugin.LaunchResult>!
-static BugseePlugin.Bugsee.SetLifecycleEventHandler(BugseePlugin.BugseeLifecycleEventHandler? handler) -> void
+static BugseePlugin.Bugsee.SetLifecycleEventHandler(System.Action<BugseePlugin.BugseeLifecycleEventType>? handler) -> void
 static BugseePlugin.Bugsee.Status.get -> BugseePlugin.BugseeStatus
 static BugseePlugin.Bugsee.StatusChanged -> System.EventHandler<BugseePlugin.BugseeStatusChangedEventArgs!>?
 static BugseePlugin.Bugsee.Stop() -> System.Threading.Tasks.Task!

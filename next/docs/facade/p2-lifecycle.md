@@ -9,13 +9,13 @@ the seam is the neutral one, so on a device `LaunchAsync` returns `LaunchResult.
 | Member | Notes |
 |---|---|
 | `Task<LaunchResult> LaunchAsync(string appToken, BugseeLaunchOptions? options = null)` | Native call inline on the caller's thread; completes on an SDK thread. Never faults. |
-| `void Launch(string, BugseeLaunchOptions? = null)`, `[Obsolete] Launch(BugseeLaunchContextProviderHandler, string, IBugseeLaunchOptions? = null)` | Fire and forget; the provider is never called. A non-`BugseeLaunchOptions` implementation is ignored with a warning. |
+| `void Launch(string, BugseeLaunchOptions? = null)`, `[Obsolete] Launch(Func<object>, string, IBugseeLaunchOptions? = null)` | Fire and forget; the provider is never called. A non-`BugseeLaunchOptions` implementation is ignored with a warning. |
 | `enum LaunchResult { Launched, AlreadyRunning, Deferred, StopInProgress, InvalidToken, Refused, Unsupported }` | Order of checks: platform, seam started, token, option plan (invalid endpoint or crash mask gives `Refused`), in-flight launch, stop in progress, status (Launching/Launched give `AlreadyRunning`). The native answer "accepted" is `Launched` when the status is Launching or Launched, else `Deferred`; a native "no", a throw or the 30 s deadline is `Refused`. |
 | `Task Stop()` | Completes at once when not running; concurrent stops share one native call; 10 s deadline. After the native completion the status is settled to `Stopped` (a late `Stopping` event is ignored until the next `Launching`/`Launched`). |
 | `RelaunchAsync(BugseeLaunchOptions? = null)`, `Relaunch(BugseeLaunchOptions?)` | Managed `Stop` then `LaunchAsync` with the token of the last accepted launch, on both platforms (plan open question 5 decided: one behaviour, no second glue launch path). `null` options reuse the previous options object. No accepted launch before: `InvalidToken`. |
 | `BugseeStatus Status`, `bool IsLaunched`, `event StatusChanged` | From native lifecycle events plus a one-time native seed (no change event for the seed). Raised on SDK threads. |
 | `Task<bool> WaitUntilLaunchedAsync(TimeSpan? timeout = null, CancellationToken = default)` | False on timeout, cancellation (the task is never canceled) and without a native SDK; zero or negative timeout is a status check. |
-| `event LifecycleEvent` (`BugseeLifecycleEventArgs`: `Name`, `Type`, `ReportId?`), `SetLifecycleEventHandler(BugseeLifecycleEventHandler?)` | Unknown names are forwarded with `Type = Unknown` and their name. Mapping by explicit table, so the obsolete `Started/Resumed/Paused` are never produced. A throwing handler never stops the others and never puts its message anywhere. |
+| `event LifecycleEvent` (`BugseeLifecycleEventArgs`: `Name`, `Type`, `ReportId?`), `SetLifecycleEventHandler(Action<BugseeLifecycleEventType>?)` | Unknown names are forwarded with `Type = Unknown` and their name. Mapping by explicit table, so the obsolete `Started/Resumed/Paused` are never produced. A throwing handler never stops the others and never puts its message anywhere. |
 | `DeleteCollectedDataOnDevice()` (= `(true, false)`), `DeleteCollectedDataOnDevice(bool includingIntermediate, bool includingBundles = false)` | False at once with no native call while the SDK runs (Launching, Launched, Stopping, launch or stop in flight); 1.5 s cap. |
 | `GetLaunchOptions()`, `GetHostLaunchOptions()` | Read-only copies, hidden keys (`$$ENDPOINT`, `$$WRAPPER`, `$$DEBUG`, `wrapper_info`) removed, null values dropped. |
 | `BugseeVersionInfo Version` | Wrapper version from the assembly (build metadata dropped), native version/build from the seam; "unknown" where unavailable. |
@@ -37,6 +37,10 @@ SDK key with `SetCustomOption` (gated per platform: unknown and other-platform k
 The table property to key is `LaunchOptionMap` (checked by reflection and against the pinned option manifests). Enum-valued options cross as the
 native integer value; **phase (b) must convert** (Android `FrameRate.fromIntValue`, `VideoQuality`, `IssueSeverity`, `LogLevel.fromRawValue`; iOS NSNumber).
 Whether iOS accepts an integer for an enum key is unverified.
+
+Named delegates: the previous SDK's \`BugseeLifecycleEventHandler\` and \`BugseeLaunchContextProviderHandler\` are NOT public here: the G0 guards (documentation and
+nullability of the compiler-generated delegate members) cannot be satisfied by any delegate type, so the members take \`Action<BugseeLifecycleEventType>\` and
+\`Func<object>\`. Lambdas and method groups compile unchanged; only code that declares a variable of the old delegate type breaks. See the requests file.
 
 ## Crash signals and the reserved crash-handler strategy
 

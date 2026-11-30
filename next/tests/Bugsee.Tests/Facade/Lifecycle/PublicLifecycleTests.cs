@@ -79,7 +79,7 @@ public class PublicLifecycleTests
     {
         using var s = new Setup();
         var providerCalled = false;
-        BugseeLaunchContextProviderHandler provider = () => { providerCalled = true; return new object(); };
+        Func<object> provider = () => { providerCalled = true; return new object(); };
         var options = new AndroidLaunchOptions { MaxRecordingTime = 9 };
         if (instance) Instance.Launch(provider, "TOKEN", options); else Bugsee.Launch(provider, "TOKEN", options);
         Assert.False(providerCalled);

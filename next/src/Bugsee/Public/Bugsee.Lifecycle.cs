@@ -49,7 +49,7 @@ namespace BugseePlugin
         /// <param name="options">The options. Only <see cref="BugseeLaunchOptions"/> objects are used; any other implementation is ignored with a warning.</param>
         /// <remarks>Without a native SDK: does nothing. Never throws.</remarks>
         [Obsolete("The application context is used; call Launch(string, BugseeLaunchOptions) or LaunchAsync.", false)]
-        public static void Launch(BugseeLaunchContextProviderHandler contextProvider, string appToken, IBugseeLaunchOptions? options = null)
+        public static void Launch(Func<object> contextProvider, string appToken, IBugseeLaunchOptions? options = null)
         {
             var concrete = options as BugseeLaunchOptions;
             if (options != null && concrete == null)
@@ -147,7 +147,7 @@ namespace BugseePlugin
         /// </summary>
         /// <param name="handler">The handler, or null.</param>
         /// <remarks>Without a native SDK: stored, never called. Never throws.</remarks>
-        public static void SetLifecycleEventHandler(BugseeLifecycleEventHandler? handler)
+        public static void SetLifecycleEventHandler(Action<BugseeLifecycleEventType>? handler)
         {
             Guard.Run(() => Controller.SetLifecycleHandler(handler));
         }

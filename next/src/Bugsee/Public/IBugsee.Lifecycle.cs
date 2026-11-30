@@ -16,7 +16,7 @@ namespace BugseePlugin
 
         /// <summary>The previous SDK's Android launch with a context provider (obsolete).</summary>
         [Obsolete("The application context is used; call Launch(string, BugseeLaunchOptions) or LaunchAsync.", false)]
-        void Launch(BugseeLaunchContextProviderHandler contextProvider, string appToken, IBugseeLaunchOptions? options = null);
+        void Launch(Func<object> contextProvider, string appToken, IBugseeLaunchOptions? options = null);
 
         /// <summary>See <see cref="Bugsee.Stop"/>.</summary>
         Task Stop();
@@ -43,7 +43,7 @@ namespace BugseePlugin
         event EventHandler<BugseeLifecycleEventArgs>? LifecycleEvent;
 
         /// <summary>See <see cref="Bugsee.SetLifecycleEventHandler"/>.</summary>
-        void SetLifecycleEventHandler(BugseeLifecycleEventHandler? handler);
+        void SetLifecycleEventHandler(Action<BugseeLifecycleEventType>? handler);
 
         /// <summary>See <see cref="Bugsee.DeleteCollectedDataOnDevice()"/>.</summary>
         Task<bool> DeleteCollectedDataOnDevice();
@@ -71,7 +71,7 @@ namespace BugseePlugin.Internal.Facade.Core
         public void Launch(string appToken, BugseeLaunchOptions? options = null) => Bugsee.Launch(appToken, options);
 
 #pragma warning disable CS0618 // forwarding the obsolete overload is the point
-        public void Launch(BugseeLaunchContextProviderHandler contextProvider, string appToken, IBugseeLaunchOptions? options = null) =>
+        public void Launch(Func<object> contextProvider, string appToken, IBugseeLaunchOptions? options = null) =>
             Bugsee.Launch(contextProvider, appToken, options);
 #pragma warning restore CS0618
 
@@ -100,7 +100,7 @@ namespace BugseePlugin.Internal.Facade.Core
             remove => Bugsee.LifecycleEvent -= value;
         }
 
-        public void SetLifecycleEventHandler(BugseeLifecycleEventHandler? handler) => Bugsee.SetLifecycleEventHandler(handler);
+        public void SetLifecycleEventHandler(Action<BugseeLifecycleEventType>? handler) => Bugsee.SetLifecycleEventHandler(handler);
 
         public Task<bool> DeleteCollectedDataOnDevice() => Bugsee.DeleteCollectedDataOnDevice();
 
