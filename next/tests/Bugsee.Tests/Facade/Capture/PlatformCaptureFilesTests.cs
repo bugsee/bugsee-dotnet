@@ -60,4 +60,20 @@ public class PlatformCaptureFilesTests
         Assert.Contains("DefaultNetworkSanitizer", text);
         Assert.Contains(".Sanitize(", text);
     }
+
+    [Fact]
+    public void TheAndroidEntryWrappersCastLazilyInsideTheGlueGuard()
+    {
+        // `new AndroidXEntry(native)` runs as an ARGUMENT, before the glue's try. A cast there (a type-erased EventFilter handing over
+        // an unexpected type) would throw out of a Java-invoked Filter and leave the event neither kept nor dropped. The cast must
+        // happen on first property access, which is inside the glue.
+        var text = File.ReadAllText(Path.Combine(Dir("Android"), "AndroidEntries.cs"));
+        var ctors = System.Text.RegularExpressions.Regex.Matches(text, @"public Android\w+Entry\(Java\.Lang\.Object native\)\s*\{(?<body>[^}]*)\}");
+        Assert.Equal(3, ctors.Count);
+        foreach (System.Text.RegularExpressions.Match ctor in ctors)
+        {
+            Assert.DoesNotContain("JavaCast", ctor.Groups["body"].Value);
+        }
+        Assert.Equal(3, System.Text.RegularExpressions.Regex.Matches(text, "JavaCast<").Count);
+    }
 }
