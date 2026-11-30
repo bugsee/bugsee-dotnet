@@ -26,8 +26,8 @@ namespace BugseePlugin.Bindings.iOS;
 [Internal] delegate void BugseeLogFilter (BugseeLogEvent logEvent, [BlockCallback] BugseeLogFilterDecision decision);
 [Internal] delegate void BugseeNetworkFilterDecision ([NullAllowed] BugseeNetworkEvent networkEvent);
 [Internal] delegate void BugseeNetworkFilter (BugseeNetworkEvent networkEvent, [BlockCallback] BugseeNetworkFilterDecision decision);
-[Internal] delegate void BugseeBreadcrumbFilterDecision ([NullAllowed] BGSBreadcrumb breadcrumb);
-[Internal] delegate void BugseeBreadcrumbFilter (BGSBreadcrumb breadcrumb, [BlockCallback] BugseeBreadcrumbFilterDecision decision);
+[Internal] delegate void BugseeBreadcrumbFilterDecision ([NullAllowed] IBGSBreadcrumb breadcrumb);
+[Internal] delegate void BugseeBreadcrumbFilter (IBGSBreadcrumb breadcrumb, [BlockCallback] BugseeBreadcrumbFilterDecision decision);
 [Internal] delegate void BugseeExtendedReportHandler ([NullAllowed] BugseeExtendedReport report);
 
 // ==================================================================================== GLUE
@@ -167,7 +167,7 @@ interface BGSWrapperChannel
 
 	[Abstract]
 	[Export ("addBreadcrumb:requiresFiltering:")]
-	void AddBreadcrumb ([NullAllowed] BGSBreadcrumb breadcrumb, bool requiresFiltering);
+	void AddBreadcrumb ([NullAllowed] IBGSBreadcrumb breadcrumb, bool requiresFiltering);
 }
 
 /// <summary>BugseeSPI.h. A report as the wrapper's report handler sees it (the "proxy" target, workbook 8.3).</summary>
@@ -332,11 +332,11 @@ interface BGSBugseeExchangeFactory
 {
 	[Abstract]
 	[Export ("createBreadcrumb")]
-	BGSBreadcrumb CreateBreadcrumb ();
+	IBGSBreadcrumb CreateBreadcrumb ();
 
 	[Abstract]
 	[Export ("createBreadcrumbWithTimestamp:category:level:message:type:data:")]
-	BGSBreadcrumb CreateBreadcrumb (double timestamp, string category, nint level, string message, string type, [NullAllowed] NSDictionary<NSString, NSObject> data);
+	IBGSBreadcrumb CreateBreadcrumb (double timestamp, string category, nint level, string message, string type, [NullAllowed] NSDictionary<NSString, NSObject> data);
 }
 
 // ==================================================================================== SDK: public headers
@@ -349,27 +349,27 @@ interface BGSSpan
 {
 	[Abstract]
 	[Export ("setName:")]
-	BGSSpan SetName (string name);
+	IBGSSpan SetName (string name);
 
 	[Abstract]
 	[Export ("setSpanDescription:")]
-	BGSSpan SetDescription ([NullAllowed] string description);
+	IBGSSpan SetDescription ([NullAllowed] string description);
 
 	[Abstract]
 	[Export ("setAttribute:value:")]
-	BGSSpan SetAttribute (string key, NSObject value);
+	IBGSSpan SetAttribute (string key, NSObject value);
 
 	[Abstract]
 	[Export ("setStatus:")]
-	BGSSpan SetStatus (BGSSpanStatus status);
+	IBGSSpan SetStatus (BGSSpanStatus status);
 
 	[Abstract]
 	[Export ("startChildSpanWithOperation:")]
-	BGSSpan StartChildSpan (string operation);
+	IBGSSpan StartChildSpan (string operation);
 
 	[Abstract]
 	[Export ("startChildSpanWithOperation:description:")]
-	BGSSpan StartChildSpan (string operation, [NullAllowed] string description);
+	IBGSSpan StartChildSpan (string operation, [NullAllowed] string description);
 
 	[Abstract]
 	[Export ("spanId")]
@@ -648,12 +648,12 @@ interface BugseeNative
 
 	[Static]
 	[Export ("defaultNetworkSanitizer")]
-	BugseeNetworkSanitizer DefaultNetworkSanitizer { get; }
+	IBugseeNetworkSanitizer DefaultNetworkSanitizer { get; }
 
 	// ---- breadcrumb construction for the wrapper channel (NOT an exchange with the SDK)
 	[Static]
 	[Export ("getExchangeFactory")]
-	BGSBugseeExchangeFactory GetExchangeFactory ();
+	IBGSBugseeExchangeFactory GetExchangeFactory ();
 
 	// ============ facade additions, commit group 1 (facade plan section 2; docs/facade/p1-bindings.md) ============
 	// Customer-facing public-API forwards. None of these is the wrapper's own traffic (that stays on the channel).
@@ -694,7 +694,7 @@ interface BugseeNative
 
 	[Static]
 	[Export ("addBreadcrumb:")]
-	void AddBreadcrumb ([NullAllowed] BGSBreadcrumb breadcrumb);
+	void AddBreadcrumb ([NullAllowed] IBGSBreadcrumb breadcrumb);
 
 	// ---- exceptions (P5: F1, F2). The managed carrier is name "DotnetManagedException" with the JSON document as reason.
 	// The completion is called on simulators too (nothing is filed there).
@@ -733,18 +733,18 @@ interface BugseeNative
 	// The native "active span" is per thread; the facade keeps its own async-aware active span and passes parents explicitly.
 	[Static]
 	[Export ("startTransactionWithName:operation:")]
-	BGSTransaction StartTransaction (string name, string operation);
+	IBGSTransaction StartTransaction (string name, string operation);
 
 	[Static]
 	[Export ("startTransactionWithName:operation:attributes:")]
-	BGSTransaction StartTransaction (string name, string operation, [NullAllowed] NSDictionary<NSString, NSObject> attributes);
+	IBGSTransaction StartTransaction (string name, string operation, [NullAllowed] NSDictionary<NSString, NSObject> attributes);
 
 	[Static]
 	[Export ("startSpanWithOperation:description:")]
-	BGSSpan StartSpan (string operation, [NullAllowed] string description);
+	IBGSSpan StartSpan (string operation, [NullAllowed] string description);
 
 	[Static]
 	[return: NullAllowed]
 	[Export ("getActiveSpan")]
-	BGSSpan GetActiveSpan ();
+	IBGSSpan GetActiveSpan ();
 }
