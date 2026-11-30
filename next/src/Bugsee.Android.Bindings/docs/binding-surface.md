@@ -35,18 +35,21 @@ shows it was removed in 4.0.7. Both rules are tested.
 
 ### Startup hold (`com.bugsee.wrapper-hold` + `onWrapperReady()`): decision
 
-**The manifest sets `com.bugsee.wrapper-hold=true` (decided: on by default).** With it on, the SDK blacks out every display
-(video, touches, view hierarchy, screenshots) from the first frame until `channel.onWrapperReady()`. That closes the privacy
-window before the managed side has published its secure rectangles.
+**Decision: the hold is ON by default. Current state: OFF, until the facade lands.** The shipped manifest does not yet
+carry `com.bugsee.wrapper-hold=true`, because nothing in `next/src/Bugsee` calls `DotNetWrapper.notifyWrapperReady()`
+yet, and with the hold on and no release every recording stays black. `ProviderTests` enforces the pairing mechanically:
+it fails if the manifest declares the hold while no managed C# source calls `notifyWrapperReady`, and fails if a caller
+exists while the hold is absent. So the facade change that adds the call is the one that adds the meta-data. With the hold
+on, the SDK blacks out every display (video, touches, view hierarchy, screenshots) from the first frame until
+`channel.onWrapperReady()`, which closes the privacy window before the managed side has published its secure rectangles.
 
-- **Release:** the managed layer calls `DotNetWrapper.notifyWrapperReady()` once its secure rectangles are published. The
-  normal launch path does this, so the default flow never stays black. The call is idempotent, sticky if it comes before
-  launch, and a no-op when no hold was requested.
+- **Release:** the managed layer will call `DotNetWrapper.notifyWrapperReady()` once its secure rectangles are published
+  (not implemented yet). The call is idempotent, sticky if it comes before launch, and a no-op when no hold was requested.
 - **When recording would stay black** (the hold is never released): the managed side never reaches the call. For example the
   managed init throws or is trimmed away, the process crashes before it, or the app declares the package but never starts
   the .NET SDK. Another case is a second process (`android:process`) that loads the provider but never runs the .NET SDK: the
   hold applies there too. The SDK logs a warning (tag `Bugsee`) after 15 s.
-- **Opting out:** an app that does not want the hold overrides the entry in its own `AndroidManifest.xml`:
+- **Opting out** (once the hold ships on): an app that does not want the hold overrides the entry in its own `AndroidManifest.xml`:
   `<meta-data android:name="com.bugsee.wrapper-hold" android:value="false" tools:replace="android:value" />`
   (or `tools:node="remove"`), with `xmlns:tools="http://schemas.android.com/tools"` on the manifest element.
   A managed switch (an option that releases the hold early, and an MSBuild property that sets the placeholder at build
@@ -162,7 +165,7 @@ the environment reads the wrapper on demand), and any timing claim.
 
 ## Open questions
 
-1. Hold: decided on by default. Open: the managed early-release option and the MSBuild property (facade and packaging phase).
+1. Hold: decided on by default, currently off until the facade calls `notifyWrapperReady()`. Open: the managed early-release option and the MSBuild property (facade and packaging phase).
 2. Wrapper type string: decided, lowercase `dotnet` (`WrapperIdentity.TYPE`). iOS `wrapper_info.type` stays upper-case `DOTNET`.
 3. `BugseeWrapperVersion` is a placeholder (`0.1.0`) until the package version is defined; it should be fed from there.
 4. Attachments: decided 5 per report, 3 MB (3 * 1024 * 1024 bytes, the same constant the unreleased SDK change uses) each. Android 7.6.1 enforces neither (bugsee-android #867 open); the managed layer enforces it.

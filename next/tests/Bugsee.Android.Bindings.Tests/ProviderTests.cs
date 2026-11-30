@@ -93,22 +93,59 @@ public class ProviderTests
         Assert.True(BuildProducts.NestedZipHasEntry(BuildProducts.WrapperAar(), "classes.jar", "com/bugsee/dotnet/wrapper/DotNetWrapper.class"));
     }
 
-    [Fact]
-    public void NoProviderCanBeStrippedBecauseNoSecondProviderExistsAndTheStartupHoldIsOnByDecision()
-    {
-        var manifest = File.ReadAllText(Paths.Manifest);
-        Assert.Single(XDocument.Parse(manifest).Descendants("provider"));
-        // The hold key is the SDK's own; confirm it exists in this SDK so the check below is meaningful.
-        var holdKey = "com.bugsee." + "wrapper-hold";
-        var coreClasses = BuildProducts.NestedZipEntryBytes();
-        Assert.Contains(holdKey, System.Text.Encoding.UTF8.GetString(coreClasses));
+    private const string HoldKey = "com.bugsee.wrapper-hold";
 
-        // Decided: the hold ships ON. Exactly one meta-data entry, the SDK's key, value true.
-        XNamespace android = "http://schemas.android.com/apk/res/android";
-        var meta = XDocument.Parse(manifest).Descendants("meta-data").ToList();
-        var entry = Assert.Single(meta);
-        Assert.Equal(holdKey, (string)entry.Attribute(android + "name")!);
-        Assert.Equal("true", (string)entry.Attribute(android + "value")!);
+    private static bool ManifestDeclaresHoldOn(string manifest)
+    {
+        var android = "http://schemas.android.com/apk/res/android";
+        return XDocument.Parse(manifest).Descendants("meta-data").Any(e =>
+            (string?)e.Attribute(XName.Get("name", android)) == HoldKey &&
+            (string?)e.Attribute(XName.Get("value", android)) == "true");
+    }
+
+    /// <summary>True when a managed C# source under next/src/Bugsee calls notifyWrapperReady (bin/obj excluded).</summary>
+    private static bool ManagedCallerExists(string srcDir)
+    {
+        var call = new Regex(@"\bnotifyWrapperReady\s*\(", RegexOptions.IgnoreCase);
+        return Directory.EnumerateFiles(srcDir, "*.cs", SearchOption.AllDirectories)
+            .Where(f => !f.Split(Path.DirectorySeparatorChar).Any(s => s is "obj" or "bin"))
+            .Any(f => call.IsMatch(File.ReadAllText(f)));
+    }
+
+    [Fact]
+    public void NoSecondProviderExistsAndTheHoldKeyIsTheSdksOwn()
+    {
+        Assert.Single(XDocument.Parse(File.ReadAllText(Paths.Manifest)).Descendants("provider"));
+        var coreClasses = BuildProducts.NestedZipEntryBytes();
+        Assert.Contains(HoldKey, System.Text.Encoding.UTF8.GetString(coreClasses));
+    }
+
+    [Fact]
+    public void HoldIsOnExactlyWhenAManagedCallerReleasesIt()
+    {
+        // Decision: the hold is ON by default, but only safe once managed code releases it. The facade change that
+        // adds the notifyWrapperReady call must add the meta-data in the same change.
+        var on = ManifestDeclaresHoldOn(File.ReadAllText(Paths.Manifest));
+        var caller = ManagedCallerExists(Path.Combine(Paths.NextRoot, "src", "Bugsee"));
+        Assert.True(on == caller,
+            $"hold declared on = {on}, managed caller of notifyWrapperReady exists = {caller}: they must change together " +
+            "(hold on without a caller blacks out recordings forever; a caller without the hold leaves the privacy window open)");
+    }
+
+    [Fact]
+    public void TheHoldGuardCanFail()
+    {
+        var dir = Directory.CreateTempSubdirectory().FullName;
+        try
+        {
+            Assert.False(ManagedCallerExists(dir));
+            File.WriteAllText(Path.Combine(dir, "X.cs"), "class X { void F() { DotNetWrapper.notifyWrapperReady(); } }");
+            Assert.True(ManagedCallerExists(dir));
+            
+            Assert.True(ManifestDeclaresHoldOn(
+                "<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\"><application><meta-data android:name=\"com.bugsee.wrapper-hold\" android:value=\"true\"/></application></manifest>"));
+        }
+        finally { Directory.Delete(dir, true); }
     }
 
     [Fact]

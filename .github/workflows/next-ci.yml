@@ -1,6 +1,8 @@
 name: next-ci
 
 # Builds and tests the next-generation SDK under next/. The existing SDK is not touched by this workflow.
+# NOTE: the pull_request paths filter means this check does not run for PRs that do not touch next/. Do not make it
+# a required status check, or those PRs would wait forever for a check that never reports.
 on:
   push:
     branches: [main, next-gen]
@@ -20,7 +22,7 @@ jobs:
   test:
     name: build and test (net8 android + ios + core)
     # macOS: the net8-ios target needs Xcode, and restoring the multi-targeted facade needs both workloads.
-    runs-on: macos-latest
+    runs-on: macos-15
     timeout-minutes: 45
     defaults:
       run:
@@ -29,6 +31,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      # Xcode is pinned explicitly (the image default moves). The pinned iOS workload manifest (microsoft.net.sdk.ios
+      # 18.0.8319, from the last successful run) targets the iOS 18.0 SDK, i.e. Xcode 16.0.
+      - run: sudo xcode-select -s /Applications/Xcode_16.0.app && xcodebuild -version
+        working-directory: .
       # global.json pins 8.0.428 with rollForward latestFeature.
       - uses: actions/setup-dotnet@v4
         with:
@@ -36,7 +42,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '17'  # same major as scripts/env.sh (JDK 17)
       - run: dotnet workload install android ios
       # The runner image does not carry API 34 (the net8 Android workload's target platform).
       - run: dotnet build src/Bugsee.Android.Bindings/Bugsee.Android.Bindings.csproj -t:InstallAndroidDependencies -f net8.0-android -p:AndroidSdkDirectory="$HOME/Library/Android/sdk" -p:AcceptAndroidSDKLicenses=True

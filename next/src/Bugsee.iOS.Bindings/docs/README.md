@@ -121,8 +121,9 @@ Re-extract after a pin change:
 ## Open questions (carried from the iOS sync report, not decided here)
 
 1. **Default crash-signals mask for .NET: proposed, pending SDK-team confirmation.** The glue passes
-   `capture.crash-signals` only when the caller supplies one; the managed layer supplies
+   `capture.crash-signals` only when the caller supplies one; the managed layer is to supply
    `CrashSignalMask.DefaultForDotNet()` (ABRT, ILL, TRAP; plus FPE on arm64; never SEGV or BUS) when the embedder does not.
+   Not applied yet: it is a unit-tested helper, and the launch-options assembly in the facade phase will apply it.
 2. **Two type strings (decided).** `wrapper_info.type` is exactly `DOTNET` (the SDK compares it case-sensitively and keys its
    crash logic off it); the type registered with `setWrapper:` (what the backend sees as `sdk.wrapper.type`) is lowercase
    `dotnet`. Two constants in `BGSNetIdentity.h`.
