@@ -23,18 +23,52 @@ namespace BugseePlugin.Internal.Facade.Capture
     /// <summary>Installs and removes the one <see cref="BugseeTraceListener"/> (plan D7). Idempotent both ways.</summary>
     internal sealed class TraceCapture
     {
+        private readonly ITraceSurface _surface;
+        private readonly object _gate = new object();
+        private BugseeTraceListener? _listener;
+
         public TraceCapture(ITraceSurface surface)
         {
+            _surface = surface;
         }
 
-        public bool IsInstalled => false;
+        public bool IsInstalled
+        {
+            get
+            {
+                lock (_gate)
+                {
+                    return _listener != null;
+                }
+            }
+        }
 
         public void Install()
         {
+            lock (_gate)
+            {
+                if (_listener != null)
+                {
+                    return;
+                }
+                var listener = new BugseeTraceListener();
+                _surface.Add(listener);
+                _listener = listener;
+            }
         }
 
         public void Uninstall()
         {
+            lock (_gate)
+            {
+                var listener = _listener;
+                if (listener == null)
+                {
+                    return;
+                }
+                _listener = null;
+                _surface.Remove(listener);
+            }
         }
     }
 }

@@ -139,8 +139,15 @@ BugseePlugin.IBugseeNetworkEvent.Url.set -> void
 override BugseePlugin.BugseeColor.Equals(object? obj) -> bool
 override BugseePlugin.BugseeColor.GetHashCode() -> int
 override BugseePlugin.BugseeColor.ToString() -> string!
+override BugseePlugin.BugseeTraceListener.Fail(string? message) -> void
+override BugseePlugin.BugseeTraceListener.Fail(string? message, string? detailMessage) -> void
+override BugseePlugin.BugseeTraceListener.TraceEvent(System.Diagnostics.TraceEventCache? eventCache, string! source, System.Diagnostics.TraceEventType eventType, int id) -> void
+override BugseePlugin.BugseeTraceListener.TraceEvent(System.Diagnostics.TraceEventCache? eventCache, string! source, System.Diagnostics.TraceEventType eventType, int id, string? format, params object?[]? args) -> void
+override BugseePlugin.BugseeTraceListener.TraceEvent(System.Diagnostics.TraceEventCache? eventCache, string! source, System.Diagnostics.TraceEventType eventType, int id, string? message) -> void
 override BugseePlugin.BugseeTraceListener.Write(string? message) -> void
+override BugseePlugin.BugseeTraceListener.Write(string? message, string? category) -> void
 override BugseePlugin.BugseeTraceListener.WriteLine(string? message) -> void
+override BugseePlugin.BugseeTraceListener.WriteLine(string? message, string? category) -> void
 static BugseePlugin.Bugsee.AddLogEntry(string? tag, string? message, BugseePlugin.BugseeLogLevel level = BugseePlugin.BugseeLogLevel.Debug) -> bool
 static BugseePlugin.Bugsee.AddNetworkEvent(BugseePlugin.BugseeNetworkEvent? networkEvent) -> bool
 static BugseePlugin.Bugsee.CaptureConsole(bool enabled) -> void

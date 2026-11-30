@@ -106,15 +106,21 @@ namespace BugseePlugin
 
         /// <summary>Records <c>Trace</c> and <c>Debug</c> output as Bugsee log lines by adding a <see cref="BugseeTraceListener"/> to <c>Trace.Listeners</c>. Calling it again does nothing.</summary>
         /// <remarks>Without a native SDK: does nothing. Never throws.</remarks>
-        public static void InstallTraceListener()
+        public static void InstallTraceListener() => Guard.Run(() =>
         {
-        }
+            var runtime = FacadeRuntime.Current;
+            var engine = runtime.CaptureEngine;
+            if (!engine.IsAvailable)
+            {
+                runtime.NoteDropped(nameof(InstallTraceListener));
+                return;
+            }
+            engine.Trace.Install();
+        });
 
         /// <summary>Removes the listener <see cref="InstallTraceListener"/> added.</summary>
         /// <remarks>Without a native SDK: does nothing. Never throws.</remarks>
-        public static void UninstallTraceListener()
-        {
-        }
+        public static void UninstallTraceListener() => Guard.Run(() => FacadeRuntime.Current.CaptureEngine.Trace.Uninstall());
 
         /// <summary>
         /// Starts or stops recording what the app writes to <c>Console.Out</c> and <c>Console.Error</c> as Bugsee log lines. The original writers
@@ -122,8 +128,16 @@ namespace BugseePlugin
         /// </summary>
         /// <param name="enabled">True to start, false to stop and restore the original writers.</param>
         /// <remarks>Without a native SDK: does nothing and leaves the console alone. Never throws.</remarks>
-        public static void CaptureConsole(bool enabled)
+        public static void CaptureConsole(bool enabled) => Guard.Run(() =>
         {
-        }
+            var runtime = FacadeRuntime.Current;
+            var engine = runtime.CaptureEngine;
+            if (enabled && !engine.IsAvailable)
+            {
+                runtime.NoteDropped(nameof(CaptureConsole));
+                return;
+            }
+            engine.Console.SetEnabled(enabled);
+        });
     }
 }
