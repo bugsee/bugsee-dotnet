@@ -201,17 +201,30 @@ public class EventTraceLogTests
         }
     }
 
-    [Fact]
-    public void WithoutANativeSdkTheyAreDroppedWithOneWarningPerProcessScope()
+    [Theory]
+    [InlineData("Event")]
+    [InlineData("Trace")]
+    [InlineData("Log")]
+    public void WithoutANativeSdkEachIsDroppedWithTheNeutralPlatformWarning(string member)
     {
         using var log = FacadeDiagnostics.Capture();
         using (P3Runtime.With(platform: null))
         {
-            Assert.False(Bugsee.Event("e"));
-            Bugsee.Trace("t", 1);
-            Bugsee.Log("l");
+            switch (member)
+            {
+                case "Event":
+                    Assert.False(Bugsee.Event("e"));
+                    break;
+                case "Trace":
+                    Bugsee.Trace("t", 1);
+                    break;
+                default:
+                    Bugsee.Log("l");
+                    break;
+            }
         }
         var line = Assert.Single(log.Messages);
         Assert.Contains("no native Bugsee SDK", line);
+        Assert.Contains(member, line);
     }
 }

@@ -128,12 +128,30 @@ public class AttributeTests
     }
 
     [Fact]
-    public void AFloatThatNativeWidensIsAcceptedWhereWideningIsKnown()
+    public void ANativeThatWidensToFloatPrecisionIsAcceptedOnlyWhenItDeclaresIt()
     {
-        var widening = new FakeData { WidenFloats = true };
-        using (P3Runtime.With(widening))
+        var declared = new FakeData { WidenFloats = true };
+        using (P3Runtime.With(declared))
         {
             Assert.True(Bugsee.SetAttribute("f", 1.1f));
+            Assert.True(Bugsee.SetAttribute("d", 1.1));
+        }
+        var silent = new FakeData { WidenFloats = true, DeclareWidening = false };
+        using (P3Runtime.With(silent))
+        {
+            Assert.False(Bugsee.SetAttribute("d", 1.1));
+        }
+    }
+
+    [Fact]
+    public void WhenNativeSaysNoTheAnswerIsFalseEvenIfTheSameValueIsAlreadyStored()
+    {
+        var fake = new FakeData { Answer = false };
+        fake.Attributes["k"] = "v";
+        using (P3Runtime.With(fake))
+        {
+            Assert.False(Bugsee.SetAttribute("k", "v"));
+            Assert.Single(fake.Calls);
         }
     }
 
@@ -143,8 +161,17 @@ public class AttributeTests
         using (P3Runtime.With(new FakeData()))
         {
             Assert.Null(Bugsee.GetAttribute("missing"));
-            Assert.Null(Bugsee.GetAttribute(null!));
         }
+        using var log = FacadeDiagnostics.Capture();
+        var fake = new FakeData();
+        using (P3Runtime.With(fake))
+        {
+            Assert.Null(Bugsee.GetAttribute(null!));
+            Assert.Null(Bugsee.GetAttribute(""));
+        }
+        Assert.Empty(fake.Calls);
+        Assert.All(log.Messages, m => Assert.Contains("'name'", m));
+        Assert.Equal(2, log.Messages.Count);
     }
 
     [Fact]
@@ -196,6 +223,35 @@ public class AttributeTests
             Assert.False(Bugsee.GetAttribute<int>("missing", out _));
             Assert.False(Bugsee.GetAttribute<int>(null!, out _));
         }
+    }
+
+    [Fact]
+    public void AConversionThatDoesNotFitIsAPlainNoNotAWarning()
+    {
+        using var log = FacadeDiagnostics.Capture();
+        var fake = new FakeData();
+        fake.Attributes["big"] = long.MaxValue;
+        fake.Attributes["frac"] = 2.5;
+        using (P3Runtime.With(fake))
+        {
+            Assert.False(Bugsee.GetAttribute<int>("big", out _));
+            Assert.False(Bugsee.GetAttribute<byte>("frac", out _));
+        }
+        Assert.Empty(log.Messages);
+    }
+
+    [Fact]
+    public void AMissingAttributeIsAPlainNoNotAWarningForTheTypedGetToo()
+    {
+        using var log = FacadeDiagnostics.Capture();
+        using (P3Runtime.With(new FakeData()))
+        {
+            Assert.False(Bugsee.GetAttribute<int>("missing", out var value));
+            Assert.Equal(0, value);
+            Assert.False(Bugsee.GetAttribute<string>("missing", out var text));
+            Assert.Null(text);
+        }
+        Assert.Empty(log.Messages);
     }
 
     [Fact]
@@ -265,6 +321,7 @@ public class AttributeTests
             Assert.True(instance.GetAttribute<long>("k", out var l));
             Assert.Equal(5L, l);
             Assert.Single(instance.GetAllAttributes());
+            Assert.Equal(5, instance.GetAttribute("k"));
             Assert.True(instance.ClearAttribute("k"));
             Assert.True(instance.ClearAllAttributes());
             Assert.Null(instance.GetAttribute("k"));

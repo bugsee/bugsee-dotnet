@@ -86,6 +86,25 @@ public class PayloadCopierTests
     }
 
     [Fact]
+    public void NestedListsAreLimitedToTheSameDepthAsDictionaries()
+    {
+        static List<object?> Lists(int levels)
+        {
+            var current = new List<object?> { 1 };
+            for (var i = 1; i < levels; i++)
+            {
+                current = new List<object?> { current };
+            }
+            return current;
+        }
+
+        // the top-level dictionary is level 1, so a list chain of 15 reaches level 16
+        Assert.True(PayloadCopier.TryCopy(new Dictionary<string, object?> { ["l"] = Lists(15) }, out _));
+        Assert.False(PayloadCopier.TryCopy(new Dictionary<string, object?> { ["l"] = Lists(16) }, out _));
+        Assert.False(PayloadCopier.TryCopy(new Dictionary<string, object?> { ["l"] = Lists(500) }, out _));
+    }
+
+    [Fact]
     public void ACycleIsRejectedNotFollowedForever()
     {
         var a = new Dictionary<string, object?>();

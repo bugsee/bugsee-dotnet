@@ -82,6 +82,19 @@ public class NotifyTests
     }
 
     [Fact]
+    public void FieldNamesThatCollideAfterSurrogateReplacementAreRejected()
+    {
+        using var log = FacadeDiagnostics.Capture();
+        var fake = new FakeData();
+        using (P3Runtime.With(fake))
+        {
+            Assert.False(Bugsee.Notify("t", fields: new Dictionary<string, string> { ["k\uD800"] = "1", ["k\uDC00"] = "2" }));
+        }
+        Assert.Empty(fake.Calls);
+        Assert.Contains("'fields'", Assert.Single(log.Messages));
+    }
+
+    [Fact]
     public void ALoneSurrogateIsReplacedInTitleBodyAndFields()
     {
         var fake = new FakeData();

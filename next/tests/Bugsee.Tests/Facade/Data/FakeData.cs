@@ -26,9 +26,13 @@ internal sealed class FakeData : INativeData
     /// <summary>Every bool-returning call answers this.</summary>
     public bool Answer { get; set; } = true;
 
+    /// <summary>Behavior: the store keeps floats and doubles at float precision, like the Android attribute store.</summary>
     public bool WidenFloats { get; set; }
 
-    public bool AttributesWidenFloats => WidenFloats;
+    /// <summary>What the seam declares to the facade; null means "whatever the behavior is".</summary>
+    public bool? DeclareWidening { get; set; }
+
+    public bool AttributesWidenFloats => DeclareWidening ?? WidenFloats;
 
     public (string Name, IReadOnlyDictionary<string, object?>? Parameters)? LastEvent { get; private set; }
 
@@ -76,10 +80,17 @@ internal sealed class FakeData : INativeData
         }
         if (!DropAttributes)
         {
-            Attributes[name] = WidenFloats && value is float f ? (double)f : value;
+            Attributes[name] = WidenFloats ? Widen(value) : value;
         }
         return true;
     }
+
+    private static object Widen(object value) => value switch
+    {
+        float f => (double)f,
+        double d => (double)(float)d,
+        _ => value,
+    };
 
     public object? GetAttribute(string name)
     {
@@ -90,7 +101,7 @@ internal sealed class FakeData : INativeData
     public IReadOnlyDictionary<string, object> GetAllAttributes()
     {
         Enter(nameof(GetAllAttributes));
-        return new Dictionary<string, object>(Attributes, StringComparer.Ordinal);
+        return Attributes; // the live store, as a native binding may hand out: the facade must copy it
     }
 
     public bool ClearAttribute(string name)

@@ -433,6 +433,175 @@ public class SpanTests
     }
 
     [Fact]
+    public void ANativeStartThatThrowsStillGivesAManagedSpanWithItsNameAndOperation()
+    {
+        using var log = FacadeDiagnostics.Capture();
+        var fake = new FakePerformance { Throws = true };
+        using (P3Runtime.With(performance: fake))
+        {
+            var tx = Bugsee.StartTransaction("t", "o");
+            Assert.Equal(("t", "o", false), (tx.Name, tx.Operation, tx.IsFinished));
+            var span = Bugsee.StartSpan("s");
+            Assert.Equal(("s", false), (span.Operation, span.IsFinished));
+        }
+        Assert.All(log.Messages, m => Assert.DoesNotContain("SECRET", m));
+    }
+
+    [Fact]
+    public void ARootSpanWhoseNativeStartThrowsIsStillAManagedSpan()
+    {
+        using var log = FacadeDiagnostics.Capture();
+        var fake = new FakePerformance { Throws = true };
+        using (P3Runtime.With(performance: fake))
+        {
+            var span = Bugsee.StartSpan("s", "d");
+            Assert.Equal(("s", "d", false), (span.Operation, span.Description, span.IsFinished));
+            Assert.Same(span, Bugsee.GetActiveSpan());
+        }
+        Assert.Single(log.Messages);
+        Assert.DoesNotContain("SECRET", log.Messages[0]);
+    }
+
+    [Fact]
+    public void ASessionReadThatThrowsFailsClosedWithoutThrowingOrLeakingItsText()
+    {
+        using var log = FacadeDiagnostics.Capture();
+        var fake = new FakePerformance { ThrowOnSession = true };
+        using (P3Runtime.With(performance: fake))
+        {
+            var tx = Bugsee.StartTransaction("t", "o");
+            Assert.Equal("t", tx.Name);
+            Assert.True(tx.IsFinished);
+            Assert.Equal("s", Bugsee.StartSpan("s").Operation);
+            Assert.Null(Bugsee.GetActiveSpan());
+            Assert.True(tx.StartChild("c").IsFinished);
+            tx.SetName("n").Finish();
+        }
+        Assert.NotEmpty(log.Messages);
+        Assert.All(log.Messages, m => Assert.DoesNotContain("SECRET", m));
+    }
+
+    [Fact]
+    public void NativeCallsOnAStartedSpanThatThrowNeverReachTheApp()
+    {
+        using var log = FacadeDiagnostics.Capture();
+        var fake = new FakePerformance();
+        using (P3Runtime.With(performance: fake))
+        {
+            var span = Bugsee.StartSpan("s");
+            fake.Throws = true;
+            span.SetName("n").SetDescription("d").SetAttribute("k", 1).SetStatus(BugseeSpanStatus.Error);
+            var child = span.StartChild("c");
+            Assert.Equal("c", child.Operation);
+            Assert.False(child.IsFinished);
+            child.Finish(BugseeSpanStatus.Ok);
+            span.Finish();
+            Assert.True(span.IsFinished);
+            Assert.True(child.IsFinished);
+        }
+        Assert.NotEmpty(log.Messages);
+        Assert.All(log.Messages, m => Assert.DoesNotContain("SECRET", m));
+    }
+
+    [Theory]
+    [InlineData("StartTransaction")]
+    [InlineData("StartSpan")]
+    public void WithoutANativeSdkEachStartWarnsOnce(string member)
+    {
+        using var log = FacadeDiagnostics.Capture();
+        using (P3Runtime.With(platform: null))
+        {
+            if (member == "StartTransaction")
+            {
+                Bugsee.StartTransaction("t", "o");
+            }
+            else
+            {
+                Bugsee.StartSpan("s");
+            }
+        }
+        var line = Assert.Single(log.Messages);
+        Assert.Contains("no native Bugsee SDK", line);
+        Assert.Contains(member, line);
+    }
+
+    [Fact]
+    public void AloneSurrogateIsReplacedInEveryStringThatCrossesToNative()
+    {
+        var fake = new FakePerformance();
+        using (P3Runtime.With(performance: fake))
+        {
+            var root = Bugsee.StartSpan("r\uD800", "q\uDC00");
+            Assert.Equal(("r\uFFFD", "q\uFFFD"), (root.Operation, root.Description));
+            Assert.Equal("StartSpan(r\uFFFD,q\uFFFD)", fake.Calls[0]);
+            var tx = Bugsee.StartTransaction("n\uD800", "o\uDC00", new Dictionary<string, object> { ["k\uD800"] = "v\uDC00" });
+            Assert.Equal(("n\uFFFD", "o\uFFFD"), (tx.Name, tx.Operation));
+            Assert.Equal("v\uFFFD", fake.LastTransactionAttributes!["k\uFFFD"]);
+            var span = Bugsee.StartSpan("s\uD800", "d\uDC00");
+            Assert.Equal(("s\uFFFD", "d\uFFFD"), (span.Operation, span.Description));
+            span.SetName("a\uD800").SetDescription("b\uDC00").SetAttribute("k\uD800", "v\uD800");
+            var child = span.StartChild("c\uD800", "e\uDC00");
+            Assert.Equal(("c\uFFFD", "e\uFFFD"), (child.Operation, child.Description));
+            Assert.Equal(("a\uFFFD", "b\uFFFD"), (span.Name, span.Description));
+        }
+        Assert.Contains(fake.Calls, c => c == "SetAttribute(3,k\uFFFD,v\uFFFD)");
+    }
+
+    [Fact]
+    public void AChildReleasedByItsParentAlsoReleasesItsNativeHandle()
+    {
+        var fake = new FakePerformance();
+        using (P3Runtime.With(performance: fake))
+        {
+            var (child, weak) = StartParentAndChildThenFinishParent(fake);
+            for (var i = 0; i < 3; i++)
+            {
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+            }
+            Assert.True(child.IsFinished);
+            Assert.False(weak.IsAlive, "a released child still holds its native handle");
+            GC.KeepAlive(child);
+        }
+    }
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static (IBugseeSpan, WeakReference) StartParentAndChildThenFinishParent(FakePerformance fake)
+    {
+        var parent = Bugsee.StartTransaction("t", "o");
+        var child = parent.StartChild("c");
+        var weak = new WeakReference(fake.TakeLastHandle());
+        parent.Finish();
+        return (child, weak);
+    }
+
+    [Fact]
+    public void AFinishedChildIsNotRetainedByItsParent()
+    {
+        var fake = new FakePerformance();
+        using (P3Runtime.With(performance: fake))
+        {
+            var parent = Bugsee.StartTransaction("t", "o");
+            var weak = StartAndFinishAChild(parent);
+            for (var i = 0; i < 3; i++)
+            {
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+            }
+            Assert.False(weak.IsAlive, "the parent still references a finished child");
+            GC.KeepAlive(parent);
+        }
+    }
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static WeakReference StartAndFinishAChild(IBugseeSpan parent)
+    {
+        var child = parent.StartChild("c");
+        child.Finish();
+        return new WeakReference(child);
+    }
+
+    [Fact]
     public void WithoutANativeSdkSpansTrackTheirOwnStateAndRecordNothing()
     {
         using var log = FacadeDiagnostics.Capture();

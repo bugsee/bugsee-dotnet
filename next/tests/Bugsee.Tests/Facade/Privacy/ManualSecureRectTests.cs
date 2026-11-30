@@ -155,6 +155,27 @@ public class ManualSecureRectTests
         }
         Assert.Equal(2, log.Messages.Count);
         Assert.All(log.Messages, m => Assert.DoesNotContain("SECRET", m));
+        Assert.All(log.Messages, m => Assert.Contains("a callback you supplied", m));
+    }
+
+    [Fact]
+    public void ConcurrentAddsKeepEveryRectangleAndPublishForEach()
+    {
+        var fake = new FakePrivacy();
+        using (P3Runtime.With(privacy: fake))
+        {
+            var rt = FacadeRuntime.Current;
+            System.Threading.Tasks.Parallel.For(0, 300, i =>
+            {
+                using (FacadeRuntime.Override(rt))
+                {
+                    Bugsee.AddSecureRect(new BugseeSecureRect(i * 2, 0, 1, 1));
+                }
+            });
+            Assert.Equal(300, Bugsee.GetAllSecureRects().Length);
+            Assert.Equal(300, fake.Served.Count);
+            Assert.Equal(300, fake.Publishes);
+        }
     }
 
     [Fact]

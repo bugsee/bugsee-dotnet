@@ -24,12 +24,15 @@ internal sealed class FakePerformance : INativePerformance
 
     public bool Throws { get; set; }
 
+    /// <summary>Reading <see cref="Session"/> throws.</summary>
+    public bool ThrowOnSession { get; set; }
+
     /// <summary>Starts return no handle (the SDK declined).</summary>
     public bool ReturnNull { get; set; }
 
     public IReadOnlyDictionary<string, object>? LastTransactionAttributes { get; private set; }
 
-    public long Session => SessionId;
+    public long Session => ThrowOnSession ? throw new InvalidOperationException(Secret) : SessionId;
 
     private void Enter()
     {
@@ -51,7 +54,7 @@ internal sealed class FakePerformance : INativePerformance
 
     private object? NewHandle() => _lastHandle = ReturnNull ? null : new FakeHandle(++_next);
 
-    private static int Id(object h) => ((FakeHandle)h).Id;
+    private static int Id(object? h) => h is FakeHandle f ? f.Id : -1;
 
     public object? StartTransaction(string name, string operation, IReadOnlyDictionary<string, object>? attributes)
     {
