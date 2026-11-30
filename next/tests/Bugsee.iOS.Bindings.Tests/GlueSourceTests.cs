@@ -224,15 +224,13 @@ public class GlueSourceTests
     }
 
     [Fact]
-    public void DataRequestsReachTheDelegateOnMainAndAreBoundedByAWatchdogBelowTheSdkBudget()
+    public void DataRequestsReachTheDelegateOnMainAndTheGlueNeverAnswersForIt()
     {
         var body = Method(@"-\s*\(void\)requestDataWithType:");
         Assert.True(SdkCallIsInsideTheHopBlock(body, @"\[delegate requestDataWithType:dataType reply:reply\]"), "delegate call outside the main hop");
-        Assert.Matches(@"dispatch_after\([^;]*dispatch_get_global_queue\([^;]*\^\{\s*reply\(nil\);", body);
-        var watchdog = int.Parse(Regex.Match(Bridge(), @"kBGSNetDataRequestWatchdogMs = (\d+);").Groups[1].Value);
-        using var fixture = ApiModel.Fixture();
-        var sdkBudget = fixture.RootElement.GetProperty("dataRequestTimeoutMs").GetInt32();
-        Assert.InRange(watchdog, 1, sdkBudget - 1);
+        // The SDK bounds the request itself and counts silent wrappers; a glue-side timer would hide them.
+        Assert.DoesNotContain("dispatch_after", Bridge());
+        Assert.DoesNotContain("Watchdog", Bridge());
     }
 
     [Fact]

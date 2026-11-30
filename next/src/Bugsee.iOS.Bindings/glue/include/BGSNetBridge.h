@@ -28,8 +28,9 @@ NS_ASSUME_NONNULL_BEGIN
 
 /// A data request (the only type today is "vh"). Called on the main thread (the glue hops there
 /// asynchronously when the SDK asks from another thread). `reply` may be called from any thread,
-/// once; further calls are ignored. If it is not called (and the method does not throw) within
-/// 450 ms the glue replies nil itself; the SDK's own budget is 500 ms. Do NOT block the main thread waiting for the
+/// once; further calls are ignored. If it is never called (and the method does not throw) the glue
+/// does not answer for you: the SDK bounds the request itself (500 ms, 50 ms for a wrapper that keeps
+/// timing out) and ignores a later reply. Do NOT block the main thread waiting for the
 /// managed runtime.
 - (void)requestDataWithType:(NSString *)dataType reply:(void (^)(NSString *_Nullable data))reply;
 

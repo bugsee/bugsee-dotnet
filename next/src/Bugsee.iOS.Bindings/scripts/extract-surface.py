@@ -235,7 +235,7 @@ def source_section(repo, commit, key_names):
         raise SystemExit("BGSManagedHierarchyTimeoutMs not found in the pinned source")
     return {
         "sourceCommit": commit,
-        # The SDK's own budget for a wrapper data request ("vh"); the glue's watchdog must stay below it.
+        # The SDK's own budget for a wrapper data request ("vh"); documentation only: the glue adds no timer of its own.
         "dataRequestTimeoutMs": int(budget.group(1)),
         "optionKeyValues": values,
         "wrapperInfo": {

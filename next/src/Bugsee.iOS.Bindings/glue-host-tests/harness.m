@@ -150,22 +150,16 @@ int main(void) {
             CHECK(bg.results.count == 1 && [bg.results[0] isEqual:@"first"], "reply delivered once");
         }
 
-        // 3c. watchdog: a delegate that neither replies nor throws gets nil within the bound; a late reply is ignored
+        // 3c. a silent delegate: the glue must NOT answer on its behalf (the SDK bounds the request and counts
+        // silent wrappers); a later reply is still delivered exactly once, a second one is ignored
         {
             d.neverReply = YES;
             Callback *wd = [Callback new];
-            NSDate *t0 = [NSDate date];
             [W() requestDataWithType:@"vh" callback:wd];
-            CHECK(wd.results.count == 0, "not answered immediately");
-            while (wd.results.count < 1 && [[NSDate date] timeIntervalSinceDate:t0] < 3) {
-                [[NSRunLoop mainRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.02]];
-            }
-            NSTimeInterval took = [[NSDate date] timeIntervalSinceDate:t0];
-            CHECK(wd.results.count == 1 && wd.results[0] == [NSNull null], "watchdog replied nil once");
-            CHECK(took >= 0.4 && took < 0.5, "watchdog bound ~450ms, took %.3f", took);
-            if (d.lateReply) d.lateReply(@"late");
-            [[NSRunLoop mainRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.1]];
-            CHECK(wd.results.count == 1, "late reply ignored");
+            [[NSRunLoop mainRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.6]];
+            CHECK(wd.results.count == 0, "glue does not answer for a silent delegate (%lu)", (unsigned long)wd.results.count);
+            if (d.lateReply) { d.lateReply(@"late"); d.lateReply(@"again"); }
+            CHECK(wd.results.count == 1 && [wd.results[0] isEqual:@"late"], "late reply delivered once");
             d.neverReply = NO;
         }
 

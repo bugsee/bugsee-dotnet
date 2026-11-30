@@ -79,7 +79,7 @@ itself is unobserved.
    call. The identity is refined later with `refineIdentityWithBuild:context:` on the *same* object, so no second
    channel is minted (workbook 5.1, "superseded channel").
 2. **`BGSBugseeWrapper`** delegating to the managed `BGSNetWrapperDelegate`: lifecycle (prefix stripped once, unknown
-   names forwarded as is), `vh` data requests (delivered to the delegate on the main thread via the asynchronous hop; reply exactly once; nil if nobody answers, the delegate throws, or the 450 ms watchdog fires, which is below the SDK's own 500 ms budget `BGSManagedHierarchyTimeoutMs`, extracted into `native-surface.json` as `dataRequestTimeoutMs`), secure rectangles (managed
+   names forwarded as is), `vh` data requests (delivered to the delegate on the main thread via the asynchronous hop; reply exactly once; nil only if there is no delegate or it throws; a silent delegate is NOT answered by the glue, because the SDK bounds the request itself with `BGSManagedHierarchyTimeoutMs`, 500 ms, extracted into `native-surface.json` as `dataRequestTimeoutMs`, or 50 ms after 3 consecutive timeouts, and an early nil would count as an answer and defeat that degradation), secure rectangles (managed
    returns the little-endian int32 buffer; only an `NSData` is passed on), report hooks (completion exactly once,
    completed natively when the process is terminating or the hook throws). `onWrapperChannelAvailable:` is the first
    thing that runs and does one atomic store.
@@ -103,9 +103,9 @@ itself is unobserved.
   unzips and really rejects a wrong zip; no binary is tracked.
 - Glue source: one `DOTNET` literal; one `setWrapper:` call, at `+load` and before the SDK launch; `wrapper_info`
   built from the constant; no invented crash mask; no `dispatch_sync`/waits; the hop shape and its use by the four
-  entry points (the SDK call must sit inside the hop block; a negative case proves a call after the block is rejected), the data request's delegate call inside the hop and its watchdog below the SDK budget; channel stored first and atomically; once-guards; no logs.
+  entry points (the SDK call must sit inside the hop block; a negative case proves a call after the block is rejected), the data request's delegate call inside the hop and no glue-side timer; channel stored first and atomically; once-guards; no logs.
 - `GlueHostTests`: compiles the glue against a **stub** SDK and runs `glue-host-tests/harness.m` on the Mac
-  (once-guards, prefix, launch options, hop inline on main / asynchronous off main without blocking, the `vh` delegate runs on main, the watchdog replies nil once within ~450 ms and a late reply is ignored). The child's stdout and stderr are read concurrently under a 3 minute kill timeout. Proves the
+  (once-guards, prefix, launch options, hop inline on main / asynchronous off main without blocking, the `vh` delegate runs on main, a silent delegate gets no answer from the glue, a late reply is delivered once). The child's stdout and stderr are read concurrently under a 3 minute kill timeout. Proves the
   glue's own logic only.
 - Binding surface: every enum value, option key, lifecycle name and selector equals `native-surface.json`
   (extracted from the headers and, for what no header declares, from the pinned `bugsee-cocoa` source);
