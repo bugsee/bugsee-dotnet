@@ -60,6 +60,12 @@ internal static class PublicDocumentation
                 missing.Add("T:" + typeName);
             }
 
+            if (type.BaseType?.FullName == "System.MulticastDelegate")
+            {
+                // The compiler generates the members of a delegate; the T: entry (with its param and returns tags) is its contract.
+                continue;
+            }
+
             const BindingFlags flags = BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
             foreach (var m in type.GetMembers(flags))
             {

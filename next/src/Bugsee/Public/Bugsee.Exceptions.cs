@@ -46,7 +46,9 @@ namespace BugseePlugin
         /// <summary>
         /// Installs global hooks that report exceptions nobody handled (see <see cref="BugseeExceptionHandlers"/>). Calling it
         /// again adds hooks; each exception object is reported once however many hooks see it.
-        /// Not part of <c>LaunchAsync</c>: install it yourself, early in startup.
+        /// After a successful launch with the <c>CrashReport</c> option on, <c>LaunchAsync</c> installs <see cref="BugseeExceptionHandlers.Default"/> for you (the previous
+        /// SDK captured unhandled managed exceptions without any setup, and so does this one). Call this yourself to add the
+        /// opt-in <see cref="BugseeExceptionHandlers.UnobservedTask"/> hook, or to install again after <see cref="UninstallExceptionHandlers"/>.
         /// </summary>
         /// <param name="which">The hooks to install; defaults to the AppDomain and the platform hook.</param>
         /// <remarks>Without a native SDK: the choice is remembered (<see cref="HandleTaskExceptions"/> reads it back) and nothing is hooked. Never throws.</remarks>
