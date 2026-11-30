@@ -91,7 +91,7 @@ namespace BugseePlugin
         /// </summary>
         /// <param name="name">Event name; must not be empty.</param>
         /// <param name="parameters">Optional parameters.</param>
-        /// <returns><c>true</c> when the SDK accepted the event; <c>false</c> for invalid arguments, before launch, or when dropped.</returns>
+        /// <returns><c>true</c> when the arguments validated and were handed to the SDK without error (the SDK gives no delivery answer); <c>false</c> for invalid arguments or when there is no native SDK.</returns>
         /// <remarks>Without a native SDK: the event is dropped and <c>false</c> is returned.</remarks>
         public static bool Event(string name, IDictionary<string, object>? parameters = null) =>
             Guard.Run(() => DataOperations.Event(FacadeRuntime.Current, name, parameters), false);
@@ -115,7 +115,7 @@ namespace BugseePlugin
 
         /// <summary>Adds a breadcrumb to the trail that is attached to reports.</summary>
         /// <param name="crumb">The breadcrumb; its message is required. Its properties are read once and its data is copied.</param>
-        /// <returns><c>true</c> when the SDK accepted it; <c>false</c> for an invalid breadcrumb, before launch, or when dropped.</returns>
+        /// <returns><c>true</c> when the arguments validated and were handed to the SDK without error (the SDK gives no delivery answer); <c>false</c> for invalid arguments or when there is no native SDK.</returns>
         /// <remarks>Without a native SDK: dropped, <c>false</c>.</remarks>
         public static bool AddBreadcrumb(BugseeBreadcrumb crumb) =>
             Guard.Run(() => DataOperations.AddBreadcrumb(FacadeRuntime.Current, crumb), false);
@@ -128,7 +128,7 @@ namespace BugseePlugin
         /// <param name="severity">Optional severity.</param>
         /// <param name="fields">Optional string fields; a <c>null</c> value rejects the call.</param>
         /// <param name="urgent">Whether the notification is urgent.</param>
-        /// <returns><c>true</c> when the SDK accepted it.</returns>
+        /// <returns><c>true</c> when the arguments validated and were handed to the SDK without error (the SDK gives no delivery answer); <c>false</c> for invalid arguments or when there is no native SDK.</returns>
         /// <remarks>Without a native SDK: dropped, <c>false</c>.</remarks>
         public static bool Notify(string title, string? body = null, BugseeSeverityLevel? severity = null, IReadOnlyDictionary<string, string>? fields = null, bool urgent = false) =>
             Guard.Run(() => DataOperations.Notify(FacadeRuntime.Current, title, body, severity, fields, urgent), false);
