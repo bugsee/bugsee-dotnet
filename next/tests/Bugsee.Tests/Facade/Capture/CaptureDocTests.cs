@@ -59,7 +59,7 @@ public class CaptureDocTests
     }
 
     [Theory]
-    [InlineData("`tests/Bugsee.Tests` 949")]
+    [InlineData("`tests/Bugsee.Tests` 958")]
     [InlineData("`NativeCaptureNamesTests` (56)")]
     [InlineData("`NativeLogGlueTests` (17)")]
     [InlineData("`NativeNetworkGlueTests` (19)")]

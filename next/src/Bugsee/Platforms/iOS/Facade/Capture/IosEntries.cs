@@ -34,8 +34,9 @@ namespace BugseePlugin.Platforms.Ios
 
     /// <summary>
     /// The native network event behind <see cref="INativeNetworkEntry"/>. The body is UTF-8 text both ways. The SDK's error
-    /// dictionary and its no-body-reason spelling are not mapped (their keys and values are unverified): the short error is neither
-    /// read nor written, and the reason passes through as the SDK wrote it.
+    /// dictionary is not mapped (its keys are unverified): the short error is neither read nor written. The no-body reason is mapped
+    /// both ways between the SDK's snake_case spelling and the managed names through <c>NativeCaptureNames.IosBodyReason</c> and
+    /// <c>ToIosBodyReason</c>; the spellings come from the previous SDK and are not confirmed on a device.
     /// </summary>
     internal sealed class IosNetworkEntry : INativeNetworkEntry
     {
