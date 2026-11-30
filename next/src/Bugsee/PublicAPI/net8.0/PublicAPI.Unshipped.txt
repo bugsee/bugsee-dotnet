@@ -11,6 +11,13 @@ BugseePlugin.BugseeColor.R.get -> byte
 BugseePlugin.BugseeColor.ToArgb() -> int
 BugseePlugin.BugseeColor.ToHex() -> string!
 BugseePlugin.BugseeColor.ToHtmlHex() -> string!
+BugseePlugin.BugseeExceptionHandlers
+BugseePlugin.BugseeExceptionHandlers.All = BugseePlugin.BugseeExceptionHandlers.UnobservedTask | BugseePlugin.BugseeExceptionHandlers.Default -> BugseePlugin.BugseeExceptionHandlers
+BugseePlugin.BugseeExceptionHandlers.AppDomain = 1 -> BugseePlugin.BugseeExceptionHandlers
+BugseePlugin.BugseeExceptionHandlers.Default = BugseePlugin.BugseeExceptionHandlers.AppDomain | BugseePlugin.BugseeExceptionHandlers.Platform -> BugseePlugin.BugseeExceptionHandlers
+BugseePlugin.BugseeExceptionHandlers.None = 0 -> BugseePlugin.BugseeExceptionHandlers
+BugseePlugin.BugseeExceptionHandlers.Platform = 4 -> BugseePlugin.BugseeExceptionHandlers
+BugseePlugin.BugseeExceptionHandlers.UnobservedTask = 2 -> BugseePlugin.BugseeExceptionHandlers
 BugseePlugin.BugseeIssueType
 BugseePlugin.BugseeIssueType.Bug = 1 -> BugseePlugin.BugseeIssueType
 BugseePlugin.BugseeIssueType.Crash = 3 -> BugseePlugin.BugseeIssueType
@@ -29,12 +36,18 @@ BugseePlugin.BugseeSeverityLevel.High = 3 -> BugseePlugin.BugseeSeverityLevel
 BugseePlugin.BugseeSeverityLevel.Low = 1 -> BugseePlugin.BugseeSeverityLevel
 BugseePlugin.BugseeSeverityLevel.Medium = 2 -> BugseePlugin.BugseeSeverityLevel
 BugseePlugin.IBugsee
+BugseePlugin.IBugsee.Assert(bool condition, string! description = "", string! location = "") -> void
 BugseePlugin.IBugsee.IsSupported.get -> bool
+BugseePlugin.IBugsee.LogException(System.Exception! exception, string? domain = null) -> System.Threading.Tasks.Task<bool>!
+BugseePlugin.IBugsee.LogUnhandledException(System.Exception! exception) -> System.Threading.Tasks.Task<bool>!
 override BugseePlugin.BugseeColor.Equals(object? obj) -> bool
 override BugseePlugin.BugseeColor.GetHashCode() -> int
 override BugseePlugin.BugseeColor.ToString() -> string!
+static BugseePlugin.Bugsee.Assert(bool condition, string! description = "", string! location = "") -> void
 static BugseePlugin.Bugsee.GetInstance() -> BugseePlugin.IBugsee!
 static BugseePlugin.Bugsee.IsSupported.get -> bool
+static BugseePlugin.Bugsee.LogException(System.Exception! exception, string? domain = null) -> System.Threading.Tasks.Task<bool>!
+static BugseePlugin.Bugsee.LogUnhandledException(System.Exception! exception) -> System.Threading.Tasks.Task<bool>!
 static BugseePlugin.BugseeColor.Empty.get -> BugseePlugin.BugseeColor
 static BugseePlugin.BugseeColor.FromArgb(byte a, byte r, byte g, byte b) -> BugseePlugin.BugseeColor
 static BugseePlugin.BugseeColor.FromArgb(int argb) -> BugseePlugin.BugseeColor
