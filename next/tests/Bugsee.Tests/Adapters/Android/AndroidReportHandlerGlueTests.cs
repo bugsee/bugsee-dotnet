@@ -93,8 +93,51 @@ public class AndroidReportHandlerGlueTests
         var r = new Rig();
         r.Handler.Behavior = (_, _, _) => { };
         r.Glue.OnHook(ReportHook.Before, new object(), "r1", Live, false, r.Completion);
-        Assert.Equal(TimeSpan.FromSeconds(28), r.Scheduler.LastDelay);
+        Assert.Equal(TimeSpan.FromSeconds(18), r.Scheduler.LastDelay);
         Assert.True(r.Glue.Deadline < ReportHandlerPolicy.Get(Bugsee.Internal.Safety.NativePlatform.Android, ReportPath.Live).PerHandlerBudget);
+    }
+
+    [Fact]
+    public void TheManagedDeadlineIsDerivedFromTheJavaWatchdogAndFiresFirst()
+    {
+        var java = System.IO.File.ReadAllText(System.IO.Path.Combine(
+            RepoPaths.NextRoot, "src", "Bugsee.Android.Bindings", "Java", "com", "bugsee", "dotnet", "wrapper", "DotNetWrapper.java"));
+        var m = System.Text.RegularExpressions.Regex.Match(java, @"REPORT_HOOK_WATCHDOG_MS\s*=\s*([\d_]+)L");
+        Assert.True(m.Success);
+        var nativeMs = long.Parse(m.Groups[1].Value.Replace("_", ""));
+        Assert.Equal(TimeSpan.FromMilliseconds(nativeMs), AndroidReportHandlerGlue.NativeWatchdog);
+        Assert.True(new AndroidReportHandlerGlue(() => null).Deadline < TimeSpan.FromMilliseconds(nativeMs));
+    }
+
+    [Fact]
+    public void AnAfterSettledByTheWatchdogBeforeDoneIsRedeliveredNotSkipped()
+    {
+        var r = new Rig();
+        r.Handler.Behavior = (_, _, _) => { }; // never says done
+        r.Glue.OnHook(ReportHook.After, new object(), "r1", Live, false, r.Completion);
+        Assert.Equal(0, r.Completions);
+        r.Scheduler.FireAll();
+        Assert.Equal(1, r.Completions);
+
+        r.Handler.Behavior = null;
+        r.Glue.OnHook(ReportHook.After, new object(), "r1", Live, false, r.Completion);
+        Assert.Equal(2, r.Handler.Calls.Count);
+        Assert.Equal(2, r.Completions);
+    }
+
+    [Fact]
+    public void AnAfterIsNotMarkedAppliedUntilDoneIsCalled()
+    {
+        var r = new Rig();
+        Action? finish = null;
+        r.Handler.Behavior = (_, _, done) => finish = done;
+        r.Glue.OnHook(ReportHook.After, new object(), "r1", Live, false, r.Completion);
+        // handler returned but has not called done: a concurrent delivery is in progress, not applied
+        r.Glue.OnHook(ReportHook.After, new object(), "r1", Live, false, r.Completion);
+        Assert.Single(r.Handler.Calls);
+        finish!();
+        r.Glue.OnHook(ReportHook.After, new object(), "r1", Live, false, r.Completion);
+        Assert.Single(r.Handler.Calls); // now applied: skipped
     }
 
     [Theory]

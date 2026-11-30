@@ -76,4 +76,18 @@ public class AndroidIdentityTests
         Assert.Equal(2, h.Native.Refines.Count);
         Assert.Equal("1", h.Native.Refines[1].Version);
     }
+
+    [Fact]
+    public void AFailedNativePushLeavesTheManagedIdentityUnchanged()
+    {
+        var h = new Harness();
+        var before = h.Identity.Current;
+        h.Native.ThrowOnRefine = true;
+        Assert.Throws<System.InvalidOperationException>(() => h.Core.Identity.Refine("9", "z", null));
+        Assert.Same(before, h.Identity.Current);
+
+        h.Native.ThrowOnRefine = false;
+        h.Core.Identity.Refine("9", "z", null);
+        Assert.Equal("9", h.Identity.Current.Version);
+    }
 }

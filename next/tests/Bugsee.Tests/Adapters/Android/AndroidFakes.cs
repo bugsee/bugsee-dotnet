@@ -80,6 +80,7 @@ internal sealed class FakeWrapperNative : IAndroidWrapperNative
     public bool ThrowOnGetChannel { get; set; }
     public bool ThrowOnPublish { get; set; }
     public bool ThrowOnReady { get; set; }
+    public bool ThrowOnRefine { get; set; }
 
     public IAndroidWrapperEvents? Delegate { get; private set; }
     public int DelegateSets { get; private set; }
@@ -102,7 +103,10 @@ internal sealed class FakeWrapperNative : IAndroidWrapperNative
     }
 
     public void RefineIdentity(string version, string build, IReadOnlyDictionary<string, string> context)
-        => Refines.Add((version, build, context));
+    {
+        if (ThrowOnRefine) throw new InvalidOperationException("native secret text");
+        Refines.Add((version, build, context));
+    }
 
     public void PublishSecureRectangles(int display, int[]? buffer)
     {

@@ -13,13 +13,20 @@ namespace Bugsee.Internal.Adapters.Droid;
 ///   no handler, terminating, unknown thread, duplicate delivery;
 /// - <c>isTerminating == true</c> never reaches the handler and never waits (8.1.1);
 /// - a thread that is not the SDK's live handler thread is unknown: complete natively, no round trip (8.1.3);
-/// - onAfter is at least once (8.2.2): a second delivery of the same report id is skipped by <see cref="ReportDeliveryGuard"/>
-///   and completes immediately; a faulted attempt stays eligible. onBefore is not guarded (at most once).
+/// - onAfter is at least once (8.2.2): a report id counts as applied only when the handler called done in time; a second
+///   delivery after that is skipped by <see cref="ReportDeliveryGuard"/> and completes immediately; a faulted attempt, or
+///   one the deadline settled before done, stays eligible. onBefore is not guarded (at most once).
 /// Nothing from an exception or the report goes anywhere (1.6).
 /// </summary>
 internal sealed class AndroidReportHandlerGlue
 {
-    /// <summary>Margin kept under the SDK's per-handler budget so the completion lands before the SDK gives up.</summary>
+    /// <summary>
+    /// The Java adapter's report-hook watchdog (<c>DotNetWrapper.REPORT_HOOK_WATCHDOG_MS</c>, 20 s). Pinned to the Java
+    /// source by a test. The managed deadline is derived from it, so managed always settles first.
+    /// </summary>
+    public static readonly TimeSpan NativeWatchdog = TimeSpan.FromMilliseconds(20_000);
+
+    /// <summary>Margin kept under the native watchdog so the managed completion lands before it fires.</summary>
     public static readonly TimeSpan DeadlineMargin = TimeSpan.FromSeconds(2);
 
     private readonly Func<IManagedReportHandler?> _handler;
@@ -36,7 +43,7 @@ internal sealed class AndroidReportHandlerGlue
         _handler = handler ?? throw new ArgumentNullException(nameof(handler));
         _guard = guard ?? new ReportDeliveryGuard();
         _scheduler = scheduler ?? new TimerDeadlineScheduler();
-        _deadline = deadline ?? (ReportHandlerPolicy.Get(NativePlatform.Android, ReportPath.Live).PerHandlerBudget - DeadlineMargin);
+        _deadline = deadline ?? (NativeWatchdog - DeadlineMargin);
     }
 
     /// <summary>The deadline after which the completion runs even if the handler is silent.</summary>
@@ -61,24 +68,31 @@ internal sealed class AndroidReportHandlerGlue
             return;
         }
 
-        var gate = new CompletionGate(completion, _scheduler, _deadline);
         if (hook == ReportHook.After && !string.IsNullOrEmpty(reportId))
         {
-            var outcome = _guard.Run(reportId!, () => handler.Handle(hook, report, () => gate.Complete()));
-            switch (outcome)
+            var outcome = _guard.Begin(reportId!, out var ticket);
+            if (outcome != DeliveryOutcome.Applied)
             {
-                case DeliveryOutcome.Applied:
-                    break; // the handler completes the gate, or the deadline does
-                case DeliveryOutcome.Faulted:
-                    gate.Fault();
-                    break;
-                default: // AlreadyApplied, InProgress: another delivery owns the edits; just release the SDK
-                    gate.Complete();
-                    break;
+                // AlreadyApplied, InProgress: another delivery owns the edits; just release the SDK
+                CompletionGate.Immediate(completion);
+                return;
             }
+
+            CompletionGate? guarded = null;
+            guarded = new CompletionGate(
+                () =>
+                {
+                    // Reason is written before the completion runs: only a handler-driven done counts as applied.
+                    if (guarded!.Reason == SettleReason.Completed) ticket!.Succeed(); else ticket!.Abandon();
+                    completion();
+                },
+                _scheduler, _deadline);
+            var g = guarded;
+            g.Run(() => handler.Handle(hook, report, () => g.Complete()));
             return;
         }
 
+        var gate = new CompletionGate(completion, _scheduler, _deadline);
         gate.Run(() => handler.Handle(hook, report, () => gate.Complete()));
     }
 }

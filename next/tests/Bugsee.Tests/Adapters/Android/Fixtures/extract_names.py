@@ -1,5 +1,10 @@
-import re, subprocess, sys
-S = "/Volumes/External2TB/tmp-claude/claude-501/-Volumes-External2TB-Projects-Bugsee-cross-dotnet/419ebe10-23ce-48f0-a598-cb595477306f/scratchpad/android/src"
+import os, re, subprocess, sys
+USAGE = "usage: python3 extract_names.py <out-file> [<android-sdk-clone>]  (or set BUGSEE_ANDROID_SDK_CLONE)"
+if len(sys.argv) < 2 or len(sys.argv) > 3:
+    sys.exit(USAGE)
+S = sys.argv[2] if len(sys.argv) == 3 else os.environ.get("BUGSEE_ANDROID_SDK_CLONE")
+if not S or not os.path.isdir(S):
+    sys.exit("error: Android SDK clone path missing or not a directory. " + USAGE)
 B = "library/src/main/java/com/bugsee/library/"
 def show(path):
     return subprocess.check_output(["git","-C",S,"show","v7.6.1:"+B+path]).decode()
@@ -8,7 +13,7 @@ def strip(src):
     return re.sub(r"//[^\n]*", "", src)
 out = []
 out.append("# Names and constants the Android adapter relies on, extracted by script from the pinned Android SDK (git tag v7.6.1).")
-out.append("# Script: scratchpad/androidadapter/extract_names.py. Never hand-edit; re-run it when the pin moves.")
+out.append("# Script: extract_names.py (this folder). Never hand-edit; re-run it when the pin moves.")
 def enum_members(src, name):
     m = re.search(r"enum\s+"+name+r"\b[^{]*\{", src)
     i = m.end(); depth = 0; cur = ""; parts = []

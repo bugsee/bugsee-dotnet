@@ -25,15 +25,14 @@ internal sealed class AndroidIdentityRefiner
     /// <summary>Does the native copy of the type string spell it like the managed one (2.4.3)?</summary>
     public bool TypeSpellingMatches() => WrapperIdentity.IsSameTypeSpelling(_native.WrapperTypeString);
 
-    /// <summary>Replace the identity and push it native. Returns the identity that was replaced.</summary>
+    /// <summary>Push the refined identity native, then replace the managed one (only on a successful push). Returns the identity that was replaced.</summary>
     public WrapperIdentity Refine(string? version, string? build, IEnumerable<KeyValuePair<string, object?>>? context)
     {
         lock (_gate)
         {
             var next = _holder.Current.Refine(version, build, context);
-            var previous = _holder.Replace(next);
-            Push(next);
-            return previous;
+            Push(next); // if this throws the holder is untouched, so managed and Java identity cannot diverge
+            return _holder.Replace(next);
         }
     }
 
