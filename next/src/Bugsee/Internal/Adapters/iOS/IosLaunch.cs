@@ -47,19 +47,18 @@ namespace Bugsee.Internal.Adapters.Ios
     /// <summary>
     /// The launch/stop input side of the glue helper. The glue adds <c>wrapper_info {type "DOTNET", version, build}</c> and
     /// the main-thread hop; this class: gates the options to the iOS key set (iOS drops unknown keys silently), validates an
-    /// explicit crash mask, passes it only when supplied, and seeds the channel status from the launch and stop callbacks
-    /// so network events (held until Launched) and everything else are not stuck if an event was missed.
-    /// Seeding is monotonic: it never replaces a status a lifecycle event already set.
+    /// explicit crash mask and passes it only when supplied. It does NOT write the channel status: the lifecycle events
+    /// are the only status authority (workbook 4.6), because a seed from the launch callback races the lifecycle queue.
     /// </summary>
     internal sealed class IosLaunchCoordinator
     {
         private readonly IIosBridgeNative _bridge;
-        private readonly ChannelHolder _holder;
+        private readonly Action? _beforeLaunch;
 
-        public IosLaunchCoordinator(IIosBridgeNative bridge, ChannelHolder holder)
+        public IosLaunchCoordinator(IIosBridgeNative bridge, Action? beforeLaunch = null)
         {
             _bridge = bridge ?? throw new ArgumentNullException(nameof(bridge));
-            _holder = holder ?? throw new ArgumentNullException(nameof(holder));
+            _beforeLaunch = beforeLaunch;
         }
 
         public IosLaunchReport Launch(IosLaunchRequest request, Action<bool>? started)
@@ -76,18 +75,8 @@ namespace Bugsee.Internal.Adapters.Ios
                 return new IosLaunchReport(gated.DroppedForPlatform, gated.Unknown, false);
             }
 
-            _bridge.Launch(request.Token, gated.Accepted, crash, accepted =>
-            {
-                if (accepted)
-                {
-                    var status = _holder.Status;
-                    if (status == SdkStatus.NotLaunched || status == SdkStatus.Stopped)
-                    {
-                        _holder.SetStatus(SdkStatus.Launching);
-                    }
-                }
-                Invoke(started, accepted);
-            });
+            try { _beforeLaunch?.Invoke(); } catch (Exception) { }
+            _bridge.Launch(request.Token, gated.Accepted, crash, accepted => Invoke(started, accepted));
             return new IosLaunchReport(gated.DroppedForPlatform, gated.Unknown, true);
         }
 
@@ -95,10 +84,6 @@ namespace Bugsee.Internal.Adapters.Ios
         {
             _bridge.Stop(() =>
             {
-                if (_holder.Status == SdkStatus.Stopping)
-                {
-                    _holder.SetStatus(SdkStatus.Stopped);
-                }
                 if (completion != null) Invoke(completion);
             });
         }

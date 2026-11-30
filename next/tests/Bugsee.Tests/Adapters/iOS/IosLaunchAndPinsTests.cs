@@ -80,19 +80,39 @@ public class IosLaunchAndPinsTests
     }
 
     [Fact]
-    public void LaunchAcceptedSeedsLaunchingOnlyWhenNoEventSetTheStatusYet()
+    public void LaunchCallbackNeverWritesTheStatus()
     {
         var (core, bridge) = Started();
         core.Launcher.Launch(new IosLaunchRequest("tok", null, null), null);
-        Assert.Equal(SdkStatus.NotLaunched, core.Channel.Status);
         bridge.LaunchStarted!(true);
-        Assert.Equal(SdkStatus.Launching, core.Channel.Status);
+        Assert.Equal(SdkStatus.NotLaunched, core.Channel.Status);
 
-        var (core2, bridge2) = Started();
-        core2.Launcher.Launch(new IosLaunchRequest("tok", null, null), null);
-        bridge2.Callbacks!.OnLifecycleEvent("Launched", null);
-        bridge2.LaunchStarted!(true);
-        Assert.Equal(SdkStatus.Launched, core2.Channel.Status); // never regresses
+        bridge.Callbacks!.OnLifecycleEvent("Launched", null);
+        bridge.LaunchStarted!(true); // late callback after the event: must not regress
+        Assert.Equal(SdkStatus.Launched, core.Channel.Status);
+    }
+
+    [Fact]
+    public void LaunchRetriesAttachingAMissingChannel()
+    {
+        var bridge = new FakeIosBridge { Channel = null };
+        var core = IosT.Core(bridge);
+        core.Start();
+        Assert.Null(core.Channel.Current);
+        bridge.Channel = new FakeIosChannelNative { Id = 1 };
+        core.Launcher.Launch(new IosLaunchRequest("tok", null, null), null);
+        Assert.NotNull(core.Channel.Current);
+    }
+
+    [Fact]
+    public void ALifecycleEventRetriesAttachingAMissingChannel()
+    {
+        var bridge = new FakeIosBridge { Channel = null };
+        var core = IosT.Core(bridge);
+        core.Start();
+        bridge.Channel = new FakeIosChannelNative { Id = 1 };
+        bridge.Callbacks!.OnLifecycleEvent("Launching", null);
+        Assert.NotNull(core.Channel.Current);
     }
 
     [Fact]
@@ -115,18 +135,15 @@ public class IosLaunchAndPinsTests
     }
 
     [Fact]
-    public void StopSeedsStoppedOnlyWhileStopping()
+    public void StopCompletionCallsBackAndNeverWritesTheStatus()
     {
         var (core, bridge) = Started();
         var done = 0;
+        bridge.Callbacks!.OnLifecycleEvent("Stopping", null);
         core.Launcher.Stop(() => done++);
         bridge.StopCompletion!();
         Assert.Equal(1, done);
-        Assert.Equal(SdkStatus.NotLaunched, core.Channel.Status);
-
-        bridge.Callbacks!.OnLifecycleEvent("Stopping", null);
-        bridge.StopCompletion!();
-        Assert.Equal(SdkStatus.Stopped, core.Channel.Status);
+        Assert.Equal(SdkStatus.Stopping, core.Channel.Status);
     }
 
     // ---- pins against the binding and the SDK extraction ----

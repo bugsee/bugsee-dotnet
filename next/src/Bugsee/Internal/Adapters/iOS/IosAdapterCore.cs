@@ -42,13 +42,13 @@ namespace Bugsee.Internal.Adapters.Ios
             _status = statusSource;
 
             Channel = new ChannelHolder();
-            Lifecycle = new LifecycleDispatcher { Observer = Channel.OnLifecycle };
+            Lifecycle = new LifecycleDispatcher { Observer = e => { TryAttachChannel(); Channel.OnLifecycle(e); } };
             Identity = new IdentityHolder(WrapperIdentity.Bootstrap(bridge.WrapperVersion));
             _metrics = new IosDisplayMetrics(screen, main);
             SecureRegions = new SecureRegionRegistry(NativeUnit.Points, _metrics);
             ReportHandlers = new IosReportHandlerRouter(main, scheduler);
             NativeChannel = new IosWrapperChannel(bridge);
-            Launcher = new IosLaunchCoordinator(bridge, Channel);
+            Launcher = new IosLaunchCoordinator(bridge, TryAttachChannel);
             Callbacks = new IosWrapperCallbacks(Lifecycle, new IosDataRequestRouter(), new IosSecureRectanglesBridge(SecureRegions), ReportHandlers);
         }
 
@@ -69,6 +69,15 @@ namespace Bugsee.Internal.Adapters.Ios
             get { lock (_gate) { return _started; } }
         }
 
+        /// <summary>Attaches the channel adapter when the glue has one and the holder has none yet. Cheap; safe to call often.</summary>
+        public void TryAttachChannel()
+        {
+            if (Channel.Current == null && _bridge.GetChannel() != null)
+            {
+                Channel.OnChannelAvailable(NativeChannel);
+            }
+        }
+
         public void Start()
         {
             lock (_gate)
@@ -81,10 +90,7 @@ namespace Bugsee.Internal.Adapters.Ios
                 using (Channel.EnterRegistration())
                 {
                     _bridge.EnsureRegistered();
-                    if (_bridge.GetChannel() != null)
-                    {
-                        Channel.OnChannelAvailable(NativeChannel);
-                    }
+                    TryAttachChannel();
                 }
 
                 _bridge.SetCallbacks(Callbacks);
