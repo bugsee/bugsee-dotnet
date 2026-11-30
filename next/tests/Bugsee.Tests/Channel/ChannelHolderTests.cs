@@ -19,7 +19,7 @@ public class ChannelHolderTests
     {
         var a = new FakeChannel();
         var b = new FakeChannel();
-        var h = new ChannelHolder();
+        var h = new ChannelHolder(scheduler: new InlineScheduler());
         h.OnChannelAvailable(a);
         h.OnChannelAvailable(b);
         Assert.Same(b, h.Current);
@@ -34,7 +34,7 @@ public class ChannelHolderTests
     {
         var a = new FakeChannel();
         var b = new FakeChannel();
-        var h = new ChannelHolder();
+        var h = new ChannelHolder(scheduler: new InlineScheduler());
         h.OnChannelAvailable(a);
         Put(h, "early");               // not launched: kept
         h.OnChannelAvailable(b);       // identity refined: new channel
@@ -47,7 +47,7 @@ public class ChannelHolderTests
     public void NothingIsSentFromInsideTheCallbackOnlyAfterSetWrapperReturns()
     {
         var ch = new FakeChannel();
-        var h = new ChannelHolder();
+        var h = new ChannelHolder(scheduler: new InlineScheduler());
         h.SetStatus(SdkStatus.Launched);
         Put(h, "buffered-before-channel"); // channel missing: buffered
 
@@ -67,7 +67,7 @@ public class ChannelHolderTests
     public void NestedRegistrationsFlushOnlyWhenTheLastOneCloses()
     {
         var ch = new FakeChannel();
-        var h = new ChannelHolder();
+        var h = new ChannelHolder(scheduler: new InlineScheduler());
         h.SetStatus(SdkStatus.Launched);
         h.OnChannelAvailable(ch);
         var outer = h.EnterRegistration();
@@ -82,52 +82,123 @@ public class ChannelHolderTests
     }
 
     [Fact]
-    public void DrainerPassIsBoundedUnderASustainedProducerFlood()
+    public void BacklogIsNeverDrainedOnTheCallerOfSetStatusSubmitOrRegistrationDispose()
     {
-        var h = new ChannelHolder();
-        for (var i = 0; i < 3; i++) Put(h, "b" + i);
-        var sends = 0;
+        var sched = new ManualScheduler();
+        var h = new ChannelHolder(scheduler: sched);
         var ch = new FakeChannel();
-        ch.OnCall = _ =>
-        {
-            // a producer that outpaces the drain: every send is answered by a new submission
-            if (Interlocked.Increment(ref sends) < 10000) Put(h, "flood");
-        };
         h.OnChannelAvailable(ch);
-        var drainer = Task.Run(() => h.SetStatus(SdkStatus.Launched));
-        Assert.True(Blocking.Within(drainer, 5000), "the drainer must return");
-        // Each pass is bounded, but the rest is handed to a new pass: eventually everything is delivered.
-        var deadline = Environment.TickCount64 + 20000;
-        while (h.BufferedCount(SubmissionKind.Log) > 0 && Environment.TickCount64 < deadline) Thread.Sleep(10);
-        Assert.Equal(0, h.BufferedCount(SubmissionKind.Log));
-        Assert.True(Volatile.Read(ref sends) >= 3);
+        Put(h, "1"); Put(h, "2");
+        h.SetStatus(SdkStatus.Launched);              // lifecycle thread: only asks for a drain
+        Assert.Empty(ch.Calls);
+        Assert.Equal(1, sched.Pending);
+        Put(h, "3");                                  // backlog pending: queued, not sent inline
+        using (h.EnterRegistration()) { }             // registration dispose: also only asks
+        Assert.Empty(ch.Calls);
+        Assert.Equal(1, sched.Pending);               // one drain job at a time
+        var drainThread = -1;
+        ch.OnCall = _ => drainThread = Environment.CurrentManagedThreadId;
+        Assert.True(Blocking.Within(Task.Run(() => sched.RunAll()), 5000));
+        Assert.Equal(new[] { "log4:1", "log4:2", "log4:3" }, ch.Calls);
+        Assert.NotEqual(Environment.CurrentManagedThreadId, drainThread);
     }
 
     [Fact]
-    public void ItemQueuedWhileASendIsInFlightIsNotLeftStuckWhenTheDrainerExits()
+    public void DrainJobSendsABoundedSliceThenReschedulesKeepingFifo()
     {
-        var h = new ChannelHolder();
-        Put(h, "first");
-        var release = new ManualResetEventSlim();
-        var inSend = new ManualResetEventSlim();
-        var first = 0;
-        var ch = new FakeChannel { OnCall = _ => { if (Interlocked.Increment(ref first) == 1) { inSend.Set(); release.Wait(5000); } } };
+        var sched = new ManualScheduler();
+        var h = new ChannelHolder(maxBufferedPerKind: 1000, scheduler: sched, sliceSize: 4);
+        var ch = new FakeChannel();
         h.OnChannelAvailable(ch);
-        var a = Task.Run(() => h.SetStatus(SdkStatus.Launched));
-        Assert.True(inSend.Wait(5000));
-        Put(h, "late"); // queued: backlog in flight, drainer busy
-        release.Set();
-        Assert.True(Blocking.Within(a, 5000));
-        var deadline = Environment.TickCount64 + 5000;
-        while (h.BufferedCount(SubmissionKind.Log) > 0 && Environment.TickCount64 < deadline) Thread.Sleep(10);
+        for (var i = 0; i < 10; i++) Put(h, i.ToString());
+        h.SetStatus(SdkStatus.Launched);
+        Assert.True(sched.RunOne());
+        Assert.Equal(4, ch.Calls.Count);
+        Assert.Equal(1, sched.Pending);               // the rest was handed to a fresh job
+        sched.RunAll();
+        Assert.Equal(Enumerable.Range(0, 10).Select(i => "log4:" + i), ch.Calls);
+        Assert.Equal(0, sched.Pending);
+    }
+
+    [Fact]
+    public void SustainedProducerFloodNeverMakesOneJobUnbounded()
+    {
+        var sched = new ManualScheduler();
+        var h = new ChannelHolder(scheduler: sched, sliceSize: 5);
+        h.OnChannelAvailable(new FakeChannel());
+        var sends = 0;
+        var ch = new FakeChannel();
+        ch.OnCall = _ => { if (++sends < 100) Put(h, "flood"); }; // every send is answered by a new submission
+        h.OnChannelAvailable(ch);
+        Put(h, "seed");
+        h.SetStatus(SdkStatus.Launched);
+        Assert.True(sched.RunOne());
+        Assert.Equal(5, sends);                       // exactly one slice, although work remains
+        Assert.Equal(1, sched.Pending);
+        sched.RunAll();
         Assert.Equal(0, h.BufferedCount(SubmissionKind.Log));
-        Assert.Contains("log4:late", ch.Calls);
+        Assert.Equal(100, sends);
+    }
+
+    [Fact]
+    public void ItemQueuedWhileASliceIsSendingIsNotLeftWithoutADrainer()
+    {
+        var sched = new ManualScheduler();
+        var h = new ChannelHolder(scheduler: sched);
+        Put(h, "first");
+        var ch = new FakeChannel();
+        var fired = false;
+        ch.OnCall = _ => { if (!fired) { fired = true; Put(h, "late"); } }; // queued while a send is in flight
+        h.OnChannelAvailable(ch);
+        h.SetStatus(SdkStatus.Launched);
+        sched.RunAll();
+        Assert.Equal(new[] { "log4:first", "log4:late" }, ch.Calls);
+        Assert.Equal(0, h.BufferedCount(SubmissionKind.Log));
+    }
+
+    [Fact]
+    public void DrainWaitsWhileARegistrationIsOpenAndResumesOnDispose()
+    {
+        var sched = new ManualScheduler();
+        var h = new ChannelHolder(scheduler: sched);
+        var ch = new FakeChannel();
+        h.OnChannelAvailable(ch);
+        h.SetStatus(SdkStatus.Launched);
+        var scope = h.EnterRegistration();
+        Put(h, "x");
+        sched.RunAll();                               // even a stray job must not send during registration
+        Assert.Empty(ch.Calls);
+        scope.Dispose();
+        sched.RunAll();
+        Assert.Equal(new[] { "log4:x" }, ch.Calls);
+    }
+
+    [Fact]
+    public void ASchedulerThatThrowsDoesNotWedgeTheHolder()
+    {
+        var h = new ChannelHolder(scheduler: new ThrowingOnceScheduler());
+        var ch = new FakeChannel();
+        h.OnChannelAvailable(ch);
+        Put(h, "a");
+        h.SetStatus(SdkStatus.Launched);              // Post throws once: flag is reset
+        h.Flush();                                    // next request works
+        Assert.Equal(new[] { "log4:a" }, ch.Calls);
+    }
+
+    private sealed class ThrowingOnceScheduler : IBacklogScheduler
+    {
+        private bool _thrown;
+        public void Post(Action work)
+        {
+            if (!_thrown) { _thrown = true; throw new InvalidOperationException(); }
+            work();
+        }
     }
 
     [Fact]
     public void OnChannelAvailableTakesNoLockSoNativeRegistrationCannotDeadlock()
     {
-        var h = new ChannelHolder();
+        var h = new ChannelHolder(scheduler: new InlineScheduler());
         var release = new ManualResetEventSlim();
         var inSend = new ManualResetEventSlim();
         var blocker = new FakeChannel { OnCall = _ => { inSend.Set(); release.Wait(5000); } };
@@ -146,7 +217,7 @@ public class ChannelHolderTests
     [Fact]
     public void ASecondProducerIsSentInlineOnItsOwnThreadWhileAnotherSendIsBlocked()
     {
-        var h = new ChannelHolder();
+        var h = new ChannelHolder(scheduler: new InlineScheduler());
         var release = new ManualResetEventSlim();
         var inSend = new ManualResetEventSlim();
         var threads = new Dictionary<string, int>();
@@ -179,7 +250,7 @@ public class ChannelHolderTests
     public void KeepWithStampBuffersBeforeLaunchAndFlushesInOrderOnLaunching()
     {
         var ch = new FakeChannel();
-        var h = new ChannelHolder(PreLaunchPolicy.KeepWithStamp);
+        var h = new ChannelHolder(scheduler: new InlineScheduler());
         h.OnChannelAvailable(ch);
         Put(h, "1"); Put(h, "2"); Put(h, "3");
         Assert.Empty(ch.Calls);
@@ -190,57 +261,27 @@ public class ChannelHolderTests
     }
 
     [Fact]
-    public void DropPolicyDiscardsBeforeLaunchAndWhatWasQueued()
-    {
-        var ch = new FakeChannel();
-        var h = new ChannelHolder(PreLaunchPolicy.Drop);
-        h.OnChannelAvailable(ch);
-        Put(h, "before");                    // dropped immediately
-        Assert.Equal(1, h.DroppedCount(SubmissionKind.Log));
-        h.SetStatus(SdkStatus.Launching);
-        Put(h, "after");                     // produced after Launching: kept
-        Assert.Equal(new[] { "log4:after" }, ch.Calls);
-    }
-
-    [Fact]
-    public void DropPolicyDiscardsAnAlreadyQueuedItemWhenLaunchingArrives()
-    {
-        var h = new ChannelHolder(PreLaunchPolicy.Drop);
-        h.SetStatus(SdkStatus.Launching);    // status says running, but no channel yet: items wait
-        Put(h, "waiting");
-        Assert.Equal(1, h.BufferedCount(SubmissionKind.Log));
-        h.SetStatus(SdkStatus.Stopped);
-        h.SetStatus(SdkStatus.Launching);    // relaunch: the choice applies again, queue is discarded first
-        Assert.Equal(0, h.BufferedCount(SubmissionKind.Log));
-        Assert.Equal(1, h.DroppedCount(SubmissionKind.Log));
-    }
-
-    [Fact]
-    public void AfterStopItemsAreBufferedOrDroppedPerPolicy()
+    public void ItemsProducedAfterStopAreKeptAndFlushedAsABurstAtTheNextLaunching()
     {
         var keepCh = new FakeChannel();
-        var keep = new ChannelHolder(PreLaunchPolicy.KeepWithStamp);
+        var keep = new ChannelHolder(scheduler: new InlineScheduler());
         keep.OnChannelAvailable(keepCh);
         keep.SetStatus(SdkStatus.Launched);
         keep.SetStatus(SdkStatus.Stopping);
         Put(keep, "k");
         keep.SetStatus(SdkStatus.Stopped);
+        Put(keep, "k2");
         Assert.Empty(keepCh.Calls);
+        Assert.Equal(2, keep.BufferedCount(SubmissionKind.Log));
         keep.SetStatus(SdkStatus.Launching);
-        Assert.Single(keepCh.Calls);
-
-        var drop = new ChannelHolder(PreLaunchPolicy.Drop);
-        drop.SetStatus(SdkStatus.Stopped);
-        Put(drop, "d");
-        Assert.Equal(1, drop.DroppedCount(SubmissionKind.Log));
-        Assert.Equal(0, drop.BufferedCount(SubmissionKind.Log));
+        Assert.Equal(new[] { "log4:k", "log4:k2" }, keepCh.Calls);
     }
 
     [Fact]
     public void IosHoldsNetworkEventsUntilLaunchedButNotLogsOrBreadcrumbs()
     {
         var ch = new FakeChannel(ChannelPlatformFacts.Ios);
-        var h = new ChannelHolder();
+        var h = new ChannelHolder(scheduler: new InlineScheduler());
         h.OnChannelAvailable(ch);
         h.SetStatus(SdkStatus.Launching);
         h.Submit(SubmissionKind.Network, c => c.AddNetworkEvent(T.Net("n1"), true));
@@ -257,7 +298,7 @@ public class ChannelHolderTests
     public void AndroidSendsNetworkEventsAlreadyWhileLaunching()
     {
         var ch = new FakeChannel(ChannelPlatformFacts.Android);
-        var h = new ChannelHolder();
+        var h = new ChannelHolder(scheduler: new InlineScheduler());
         h.OnChannelAvailable(ch);
         h.SetStatus(SdkStatus.Launching);
         h.Submit(SubmissionKind.Network, c => c.AddNetworkEvent(T.Net("n1"), true));
@@ -268,7 +309,7 @@ public class ChannelHolderTests
     public void ASendThatThrowsDropsOnlyThatItemAndKeepsNoMessage()
     {
         var ch = new FakeChannel { ThrowOnLog = true };
-        var h = new ChannelHolder();
+        var h = new ChannelHolder(scheduler: new InlineScheduler());
         h.OnChannelAvailable(ch);
         h.SetStatus(SdkStatus.Launched);
         Put(h, "boom");
@@ -282,7 +323,7 @@ public class ChannelHolderTests
     public void QueueOverflowDropsTheOldest()
     {
         var ch = new FakeChannel();
-        var h = new ChannelHolder(maxBufferedPerKind: 2);
+        var h = new ChannelHolder(maxBufferedPerKind: 2, scheduler: new InlineScheduler());
         h.OnChannelAvailable(ch);
         Put(h, "1"); Put(h, "2"); Put(h, "3");
         Assert.Equal(1, h.DroppedCount(SubmissionKind.Log));
@@ -294,7 +335,7 @@ public class ChannelHolderTests
     public void ClearedWrapperKeepsItemsAndSendsThemToTheNextChannel()
     {
         var a = new FakeChannel();
-        var h = new ChannelHolder();
+        var h = new ChannelHolder(scheduler: new InlineScheduler());
         h.OnChannelAvailable(a);
         h.SetStatus(SdkStatus.Launched);
         h.OnWrapperCleared();
@@ -309,7 +350,7 @@ public class ChannelHolderTests
     public void ConcurrentProducersDeliverEverythingOnceInProducerOrder()
     {
         var ch = new FakeChannel();
-        var h = new ChannelHolder(maxBufferedPerKind: 100000);
+        var h = new ChannelHolder(maxBufferedPerKind: 100000, scheduler: new InlineScheduler());
         h.OnChannelAvailable(ch);
         h.SetStatus(SdkStatus.Launched);
         const int threads = 4, per = 500;
@@ -329,7 +370,7 @@ public class ChannelHolderTests
     [Fact]
     public void OnLifecycleIgnoresEventsThatAreNotTransitions()
     {
-        var h = new ChannelHolder();
+        var h = new ChannelHolder(scheduler: new InlineScheduler());
         h.OnLifecycle(LifecycleDispatcher.Classify(LifecycleEventNames.Prefix + "Launched", null));
         Assert.Equal(SdkStatus.Launched, h.Status);
         h.OnLifecycle(LifecycleDispatcher.Classify(LifecycleEventNames.Prefix + "RelaunchedAfterCrash", null));

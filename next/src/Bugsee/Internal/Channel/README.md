@@ -12,7 +12,7 @@ The sync report wins where they disagree.
 | Piece | Job | Workbook |
 |---|---|---|
 | `IWrapperChannel`, `ChannelCapabilities`, `ChannelPlatformFacts` | What an adapter implements; capability probe for "older SDK lacks timestamped log / `currentTimeMillis`"; per-platform facts (iOS holds network until Launched, iOS native network factory returns nil) | 5.2.8, 5.3.1, 5.3.3 |
-| `ChannelHolder` | Latest channel (always replaces), registration scope so nothing is sent from inside `setWrapper`, the single submission gate with a pre-launch/after-stop buffer (`PreLaunchPolicy.KeepWithStamp` default, `Drop` available), no lock held while the native channel runs | 5.1, 5.1.1, 5.1.4, 5.2.7, 5.4.1 |
+| `ChannelHolder` | Latest channel (always replaces), registration scope so nothing is sent from inside `setWrapper`, the single submission gate with a pre-launch/after-stop buffer (one policy: keep with the production stamp), backlog drained off producer and lifecycle threads via `IBacklogScheduler`, no lock held while the native channel runs | 5.1, 5.1.1, 5.1.4, 5.2.7, 5.4.1 |
 | `LogSubmitter` | `Custom` default source, accepted sources, SDK-clock stamping, `-1` when unknown, four-argument fallback | 5.2 |
 | `BreadcrumbLevelTable`, `BreadcrumbSubmitter` | Name-based level mapping, requiresFiltering rules, per-platform timestamp rules | 5.3.5, 5.3.6 |
 | `NetworkSubmitter` | Always `requiresFiltering = true`, iOS hold-until-Launched | 5.3.2, 5.3.3 |
@@ -23,10 +23,22 @@ The sync report wins where they disagree.
 
 ## Policies chosen (change them in one place)
 
-- **Pre-launch / after-stop items:** `KeepWithStamp` is the default. Items carry the stamp taken when they were
-  produced and are submitted on `Launching`; they land at the session start as a burst. `Drop` discards at the
-  call and discards the queue when `Launching` arrives. Network events are the exception to "submit on Launching":
-  iOS holds them until `Launched` whatever the policy.
+- **Pre-launch / after-stop items:** ONE policy, no drop mode: items are kept (cap 1000 per kind, oldest dropped
+  first) and submitted when the SDK accepts them, carrying the stamp taken when they were PRODUCED. If an SDK clock
+  was readable then (a channel with `CurrentTimeMillis` existed) the stamp is on the SDK clock. If not (early host
+  console output before `setWrapper` delivered a channel), the item carries a managed monotonic reading
+  (`IClock`) and is converted at SEND time as `sdkNow - (managedNow - producedAt)` (`SdkClock.ConvertAtSend`), so the
+  backlog keeps its spread instead of landing at one instant, and no offset is stored that a device-clock change
+  could stale. Only when the SDK has no clock at all (channel without `CurrentTimeMillis`) does a log go with -1
+  (TIMESTAMP_NOW) and a breadcrumb with 0 ("SDK stamps"); never a made-up time. Network events carry no stamp here and
+  are the exception to "submit on Launching": iOS holds them until `Launched`.
+  Product-owner point to revisit (not changed): items produced AFTER a Stop are also queued, not dropped, and are
+  flushed as a burst, with their original stamps, at the next `Launching`, so data produced while recording was
+  stopped is recorded into the next session. Overflow beyond 1000 per kind drops the oldest.
+- **Backlog draining:** never on a producer or lifecycle thread. `Submit`, `SetStatus`, `Flush` and registration
+  dispose only ask the `IBacklogScheduler` (thread pool in production) for a drain job. At most one job exists at a
+  time (per-kind FIFO), each sends a bounded slice (32 items) and reschedules itself while eligible work remains,
+  and no lock is held while sending. A failed send drops only that item.
 - **Filtering:** the managed filter runs in C# first and the submit passes `requiresFiltering = true`, so the
   embedder's native filter still runs. `BreadcrumbSdkFiltering.Skip` exists but is not the default and degrades to
   the filtering form on an SDK that cannot honour `false`. Nothing can submit a network event with `false`.
