@@ -23,7 +23,7 @@ internal sealed class RecordingAndroidSeam : AndroidLifecycleSeam
     public string? LastToken;
     public Action<bool>? Started;
     public Action? Stopped;
-    public Exception? ThrowOnLaunch, ThrowOnStart;
+    public Exception? ThrowOnLaunch, ThrowOnStart, ThrowOnSubscribe;
     public (string Version, string? Build, List<KeyValuePair<string, object?>> Context)? Refined;
     public (bool I, bool B)? Deleted;
     public Action<bool>? DeleteDone;
@@ -33,7 +33,7 @@ internal sealed class RecordingAndroidSeam : AndroidLifecycleSeam
     public override bool IsAvailable => Available;
     public override bool ReleaseStartupHold() { Released++; return true; }
     protected override void DoEnsureStarted() { Calls.Add("ensure"); if (ThrowOnStart != null) throw ThrowOnStart; }
-    protected override void DoSubscribe(Action<LifecycleEvent> events) { Calls.Add("subscribe"); Sink = events; }
+    protected override void DoSubscribe(Action<LifecycleEvent> events) { if (ThrowOnSubscribe != null) throw ThrowOnSubscribe; Calls.Add("subscribe"); Sink = events; }
     protected override string? DoReadStatusName() => StatusName;
     protected override bool DoProbeNdk() => Ndk;
     protected override string? DoReadSdkVersion() => Version;
@@ -77,6 +77,16 @@ public class AndroidLifecycleSeamTests
         seam.ThrowOnStart = null;
         seam.Start(_ => { });
         Assert.Equal(new[] { "subscribe", "ensure", "ensure" }, seam.Calls);
+    }
+
+    [Fact]
+    public void AFailedSubscribeIsRetriedByTheNextStart()
+    {
+        var seam = new RecordingAndroidSeam { ThrowOnSubscribe = new InvalidOperationException("x") };
+        Assert.Throws<InvalidOperationException>(() => seam.Start(_ => { }));
+        seam.ThrowOnSubscribe = null;
+        seam.Start(_ => { });
+        Assert.Equal(new[] { "subscribe", "ensure" }, seam.Calls);
     }
 
     [Theory]

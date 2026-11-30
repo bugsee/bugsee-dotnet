@@ -17,7 +17,7 @@ internal sealed class RecordingIosSeam : IosLifecycleSeam
     public IosLaunchRequest? Request;
     public Action<bool>? Started;
     public Action? Stopped;
-    public Exception? ThrowOnLaunch;
+    public Exception? ThrowOnLaunch, ThrowOnSubscribe;
     public (string? Build, List<KeyValuePair<string, object?>> Context)? Refined;
     public (bool I, bool B)? Deleted;
     public Action<bool>? DeleteDone;
@@ -25,7 +25,7 @@ internal sealed class RecordingIosSeam : IosLifecycleSeam
 
     public override bool IsAvailable => true;
     protected override void DoEnsureStarted() => Calls.Add("ensure");
-    protected override void DoSubscribe(Action<LifecycleEvent> events) { Calls.Add("subscribe"); Sink = events; }
+    protected override void DoSubscribe(Action<LifecycleEvent> events) { if (ThrowOnSubscribe != null) throw ThrowOnSubscribe; Calls.Add("subscribe"); Sink = events; }
     protected override IosFrameworkInfo DoReadFrameworkInfo() => Info;
     protected override void DoLaunch(IosLaunchRequest request, Action<bool> started)
     {
@@ -61,6 +61,16 @@ public class IosLifecycleSeamTests
         seam.Start(_ => { });
         seam.Start(_ => { });
         Assert.Equal(new[] { "subscribe", "ensure", "ensure" }, seam.Calls);
+    }
+
+    [Fact]
+    public void AFailedSubscribeIsRetriedByTheNextStart()
+    {
+        var seam = new RecordingIosSeam { ThrowOnSubscribe = new InvalidOperationException("x") };
+        Assert.Throws<InvalidOperationException>(() => seam.Start(_ => { }));
+        seam.ThrowOnSubscribe = null;
+        seam.Start(_ => { });
+        Assert.Equal(new[] { "subscribe", "ensure" }, seam.Calls);
     }
 
     [Fact]
