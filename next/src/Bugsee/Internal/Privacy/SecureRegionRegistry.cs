@@ -85,7 +85,10 @@ public sealed class SecureRegionRegistry
         }
     }
 
-    /// <summary>Sets the lane's origin in the NATIVE unit, applied at serve time (6.8.3). False when the token is stale.</summary>
+    /// <summary>
+    /// Sets the lane's origin in the NATIVE unit, applied at serve time (6.8.3). False when the token is stale or the
+    /// origin is not finite (the origin then becomes UNKNOWN, so the lane is served as display bounds).
+    /// </summary>
     public bool SetOrigin(LaneToken token, double x, double y)
     {
         lock (_gate)
@@ -96,6 +99,12 @@ public sealed class SecureRegionRegistry
             }
             _changes++;
             var lane = _lanes[token.Surface];
+            if (double.IsNaN(x) || double.IsInfinity(x) || double.IsNaN(y) || double.IsInfinity(y))
+            {
+                // Fail closed: a non-finite origin is no origin; the lane serves display bounds until a finite one arrives.
+                lane.OriginKnown = false;
+                return false;
+            }
             lane.OriginKnown = true;
             lane.OriginX = x;
             lane.OriginY = y;
@@ -180,10 +189,11 @@ public sealed class SecureRegionRegistry
     /// <summary>The current served set for a display; moves the version when it differs from the previous one.</summary>
     public SecureSnapshot GetSnapshot(int display)
     {
+        var seq = BeginRead(display);
         var geometry = ReadGeometry(display); // outside the gate: the platform callback may block or hop threads
         lock (_gate)
         {
-            return RefreshLocked(display, geometry);
+            return RefreshLocked(display, seq, geometry);
         }
     }
 
@@ -193,10 +203,11 @@ public sealed class SecureRegionRegistry
     /// </summary>
     public bool TryTakePublication(int display, out SecureSnapshot snapshot)
     {
+        var seq = BeginRead(display);
         var geometry = ReadGeometry(display);
         lock (_gate)
         {
-            snapshot = RefreshLocked(display, geometry);
+            snapshot = RefreshLocked(display, seq, geometry);
             var state = _displays[display];
             if (state.Published && state.PublishedVersion == snapshot.Version)
             {
@@ -211,12 +222,37 @@ public sealed class SecureRegionRegistry
     private bool IsCurrentLocked(LaneToken token) =>
         token != null && _lanes.TryGetValue(token.Surface, out var lane) && lane.Generation == token.Generation;
 
-    private SecureSnapshot RefreshLocked(int display, DisplayGeometry? geometry)
+    private DisplayState StateLocked(int display)
     {
         if (!_displays.TryGetValue(display, out var state))
         {
             state = new DisplayState();
             _displays[display] = state;
+        }
+        return state;
+    }
+
+    /// <summary>Stamps a geometry read, taken BEFORE the (unlocked) read so a slow read is recognisably older.</summary>
+    private long BeginRead(int display)
+    {
+        lock (_gate)
+        {
+            return ++StateLocked(display).ReadSeq;
+        }
+    }
+
+    private SecureSnapshot RefreshLocked(int display, long seq, DisplayGeometry? geometry)
+    {
+        var state = StateLocked(display);
+        if (seq < state.AppliedSeq)
+        {
+            // A newer read was already applied (rotation race): this result is stale, reuse what the newer one saw.
+            geometry = state.LastGeometry;
+        }
+        else
+        {
+            state.AppliedSeq = seq;
+            state.LastGeometry = geometry;
         }
 
         var served = ComputeLocked(display, state, geometry);
@@ -313,6 +349,9 @@ public sealed class SecureRegionRegistry
     private sealed class DisplayState
     {
         public int Version;
+        public long ReadSeq;
+        public long AppliedSeq;
+        public DisplayGeometry? LastGeometry;
         public SecureSnapshot? Snapshot;
         public long ComputedAtChange;
         public bool Published;

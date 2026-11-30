@@ -34,7 +34,16 @@ public sealed class GatedOptions
 public static class OptionKeyGate
 {
     /// <summary>Gates a host option set for one platform. Does not mutate the input.</summary>
-    public static GatedOptions Gate(NativePlatform platform, IEnumerable<KeyValuePair<string, object?>> options)
+    /// <param name="platform">Target platform.</param>
+    /// <param name="options">Host option set.</param>
+    /// <param name="androidNdkPresent">
+    /// Whether the bugsee-android-ndk artefact is present. Defaults to false (the safe answer: never claim acceptance of
+    /// an NDK-only key that the SDK would silently drop). The facade passes the real value. Ignored on iOS.
+    /// </param>
+    public static GatedOptions Gate(
+        NativePlatform platform,
+        IEnumerable<KeyValuePair<string, object?>> options,
+        bool androidNdkPresent = false)
     {
         if (options == null) throw new ArgumentNullException(nameof(options));
         var accepted = new Dictionary<string, object?>(StringComparer.Ordinal);
@@ -47,7 +56,8 @@ public static class OptionKeyGate
             {
                 unknown.Add(kv.Key);
             }
-            else if (!known.IsAcceptedBy(platform))
+            else if (!known.IsAcceptedBy(platform)
+                || (platform == NativePlatform.Android && known.AndroidModule == AndroidModule.Ndk && !androidNdkPresent))
             {
                 dropped.Add(kv.Key);
             }

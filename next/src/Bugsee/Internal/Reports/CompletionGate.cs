@@ -49,6 +49,7 @@ public sealed class CompletionGate
     private readonly Action _completion;
     private int _settled;
     private int _reason;
+    private string? _faultText;
     private IDisposable? _deadline;
 
     public CompletionGate(Action completion, IDeadlineScheduler? scheduler = null, TimeSpan? deadline = null)
@@ -83,7 +84,7 @@ public sealed class CompletionGate
     public SettleReason Reason => (SettleReason)Volatile.Read(ref _reason);
 
     /// <summary>Set when the completion callback itself threw; the text names the exception class only.</summary>
-    public string? CompletionFaultText { get; private set; }
+    public string? CompletionFaultText => Volatile.Read(ref _faultText);
 
     /// <summary>The work finished. True when this call was the one that ran the completion.</summary>
     public bool Complete() => Settle(SettleReason.Completed);
@@ -123,7 +124,7 @@ public sealed class CompletionGate
         }
         catch (Exception error)
         {
-            CompletionFaultText = SafeError.Describe("Report completion callback", error);
+            Volatile.Write(ref _faultText, SafeError.Describe("Report completion callback", error));
         }
         return true;
     }
