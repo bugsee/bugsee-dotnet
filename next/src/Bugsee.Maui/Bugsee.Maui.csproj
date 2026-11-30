@@ -18,6 +18,11 @@
   <PropertyGroup Condition="$(TargetFramework.EndsWith('-ios'))">
     <SupportedOSPlatformVersion>$(BugseeIosDeploymentTarget)</SupportedOSPlatformVersion>
   </PropertyGroup>
+  <!-- MAUI controls as a plain package (not UseMaui): the element reader only touches Element, IVisualTreeElement and the handler interfaces, so it also
+       builds and is unit-tested on the host net8.0 with no workload and no handlers. 8.0.100 is the version of the installed maui workload (net8 floor). -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Maui.Controls" Version="8.0.100" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Bugsee\Bugsee.csproj" />
   </ItemGroup>
