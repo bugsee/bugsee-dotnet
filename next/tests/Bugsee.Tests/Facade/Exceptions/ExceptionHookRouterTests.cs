@@ -45,23 +45,25 @@ public class ExceptionHookRouterTests
     }
 
     [Fact]
-    public void ANonExceptionObjectRecordsNothingButTheProcessStillDiesAsItWould()
+    public void ANonExceptionObjectRecordsNothingAndSoDoesNotAbort()
     {
         var (native, router, _) = Make();
         router.OnAppDomainUnhandled("not an exception", true);
         router.OnAppDomainUnhandled(null, false);
         Assert.Empty(native.Calls);
-        Assert.Equal(1, native.FakeTerminator.Aborts);
+        Assert.Equal(0, native.FakeTerminator.Aborts);
     }
 
     [Fact]
-    public void WhenTheSdkIsNotRunningNothingIsRecordedButTheAbortStillHappens()
+    public void WhenTheSdkIsNotRunningNothingIsRecordedAndTheJavaChainIsNotCutShortByAnAbort()
     {
+        // On Android the event is raised inside the Java uncaught-exception chain; aborting there would skip the platform
+        // default handler and other crash reporters, for nothing, because we recorded nothing.
         var (native, router, _) = Make();
         native.Running = false;
         router.OnAppDomainUnhandled(Thrown(), true);
         Assert.Empty(native.Calls);
-        Assert.Equal(1, native.FakeTerminator.Aborts);
+        Assert.Equal(0, native.FakeTerminator.Aborts);
     }
 
     [Fact]
@@ -118,12 +120,12 @@ public class ExceptionHookRouterTests
     }
 
     [Fact]
-    public void ANativeThatThrowsOnReadStillAllowsTheAbort()
+    public void ANativeWhoseRunningStateCannotBeReadIsTreatedAsNotRunningAndNotAborted()
     {
         var (native, router, _) = Make();
         native.ThrowOnRead = true;
         router.OnAppDomainUnhandled(Thrown(), true);
-        Assert.Equal(1, native.FakeTerminator.Aborts);
+        Assert.Equal(0, native.FakeTerminator.Aborts);
     }
 
     [Fact]
