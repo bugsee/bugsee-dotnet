@@ -49,9 +49,9 @@ public class ConsoleAndTraceTests
     {
         private readonly IDisposable _override;
 
-        public Scope(bool neutral = false)
+        public Scope(bool neutral = false, bool launched = true)
         {
-            Native = new FakeNativeCapture();
+            Native = new FakeNativeCapture(launched);
             Time = new ManualTime();
             Console = new FakeConsole();
             Trace = new FakeTrace();
@@ -153,6 +153,31 @@ public class ConsoleAndTraceTests
         Assert.Single(s.Logs);
         Assert.Null(Assert.Single(s.Native.RunNativeLog(new LogEvent(null, "hello", LogLevel.Info, LogSource.StdOut, 5))));
         Assert.Equal("hello", Assert.Single(s.Native.RunNativeLog(new LogEvent(null, "hello", LogLevel.Info, LogSource.StdOut, 6)))!.Text);
+    }
+
+    [Fact]
+    public void TheForwardedCopyThroughTheNativeFilterIsKeptAfterLaunch()
+    {
+        using var s = new Scope();
+        Bugsee.CaptureConsole(true);
+        s.Console.Out.WriteLine("hello");
+        var forwarded = Assert.Single(s.Logs);
+        Assert.Equal("hello", Assert.Single(s.Native.RunNativeLog(forwarded, fromWrapper: true))!.Text);
+        // The native echo of the same line is still dropped once, and then the credit is spent.
+        Assert.Null(Assert.Single(s.Native.RunNativeLog(new LogEvent(null, "hello", LogLevel.Info, LogSource.StdOut, 5))));
+        Assert.Equal("hello", Assert.Single(s.Native.RunNativeLog(new LogEvent(null, "hello", LogLevel.Info, LogSource.StdOut, 6)))!.Text);
+    }
+
+    [Fact]
+    public void ALineBufferedBeforeLaunchIsKeptWhenTheSdkFiltersItAfterTheFlush()
+    {
+        using var s = new Scope(launched: false);
+        Bugsee.CaptureConsole(true);
+        s.Console.Out.WriteLine("early");
+        Assert.Empty(s.Logs);
+        s.Native.Holder.SetStatus(BugseePlugin.Internal.Lifecycle.SdkStatus.Launched);
+        var forwarded = Assert.Single(s.Logs);
+        Assert.Equal("early", Assert.Single(s.Native.RunNativeLog(forwarded, fromWrapper: true))!.Text);
     }
 
     [Fact]

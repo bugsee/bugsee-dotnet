@@ -73,7 +73,7 @@ internal sealed class FakeNativeCapture : INativeCapture
     }
 
     /// <summary>What the SDK does for one native log line: runs the installed filter and reports each decision.</summary>
-    public List<LogEvent?> RunNativeLog(LogEvent line, bool isProtected = false)
+    public List<LogEvent?> RunNativeLog(LogEvent line, bool isProtected = false, bool fromWrapper = false)
     {
         var decisions = new List<LogEvent?>();
         var filter = LogFilter ?? throw new InvalidOperationException("no log filter installed");
