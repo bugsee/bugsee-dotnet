@@ -20,7 +20,7 @@ public class HoldPairingTests
 
     private static string NativeSource => File.ReadAllText(Path.Combine(RepoPaths.NextRoot, "src", "Bugsee", "Platforms", "Android", "AndroidWrapperNative.cs"));
 
-    [Fact(Skip = "The hold stays OFF in the shipped manifest until phase (b) adds the Android CreateLifecycleNative seam that releases it; unskip together with PhaseB_TheAndroidRuntimeSeamIsAvailableAndForwardsTheRelease.")]
+    [Fact]
     public void TheShippedManifestAsksForTheHold()
     {
         var on = XDocument.Parse(File.ReadAllText(Manifest)).Descendants("meta-data").Any(e =>
@@ -36,10 +36,17 @@ public class HoldPairingTests
     }
 
     [Fact]
-    public void TheNativeSourceCommentDoesNotClaimTheHoldIsOn()
+    public void TheNativeSourceCommentSaysTheHoldIsOn()
     {
-        Assert.DoesNotContain("hold is ON", NativeSource);
-        Assert.Contains("hold is OFF", NativeSource);
+        Assert.DoesNotContain("hold is OFF", NativeSource);
+        Assert.Contains("hold is ON", NativeSource);
+    }
+
+    [Fact]
+    public void TheManifestDeclaresTheHoldExactlyOnce()
+    {
+        var n = XDocument.Parse(File.ReadAllText(Manifest)).Descendants("meta-data").Count(e => (string?)e.Attribute(A + "name") == HoldKey);
+        Assert.Equal(1, n);
     }
 
     [Fact]
@@ -106,7 +113,7 @@ public class HoldPairingTests
         finally { Directory.Delete(dir, true); }
     }
 
-    [Fact(Skip = "Phase (b) has not started: no Android CreateLifecycleNative implementation exists, so the Android runtime gets NeutralLifecycle (IsAvailable=false, release is a no-op). Unskip when Platforms/Android/Facade/Lifecycle adds the seam.")]
+    [Fact]
     public void PhaseB_TheAndroidRuntimeSeamIsAvailableAndForwardsTheRelease()
     {
         Assert.True(AndroidSeamReleasesTheHold(AndroidFacadeDir),

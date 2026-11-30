@@ -123,6 +123,11 @@ namespace BugseePlugin.Internal.Adapters.Ios
             }
         }
 
+        /// <summary>Not implemented yet.</summary>
+        public void DeleteCollectedData(bool includingIntermediate, bool includingBundles, Action<bool>? completed)
+        {
+        }
+
         /// <summary>Managed layer started after the SDK; no native status is bound yet (see the report), so the facade may seed it.</summary>
         public void SeedStatus(SdkStatus status) => Channel.SetStatus(status);
     }

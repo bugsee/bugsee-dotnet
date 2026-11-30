@@ -71,7 +71,16 @@ internal sealed class FakeIosBridge : IIosBridgeNative
 
     public void ShowReportDialog(string? summary, string? description, int severity, IReadOnlyList<string>? labels) { }
 
-    public void DeleteCollectedData(bool includingIntermediate, bool includingBundles, Action<bool>? completion) { }
+    public (bool Intermediate, bool Bundles)? Deleted;
+    public Action<bool>? DeleteCompletion;
+    public Exception? ThrowOnDelete;
+
+    public void DeleteCollectedData(bool includingIntermediate, bool includingBundles, Action<bool>? completion)
+    {
+        if (ThrowOnDelete != null) throw ThrowOnDelete;
+        Deleted = (includingIntermediate, includingBundles);
+        DeleteCompletion = completion;
+    }
 }
 
 internal sealed class FakeMain : IIosMainThread
