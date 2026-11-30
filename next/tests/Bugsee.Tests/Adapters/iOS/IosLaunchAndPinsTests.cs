@@ -257,6 +257,17 @@ public class IosLaunchAndPinsTests
     }
 
     [Fact]
+    public void TheFacadeSeamsNeverTouchTheWrapperChannel()
+    {
+        // Facade seams forward customer-facing public API (allowed); the wrapper's own exchange (BGSWrapperChannel) stays out.
+        var facade = Path.Combine(RepoPaths.NextRoot, "src", "Bugsee", "Platforms", "iOS", "Facade");
+        var files = Directory.GetFiles(facade, "*.cs", SearchOption.AllDirectories);
+        Assert.NotEmpty(files);
+        foreach (var file in files)
+            Assert.DoesNotContain("BGSWrapperChannel", File.ReadAllText(file));
+    }
+
+    [Fact]
     public void NoNativeErrorTextOrUserValueIsLoggedOrFormattedInTheAdapter()
     {
         var dirs = new[]
