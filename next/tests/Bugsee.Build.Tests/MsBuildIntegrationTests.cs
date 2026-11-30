@@ -1,0 +1,175 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Text;
+using Xunit;
+
+namespace Bugsee.Build.Tests;
+
+internal static class RepoPaths
+{
+    public static string NextRoot { get; } = Find();
+
+    private static string Find()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir != null)
+        {
+            if (File.Exists(Path.Combine(dir.FullName, "versions.json"))) return dir.FullName;
+            dir = dir.Parent;
+        }
+        throw new InvalidOperationException("versions.json not found above the test output directory");
+    }
+}
+
+/// <summary>
+/// Runs a REAL `dotnet build` on a fixture project that imports Bugsee.Symbols.props/targets, so the task assembly is
+/// executed inside MSBuild (UsingTask, parameter binding, item flow). Upload is always dry-run or skipped here: no
+/// token is real, no endpoint is live, and the dead-endpoint guard variable is set for every child.
+/// </summary>
+public class MsBuildIntegrationTests : IDisposable
+{
+    private readonly TempDir _work = new();
+    private readonly string _buildDir = Path.Combine(RepoPaths.NextRoot, "src", "Bugsee.Build", "build") + Path.DirectorySeparatorChar;
+
+    public void Dispose() => _work.Dispose();
+
+    private string Fixture(string name = "proj")
+    {
+        var src = Path.Combine(AppContext.BaseDirectory, "Fixtures", "ImportProject");
+        var dst = _work.Combine(name);
+        Directory.CreateDirectory(dst);
+        foreach (var f in Directory.GetFiles(src)) File.Copy(f, Path.Combine(dst, Path.GetFileName(f)));
+        return Path.Combine(dst, "ImportProject.csproj");
+    }
+
+    private (int Exit, string Output) Dotnet(string project, IDictionary<string, string?> env, params string[] args)
+    {
+        var dotnet = Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? "dotnet";
+        var psi = new ProcessStartInfo(dotnet) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(project)! };
+        foreach (var a in new[] { "msbuild", project, "-nologo", "-v:n", "-restore", "-p:BugseeSymbolsDir=" + _buildDir, "-p:BugseeBuildTaskAssembly=" + typeof(Bugsee.Build.SymbolTool).Assembly.Location }.Concat(args))
+            psi.ArgumentList.Add(a);
+        psi.Environment["MSBUILDDISABLENODEREUSE"] = "1";
+        psi.Environment["DOTNET_CLI_TELEMETRY_OPTOUT"] = "1";
+        psi.Environment["DOTNET_NOLOGO"] = "1";
+        psi.Environment.Remove("BUGSEE_APP_TOKEN");
+        psi.Environment.Remove("BUGSEE_ENDPOINT");
+        psi.Environment["BUGSEE_TOOL_DEAD_ENDPOINT_ONLY"] = "1"; // workbook 10.6.3a, also for this child
+        foreach (var kv in env)
+        {
+            if (kv.Value == null) psi.Environment.Remove(kv.Key); else psi.Environment[kv.Key] = kv.Value;
+        }
+        using var p = Process.Start(psi)!;
+        var stdout = p.StandardOutput.ReadToEndAsync();
+        var stderr = p.StandardError.ReadToEndAsync();
+        Assert.True(p.WaitForExit(240_000), "dotnet msbuild timed out");
+        return (p.ExitCode, stdout.Result + stderr.Result);
+    }
+
+    private static readonly Dictionary<string, string?> NoEnv = new();
+
+    [Fact]
+    public void A_release_build_runs_the_task_inside_msbuild_and_plans_the_matching_pdb()
+    {
+        var project = Fixture();
+        var (exit, output) = Dotnet(project, NoEnv, "-p:Configuration=Release", "-p:BugseeSymbolUploadDryRun=true");
+
+        Assert.True(exit == 0, output);
+        Assert.Contains("Would upload ManagedPdb 'ImportProject.pdb'", output, StringComparison.Ordinal);
+        Assert.Contains("Dry run: nothing was uploaded.", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_debug_build_does_not_upload_unless_opted_in()
+    {
+        var project = Fixture();
+        var (exit, output) = Dotnet(project, NoEnv, "-p:Configuration=Debug", "-p:BugseeSymbolUploadDryRun=true");
+        Assert.Equal(0, exit);
+        Assert.DoesNotContain("Would upload", output, StringComparison.Ordinal);
+
+        var (exit2, output2) = Dotnet(project, NoEnv, "-p:Configuration=Debug", "-p:BugseeSymbolUploadDryRun=true", "-p:BugseeSymbolUploadInDebug=true");
+        Assert.Equal(0, exit2);
+        Assert.Contains("Would upload ManagedPdb", output2, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Opting_out_disables_the_step()
+    {
+        var (exit, output) = Dotnet(Fixture(), NoEnv, "-p:Configuration=Release", "-p:BugseeUploadSymbols=false", "-p:BugseeSymbolUploadDryRun=true");
+        Assert.Equal(0, exit);
+        Assert.DoesNotContain("Would upload", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Without_a_token_a_release_build_logs_one_skip_line_and_succeeds_without_warnings()
+    {
+        var (exit, output) = Dotnet(Fixture(), NoEnv, "-p:Configuration=Release");
+        Assert.True(exit == 0, output);
+        Assert.Contains("No app token is configured; symbol upload was skipped.", output, StringComparison.Ordinal);
+        Assert.Equal(1, Count(output, "symbol upload was skipped"));
+        Assert.DoesNotContain("BSYM", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_misconfigured_upload_warns_by_default_and_fails_the_build_only_on_request_and_never_prints_the_token()
+    {
+        var env = new Dictionary<string, string?> { ["BUGSEE_APP_TOKEN"] = Fake.Token, ["BUGSEE_ENDPOINT"] = Fake.Endpoint };
+        // The CLI contract names are deliberately unset: the upload is refused, not guessed.
+        var (exit, output) = Dotnet(Fixture(), env, "-p:Configuration=Release");
+        Assert.True(exit == 0, output);
+        Assert.Contains("BSYMR", output, StringComparison.Ordinal);
+        Assert.DoesNotContain(Fake.Token, output, StringComparison.Ordinal);
+
+        var (exitStrict, outputStrict) = Dotnet(Fixture("strict"), env, "-p:Configuration=Release", "-p:BugseeSymbolUploadFailOnError=true");
+        Assert.NotEqual(0, exitStrict);
+        Assert.Contains("BSYME", outputStrict, StringComparison.Ordinal);
+        Assert.DoesNotContain(Fake.Token, outputStrict, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_find_target_lists_items_with_metadata()
+    {
+        var project = Fixture();
+        var (exit, output) = Dotnet(project, NoEnv, "-p:Configuration=Release", "-t:Build;BugseeSymbols_Find", "-p:BugseeUploadSymbols=false");
+        Assert.True(exit == 0, output);
+        Assert.Contains("ManagedPdb ImportProject.pdb id=", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Enable_and_disable_are_explicit_targets_that_round_trip_the_project_file_byte_for_byte()
+    {
+        var project = Fixture();
+        var original = File.ReadAllBytes(project);
+
+        var (e0, dry) = Dotnet(project, NoEnv, "-t:BugseeSymbols_Enable", "-p:BugseeEditDryRun=true");
+        Assert.True(e0 == 0, dry);
+        Assert.Equal(original, File.ReadAllBytes(project));
+        Assert.Contains("+ ", dry, StringComparison.Ordinal);
+
+        var (e1, on) = Dotnet(project, NoEnv, "-t:BugseeSymbols_Enable");
+        Assert.True(e1 == 0, on);
+        Assert.Contains("bugsee:begin symbols v1", File.ReadAllText(project), StringComparison.Ordinal);
+
+        var (e2, off) = Dotnet(project, NoEnv, "-t:BugseeSymbols_Disable");
+        Assert.True(e2 == 0, off);
+        Assert.Equal(original, File.ReadAllBytes(project));
+    }
+
+    [Fact]
+    public void A_normal_build_never_edits_the_project_file()
+    {
+        var project = Fixture();
+        var original = File.ReadAllBytes(project);
+        Dotnet(project, NoEnv, "-p:Configuration=Release");
+        Assert.Equal(original, File.ReadAllBytes(project));
+    }
+
+    private static int Count(string text, string what)
+    {
+        var n = 0;
+        for (var i = text.IndexOf(what, StringComparison.Ordinal); i >= 0; i = text.IndexOf(what, i + 1, StringComparison.Ordinal)) n++;
+        return n;
+    }
+}

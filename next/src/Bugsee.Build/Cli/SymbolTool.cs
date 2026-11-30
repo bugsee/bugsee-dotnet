@@ -1,0 +1,150 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Bugsee.Build.Discovery;
+using Bugsee.Build.Edit;
+using Bugsee.Build.Safety;
+using Bugsee.Build.Upload;
+
+namespace Bugsee.Build;
+
+/// <summary>
+/// The command line, as a function so it can be tested: <c>bugsee-symbols discover|upload|edit</c>. The executable in
+/// tools/Bugsee.SymbolTool only forwards to <see cref="Run(string[], TextWriter, TextWriter)"/>.
+/// Exit codes are the numeric values of <see cref="ToolExit"/> (documented in docs/build/README.md).
+/// </summary>
+public static class SymbolTool
+{
+    public static int Run(string[] args, TextWriter output, TextWriter error) =>
+        (int)RunCore(args, output, error, new ProcessEnvironment(), new UploadServices());
+
+    internal static ToolExit RunCore(string[] args, TextWriter output, TextWriter error, IToolEnvironment env, UploadServices services)
+    {
+        var (parsed, problem) = Cli.ToolArguments.Parse(args);
+        if (parsed == null)
+        {
+            error.WriteLine("error: " + problem);
+            error.WriteLine("Run 'bugsee-symbols --help' for usage.");
+            return ToolExit.Usage;
+        }
+        if (parsed.Help)
+        {
+            output.WriteLine(UsageText);
+            return ToolExit.Ok;
+        }
+
+        var token = new Secret(env.Get(Cli.ToolDefaults.TokenEnvironmentVariable));
+        var log = new RedactingLog(new TextWriterLog(output, error), token);
+        try
+        {
+            return parsed.Command switch
+            {
+                "discover" => Discover(parsed, log),
+                "upload" => Upload(parsed, env, token, services, log),
+                _ => Edit(parsed, token, log),
+            };
+        }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            // Last resort: the class name only, never the message (workbook 1.6).
+            log.Error(SafeText.Describe("The command", e));
+            return ToolExit.Refused;
+        }
+    }
+
+    private static DiscoveryOptions Options(Cli.ToolArguments a) =>
+        new(a.Roots, a.Files, a.Kinds, a.MaxBytes);
+
+    private static ToolExit Discover(Cli.ToolArguments a, IToolLog log)
+    {
+        if (a.Roots.Count == 0 && a.Files.Count == 0)
+        {
+            log.Error("Give at least one --root or --file.");
+            return ToolExit.Usage;
+        }
+        var result = SymbolDiscovery.Run(Options(a));
+        foreach (var w in result.Warnings) log.Warn(w);
+        foreach (var c in result.Included)
+        {
+            log.Info(c.Kind + "\t" + c.Name + "\t" + c.Size + "\t" + (c.DebugId ?? "-"));
+        }
+        foreach (var s in result.Skipped)
+        {
+            log.Info("skipped\t" + s.Kind + "\t" + s.Name + "\t" + s.Reason);
+        }
+        if (result.Included.Count == 0)
+        {
+            return a.AllowEmpty ? ToolExit.Ok : ToolExit.NothingFound;
+        }
+        return ToolExit.Ok;
+    }
+
+    private static ToolExit Upload(Cli.ToolArguments a, IToolEnvironment env, Secret token, UploadServices services, IToolLog log)
+    {
+        if (a.Roots.Count == 0 && a.Files.Count == 0)
+        {
+            log.Error("Give at least one --root or --file.");
+            return ToolExit.Usage;
+        }
+        var endpoint = a.Endpoint ?? env.Get(Cli.ToolDefaults.EndpointEnvironmentVariable);
+        var guarded = EndpointGuard.Apply(env, endpoint, services, a.DryRun || token.IsMissing, out var refusal);
+        if (guarded == null)
+        {
+            log.Error(refusal!);
+            return ToolExit.Refused;
+        }
+        services = guarded;
+
+        HttpContract? http = null;
+        if (a.HttpRoute != null && a.HttpFileField != null && a.HttpTokenHeader != null)
+        {
+            http = new HttpContract(a.HttpRoute, a.HttpFileField, a.HttpTokenHeader, a.HttpTokenScheme, a.HttpTypeField, a.HttpDebugIdField);
+        }
+        var cli = new CliContract(a.CliPath, a.CliTokenEnv, a.CliEndpointEnv);
+
+        var request = new UploadRequest(
+            Options(a), a.DryRun, endpoint, token,
+            a.Transport == "http" ? TransportKind.Http : TransportKind.Cli,
+            cli, http, a.Types,
+            new RetryPolicy(a.Attempts),
+            TimeSpan.FromSeconds(a.AttemptSeconds), TimeSpan.FromSeconds(a.TotalSeconds),
+            a.AllowEmpty, a.Strict);
+
+        var report = UploadService.RunAsync(request, services, log, CancellationToken.None).GetAwaiter().GetResult();
+        return report.Exit;
+    }
+
+    private static ToolExit Edit(Cli.ToolArguments a, Secret token, IToolLog log)
+    {
+        if (a.File == null)
+        {
+            log.Error("edit needs --file <project file>.");
+            return ToolExit.Usage;
+        }
+        var options = a.Disable ? new SymbolsOptions(false, a.EditKinds) : new SymbolsOptions(true, a.EditKinds);
+        var action = a.Disable ? EditAction.Remove : EditAction.Apply;
+        // "edit" applies the block; "edit --disable" removes it (the reversible opt-out).
+        var outcome = ProjectFileEditor.Run(a.File, action, options, a.DryRun, token);
+        log.Info(outcome.Note);
+        foreach (var l in outcome.RemovedLines) log.Info("- " + l);
+        foreach (var l in outcome.AddedLines) log.Info("+ " + l);
+        return outcome.Status == EditStatus.Refused ? ToolExit.Refused : ToolExit.Ok;
+    }
+
+    internal const string UsageText =
+@"bugsee-symbols: find and upload Bugsee symbol files, and edit a project file safely.
+
+  bugsee-symbols discover --root DIR [--root DIR ...] [--file PATH ...] [--kind pdb|dsym|mapping|native ...] [--max-bytes N]
+  bugsee-symbols upload   --root DIR ... [--file PATH ...] [--kind ...] [--dry-run] [--endpoint URL]
+                          [--transport cli|http] [--cli PATH --cli-token-env NAME --cli-endpoint-env NAME]
+                          [--type kind=cliType ...] [--attempts N] [--timeout-seconds N] [--strict] [--allow-empty]
+  bugsee-symbols edit     --file PROJECT.csproj [--kinds pdb;dsym;mapping] [--disable] [--dry-run]
+
+The app token is read from the BUGSEE_APP_TOKEN environment variable only, never from an argument.
+The endpoint (without an API version) comes from --endpoint or BUGSEE_ENDPOINT.
+Exit codes: 0 ok, 1 usage, 2 refused, 3 nothing found, 4 an upload failed, 5 token rejected,
+            6 retries exhausted, 7 file problem, 8 time budget spent.";
+}

@@ -1,0 +1,291 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Bugsee.Build.Discovery;
+using Xunit;
+
+namespace Bugsee.Build.Tests;
+
+public class DiscoveryTests
+{
+    private static DiscoveryOptions Opts(TempDir t, params SymbolKind[] kinds) =>
+        new(new[] { t.Path }, Array.Empty<string>(), new HashSet<SymbolKind>(kinds.Length == 0 ? Enum.GetValues<SymbolKind>() : kinds));
+
+    private static void Copy(string from, TempDir t, string rel) => t.WriteFile(rel, File.ReadAllBytes(from));
+
+    // ---------------------------------------------------------------- managed pdb pairing
+
+    [Fact]
+    public void A_matching_dll_and_portable_pdb_is_found_with_a_debug_id()
+    {
+        using var t = new TempDir();
+        var lib = Assemblies.Library;
+        Copy(lib.Dll, t, "out/App.dll");
+        Copy(lib.Pdb, t, "out/App.pdb");
+
+        var r = SymbolDiscovery.Run(Opts(t, SymbolKind.ManagedPdb));
+
+        var c = Assert.Single(r.Included);
+        Assert.Equal(SymbolKind.ManagedPdb, c.Kind);
+        Assert.Equal("App.pdb", c.Name);
+        Assert.True(Guid.TryParse(c.DebugId, out var g) && g != Guid.Empty);
+        Assert.Empty(r.Skipped);
+    }
+
+    [Fact]
+    public void A_pdb_from_another_build_is_stale_and_never_included()
+    {
+        // Workbook 16.7/16.18: a file whose id matches nothing the program loaded must not be uploaded.
+        using var t = new TempDir();
+        Copy(Assemblies.Library.Dll, t, "out/App.dll");
+        Copy(Assemblies.Tests.Pdb, t, "out/App.pdb"); // a real portable pdb, but not App.dll's
+
+        var r = SymbolDiscovery.Run(Opts(t, SymbolKind.ManagedPdb));
+
+        Assert.Empty(r.Included);
+        Assert.Equal(SkipReason.StalePdb, Assert.Single(r.Skipped).Reason);
+    }
+
+    [Fact]
+    public void A_pdb_with_the_right_guid_but_a_different_stamp_is_stale_too()
+    {
+        // The portable PDB id is 20 bytes (GUID + stamp); both halves must match the assembly's debug directory.
+        using var t = new TempDir();
+        Copy(Assemblies.Library.Dll, t, "out/App.dll");
+        var pdb = File.ReadAllBytes(Assemblies.Library.Pdb);
+        byte[] id;
+        using (var provider = System.Reflection.Metadata.MetadataReaderProvider.FromPortablePdbStream(new MemoryStream(pdb)))
+        {
+            id = provider.GetMetadataReader().DebugMetadataHeader!.Id.ToArray();
+        }
+        var at = pdb.AsSpan().IndexOf(id);
+        Assert.True(at >= 0);
+        pdb[at + 19] ^= 0xFF; // flip the last stamp byte only
+        t.WriteFile("out/App.pdb", pdb);
+
+        var r = SymbolDiscovery.Run(Opts(t, SymbolKind.ManagedPdb));
+
+        Assert.Empty(r.Included);
+        Assert.Equal(SkipReason.StalePdb, Assert.Single(r.Skipped).Reason);
+    }
+
+    [Fact]
+    public void A_non_portable_pdb_is_skipped_not_misread()
+    {
+        using var t = new TempDir();
+        Copy(Assemblies.Library.Dll, t, "App.dll");
+        t.WriteText("App.pdb", "Microsoft C/C++ MSF 7.00 not a portable pdb");
+
+        var r = SymbolDiscovery.Run(Opts(t, SymbolKind.ManagedPdb));
+
+        Assert.Empty(r.Included);
+        Assert.Equal(SkipReason.NonPortablePdb, Assert.Single(r.Skipped).Reason);
+    }
+
+    [Fact]
+    public void A_dll_without_a_pdb_file_is_reported_and_a_native_dll_is_ignored()
+    {
+        using var t = new TempDir();
+        Copy(Assemblies.Library.Dll, t, "App.dll");
+        t.WriteText("native.dll", "MZ this is not a managed assembly");
+
+        var r = SymbolDiscovery.Run(Opts(t, SymbolKind.ManagedPdb));
+
+        Assert.Empty(r.Included);
+        Assert.Contains(r.Skipped, s => s.Name == "App.dll" && s.Reason == SkipReason.NoPdbFile);
+        Assert.DoesNotContain(r.Skipped, s => s.Name == "native.dll" && s.Reason == SkipReason.StalePdb);
+    }
+
+    [Fact]
+    public void Something_under_obj_is_found_but_carries_the_intermediate_warning()
+    {
+        using var t = new TempDir();
+        Copy(Assemblies.Library.Dll, t, "proj/obj/Release/App.dll");
+        Copy(Assemblies.Library.Pdb, t, "proj/obj/Release/App.pdb");
+
+        var r = SymbolDiscovery.Run(new DiscoveryOptions(new[] { t.Combine("proj", "obj") }, Array.Empty<string>(), new HashSet<SymbolKind> { SymbolKind.ManagedPdb }));
+
+        var c = Assert.Single(r.Included);
+        Assert.Contains(c.Notes, n => n.Contains("obj/", StringComparison.Ordinal));
+    }
+
+    // ---------------------------------------------------------------- dSYM, mapping, native
+
+    [Fact]
+    public void A_dsym_bundle_reports_its_uuid_from_the_macho_and_is_one_directory_item()
+    {
+        using var t = new TempDir();
+        t.WriteFile("out/App.app.dSYM/Contents/Resources/DWARF/App", Builders.MachO(Builders.Uuid(1)));
+        t.WriteText("out/App.app.dSYM/Contents/Info.plist", "<plist/>");
+
+        var r = SymbolDiscovery.Run(Opts(t, SymbolKind.AppleDsym));
+
+        var c = Assert.Single(r.Included);
+        Assert.True(c.IsDirectory);
+        Assert.Equal("01020304-0506-0708-090A-0B0C0D0E0F10", c.DebugId);
+    }
+
+    [Fact]
+    public void A_fat_macho_yields_one_uuid_per_slice()
+    {
+        using var t = new TempDir();
+        t.WriteFile("App.dSYM/Contents/Resources/DWARF/App", Builders.FatMachO(Builders.Uuid(0x10), Builders.Uuid(0x20)));
+
+        var c = Assert.Single(SymbolDiscovery.Run(Opts(t, SymbolKind.AppleDsym)).Included);
+
+        var ids = c.DebugId!.Split(',');
+        Assert.Equal(2, ids.Length);
+        Assert.StartsWith("10111213", ids[0], StringComparison.Ordinal);
+        Assert.StartsWith("20212223", ids[1], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_dsym_without_dwarf_is_skipped()
+    {
+        using var t = new TempDir();
+        t.WriteText("App.dSYM/Contents/Info.plist", "<plist/>");
+
+        var r = SymbolDiscovery.Run(Opts(t, SymbolKind.AppleDsym));
+
+        Assert.Empty(r.Included);
+        Assert.Equal(SkipReason.DsymWithoutDwarf, Assert.Single(r.Skipped).Reason);
+    }
+
+    [Fact]
+    public void A_mapping_file_is_recognised_by_content_and_read_for_its_map_id()
+    {
+        using var t = new TempDir();
+        t.WriteText("out/mapping.txt", Builders.Mapping("abc123"));
+        t.WriteText("other/mapping.txt", "this is not a mapping file at all\n");
+
+        var r = SymbolDiscovery.Run(Opts(t, SymbolKind.AndroidMapping));
+
+        var c = Assert.Single(r.Included);
+        Assert.Equal("abc123", c.DebugId);
+        Assert.Equal(SkipReason.NotAMappingFile, Assert.Single(r.Skipped).Reason);
+    }
+
+    [Fact]
+    public void A_stripped_native_library_is_never_included_and_an_unstripped_one_carries_its_build_id()
+    {
+        // Workbook 16.6: a symbol table does not recover a pre-stripped library; do not claim those frames.
+        using var t = new TempDir();
+        t.WriteFile("lib/arm64-v8a/libstripped.so", Builders.Elf(symtab: false, debugInfo: false, buildIdHex: "aabbccdd"));
+        t.WriteFile("lib/arm64-v8a/libfull.so", Builders.Elf(symtab: true, debugInfo: true, buildIdHex: "0102030405060708"));
+        t.WriteText("lib/arm64-v8a/libnotelf.so", "plain text");
+
+        var r = SymbolDiscovery.Run(Opts(t, SymbolKind.NativeSymbols));
+
+        var c = Assert.Single(r.Included);
+        Assert.Equal("libfull.so", c.Name);
+        Assert.Equal("0102030405060708", c.DebugId);
+        Assert.Contains(r.Skipped, s => s.Name == "libstripped.so" && s.Reason == SkipReason.PreStrippedNative);
+        Assert.Contains(r.Skipped, s => s.Name == "libnotelf.so" && s.Reason == SkipReason.NotAnElfFile);
+    }
+
+    [Fact]
+    public void Only_the_requested_kinds_are_searched()
+    {
+        using var t = new TempDir();
+        t.WriteText("mapping.txt", Builders.Mapping(null));
+        t.WriteFile("libfull.so", Builders.Elf(true, false, null));
+
+        var r = SymbolDiscovery.Run(Opts(t, SymbolKind.AndroidMapping));
+
+        Assert.Equal(SymbolKind.AndroidMapping, Assert.Single(r.Included).Kind);
+    }
+
+    // ---------------------------------------------------------------- only what the user asked for
+
+    [Fact]
+    public void A_file_link_that_leaves_the_root_is_not_followed()
+    {
+        using var t = new TempDir();
+        using var outside = new TempDir();
+        var target = outside.WriteText("mapping.txt", Builders.Mapping("secretish"));
+        Directory.CreateDirectory(t.Combine("root"));
+        File.CreateSymbolicLink(t.Combine("root", "mapping.txt"), target);
+
+        var r = SymbolDiscovery.Run(new DiscoveryOptions(new[] { t.Combine("root") }, Array.Empty<string>(), new HashSet<SymbolKind> { SymbolKind.AndroidMapping }));
+
+        Assert.Empty(r.Included);
+        Assert.Equal(SkipReason.OutsideRoot, Assert.Single(r.Skipped).Reason);
+    }
+
+    [Fact]
+    public void A_directory_link_is_never_descended_into()
+    {
+        using var t = new TempDir();
+        using var outside = new TempDir();
+        outside.WriteText("mapping.txt", Builders.Mapping("x"));
+        Directory.CreateDirectory(t.Combine("root"));
+        Directory.CreateSymbolicLink(t.Combine("root", "escape"), outside.Path);
+
+        var r = SymbolDiscovery.Run(new DiscoveryOptions(new[] { t.Combine("root") }, Array.Empty<string>(), new HashSet<SymbolKind> { SymbolKind.AndroidMapping }));
+
+        Assert.Empty(r.Included);
+        Assert.Empty(r.Skipped);
+    }
+
+    [Fact]
+    public void Dot_dot_in_a_root_does_not_widen_the_search_beyond_the_named_directory()
+    {
+        using var t = new TempDir();
+        t.WriteText("a/b/mapping.txt", Builders.Mapping("x"));
+        t.WriteText("a/sibling/mapping.txt", Builders.Mapping("y"));
+
+        var r = SymbolDiscovery.Run(new DiscoveryOptions(new[] { t.Combine("a", "b", "..", "b") }, Array.Empty<string>(), new HashSet<SymbolKind> { SymbolKind.AndroidMapping }));
+
+        Assert.Equal("x", Assert.Single(r.Included).DebugId);
+    }
+
+    [Fact]
+    public void Depth_size_and_count_limits_hold()
+    {
+        using var t = new TempDir();
+        t.WriteText("1/2/3/4/mapping.txt", Builders.Mapping("deep"));
+        var shallow = SymbolDiscovery.Run(new DiscoveryOptions(new[] { t.Path }, Array.Empty<string>(), new HashSet<SymbolKind> { SymbolKind.AndroidMapping }, MaxDepth: 2));
+        Assert.Empty(shallow.Included);
+
+        t.WriteText("big/mapping.txt", Builders.Mapping("big") + new string('x', 5000));
+        var tooBig = SymbolDiscovery.Run(new DiscoveryOptions(new[] { t.Combine("big") }, Array.Empty<string>(), new HashSet<SymbolKind> { SymbolKind.AndroidMapping }, MaxFileBytes: 1000));
+        Assert.Equal(SkipReason.TooLarge, Assert.Single(tooBig.Skipped).Reason);
+
+        for (var i = 0; i < 4; i++) t.WriteText("many/" + i + "/mapping.txt", Builders.Mapping("m" + i));
+        var many = SymbolDiscovery.Run(new DiscoveryOptions(new[] { t.Combine("many") }, Array.Empty<string>(), new HashSet<SymbolKind> { SymbolKind.AndroidMapping }, MaxFiles: 2));
+        Assert.Equal(2, many.Included.Count);
+        Assert.Equal(2, many.Skipped.Count(s => s.Reason == SkipReason.TooMany));
+
+        var cap = SymbolDiscovery.Run(new DiscoveryOptions(new[] { t.Combine("many") }, Array.Empty<string>(), new HashSet<SymbolKind> { SymbolKind.AndroidMapping }, MaxEntriesPerRoot: 2));
+        Assert.True(cap.Truncated);
+    }
+
+    [Fact]
+    public void Explicit_files_must_exist_and_be_a_known_kind()
+    {
+        using var t = new TempDir();
+        var map = t.WriteText("out/mapping.txt", Builders.Mapping("e"));
+        t.WriteText("out/notes.txt", "hello");
+
+        var ok = SymbolDiscovery.Run(new DiscoveryOptions(Array.Empty<string>(), new[] { map }, new HashSet<SymbolKind>()));
+        Assert.Single(ok.Included);
+
+        var bad = SymbolDiscovery.Run(new DiscoveryOptions(Array.Empty<string>(), new[] { t.Combine("out", "notes.txt"), t.Combine("out", "gone.txt") }, new HashSet<SymbolKind>()));
+        Assert.Empty(bad.Included);
+        Assert.Contains(bad.Skipped, s => s.Reason == SkipReason.UnrecognizedExplicitFile);
+        Assert.Contains(bad.Skipped, s => s.Reason == SkipReason.MissingExplicitFile);
+    }
+
+    [Fact]
+    public void A_missing_root_is_a_warning_not_a_crash_and_overlapping_roots_do_not_duplicate()
+    {
+        using var t = new TempDir();
+        t.WriteText("out/mapping.txt", Builders.Mapping("d"));
+
+        var r = SymbolDiscovery.Run(new DiscoveryOptions(new[] { t.Path, t.Combine("out"), t.Combine("nope") }, Array.Empty<string>(), new HashSet<SymbolKind> { SymbolKind.AndroidMapping }));
+
+        Assert.Single(r.Included);
+        Assert.Single(r.Warnings);
+    }
+}
