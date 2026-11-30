@@ -65,8 +65,12 @@ nullability of the compiler-generated delegate members) cannot be satisfied by a
 * Build-time opt-out (MSBuild property path): **not implemented here** (the manifest is P1's file); requested in `p2-lifecycle-requests.md`: property
   `BugseeAndroidStartupHold` (default `true`) feeding the `com.bugsee.wrapper-hold` meta-data; `false` removes the hold. An app can also override the meta-data
   in its own manifest with `tools:replace`.
-* The manifest entry is turned on in the last commit of this module together with the real `DotNetWrapper.NotifyWrapperReady()` call in `AndroidWrapperNative`
-  (`ProviderTests` and `HoldPairingTests` need both).
+* The manifest entry is **OFF**. `AndroidWrapperNative.NotifyWrapperReady` really calls `DotNetWrapper.NotifyWrapperReady()` and the controller releases on every path
+  (a failing native `Start` included), but no production Android seam exists yet (`CreateLifecycleNative` has no Android implementation, so the runtime gets
+  `NeutralLifecycle`, `IsAvailable=false`, release a no-op), so the release is unreachable from an app. Turning the meta-data on now would black out every
+  recording forever. `HoldPairingTests.TheHoldIsNeverOnWhileNoAndroidSeamReleasesIt` fails if the meta-data appears without a seam that reports `IsAvailable => true`
+  and forwards `ReleaseStartupHold` to `AndroidPlatformHost`; `PhaseB_TheAndroidRuntimeSeamIsAvailableAndForwardsTheRelease` and `TheShippedManifestAsksForTheHold`
+  are skipped with a reason and are unskipped together with the meta-data in phase (b).
 
 ## Seam (phase b contract)
 
@@ -146,6 +150,8 @@ Also needed in phase (b): a status source for iOS if the SDK ever offers one (`N
 
 ## Not verified (needs a device or the bindings)
 
+* The release never happens on a device today: there is no production Android lifecycle seam (phase b), `ReleaseHold` is a no-op under `NeutralLifecycle`, and the manifest
+  hold is OFF for that reason. The chain launch -> seam -> `AndroidPlatformHost.ReleaseStartupHold` -> `notifyWrapperReady` is only tested piecewise (controller with a fake, adapter core with fakes).
 * Everything native: the seam has no platform implementation yet. Real launch order, the meaning of the launch callback versus the Launched event (`Deferred` versus `Launched`),
   the 30 s/10 s deadlines, and whether stop completion can precede the `Stopping` event (the late-event rule is a guess from the plan).
 * Enum option values as integers on iOS; whether Android accepts the plain integer after conversion; defaults per platform of every option.
@@ -156,4 +162,4 @@ Also needed in phase (b): a status source for iOS if the SDK ever offers one (`N
 ## Proposed README lines (G0 owns the README)
 
 * Crash signals row: "the launch plan now applies the default (or the embedder's `BugseeCrashSignals`); `CrashHandlerStrategy` is reserved and inert."
-* Android startup hold row: "ON: the manifest carries the meta-data and launch releases it on every path; option `AndroidLaunchOptions.StartupHoldRelease`; build opt-out requested (`BugseeAndroidStartupHold`)."
+* Android startup hold row: "OFF in the shipped manifest until phase (b) wires the Android lifecycle seam; the controller already releases on every launch path (fake-tested); option `AndroidLaunchOptions.StartupHoldRelease`; build opt-out requested (`BugseeAndroidStartupHold`). The meta-data is added together with the seam."

@@ -291,6 +291,7 @@ namespace BugseePlugin.Internal.Facade.Lifecycle
             }
             if (!EnsureStarted())
             {
+                ReleaseHold();
                 return Task.FromResult(LaunchResult.Refused);
             }
             if (string.IsNullOrWhiteSpace(token))

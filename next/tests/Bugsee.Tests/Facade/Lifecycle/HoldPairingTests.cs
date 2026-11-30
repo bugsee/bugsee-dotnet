@@ -20,7 +20,7 @@ public class HoldPairingTests
 
     private static string NativeSource => File.ReadAllText(Path.Combine(RepoPaths.NextRoot, "src", "Bugsee", "Platforms", "Android", "AndroidWrapperNative.cs"));
 
-    [Fact]
+    [Fact(Skip = "The hold stays OFF in the shipped manifest until phase (b) adds the Android CreateLifecycleNative seam that releases it; unskip together with PhaseB_TheAndroidRuntimeSeamIsAvailableAndForwardsTheRelease.")]
     public void TheShippedManifestAsksForTheHold()
     {
         var on = XDocument.Parse(File.ReadAllText(Manifest)).Descendants("meta-data").Any(e =>
