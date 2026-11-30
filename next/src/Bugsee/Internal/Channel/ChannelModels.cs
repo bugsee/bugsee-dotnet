@@ -136,7 +136,9 @@ namespace BugseePlugin.Internal.Channel
             Headers = headers;
             Body = body;
             Size = size;
-            // red stub: the optional fields are not stored yet
+            ShortError = shortError;
+            NoBodyReason = noBodyReason;
+            TimestampMillis = timestampMillis;
         }
 
         public string Id { get; }
@@ -150,12 +152,12 @@ namespace BugseePlugin.Internal.Channel
         public long Size { get; }
 
         /// <summary>Short error text of a failed exchange (the SDK's own field), or null.</summary>
-        public string? ShortError => null;
+        public string? ShortError { get; }
 
         /// <summary>Why the body is absent, as a NAME the adapter maps (see <c>CaptureConversions</c>), or null.</summary>
-        public string? NoBodyReason => null;
+        public string? NoBodyReason { get; }
 
         /// <summary>SDK-clock milliseconds, or 0 for "let the SDK stamp it".</summary>
-        public long TimestampMillis => 0;
+        public long TimestampMillis { get; }
     }
 }
