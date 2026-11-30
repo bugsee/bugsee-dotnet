@@ -67,10 +67,30 @@ public class SecureRectConverterTests
     }
 
     [Fact]
-    public void NonFiniteRectanglesAreDropped()
+    public void NaNEdgeIsUnknownAndServedAsTheDisplayBounds()
     {
-        Assert.False(SecureRectConverter.TryConvert(new SecureRect(double.NaN, 0, 10, 10), NativeUnit.Points, D1, 0, 0, out _));
-        Assert.False(SecureRectConverter.TryConvert(new SecureRect(0, 0, double.PositiveInfinity, 10), NativeUnit.Points, D1, 0, 0, out _));
+        Assert.Equal(new IntRect(0, 0, 1000, 2000), Convert(new SecureRect(double.NaN, 0, 10, 10), NativeUnit.Points, D1));
+        Assert.Equal(new IntRect(0, 0, 1000, 2000), Convert(new SecureRect(0, 0, 10, double.NaN), NativeUnit.Points, D1));
+    }
+
+    [Fact]
+    public void InfiniteEdgesClampToTheDisplayEdge()
+    {
+        Assert.Equal(new IntRect(0, 0, 1000, 10), Convert(new SecureRect(0, 0, double.PositiveInfinity, 10), NativeUnit.Points, D1));
+        Assert.Equal(new IntRect(0, 5, 20, 2000), Convert(new SecureRect(double.NegativeInfinity, 5, 20, double.PositiveInfinity), NativeUnit.Points, D1));
+    }
+
+    [Fact]
+    public void RectangleEntirelyBeyondAnInfiniteEdgeIsStillDropped()
+    {
+        Assert.False(SecureRectConverter.TryConvert(new SecureRect(double.PositiveInfinity, 0, double.PositiveInfinity, 10), NativeUnit.Points, D1, 0, 0, out _));
+    }
+
+    [Fact]
+    public void NonFiniteOriginServesDisplayBounds()
+    {
+        Assert.True(SecureRectConverter.TryConvert(new SecureRect(1, 1, 5, 5), NativeUnit.Points, D1, double.NaN, 0, out var r));
+        Assert.Equal(new IntRect(0, 0, 1000, 2000), r);
     }
 
     [Fact]

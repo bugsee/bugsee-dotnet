@@ -30,13 +30,16 @@ namespace Bugsee.Internal.Channel
         private readonly ChannelHolder _holder;
         private readonly FilterPipeline<BreadcrumbRecord> _pipeline;
         private readonly BreadcrumbSdkFiltering _filtering;
+        private readonly IClock _clock;
         private ManagedFilter<BreadcrumbRecord>? _filter;
 
         public BreadcrumbSubmitter(
             ChannelHolder holder,
             FilterPipeline<BreadcrumbRecord> pipeline,
-            BreadcrumbSdkFiltering filtering = BreadcrumbSdkFiltering.Run)
+            BreadcrumbSdkFiltering filtering = BreadcrumbSdkFiltering.Run,
+            IClock? clock = null)
         {
+            _clock = clock ?? SystemTimeSource.Instance;
             _holder = holder ?? throw new ArgumentNullException(nameof(holder));
             _pipeline = pipeline ?? throw new ArgumentNullException(nameof(pipeline));
             _filtering = filtering;
@@ -72,8 +75,14 @@ namespace Bugsee.Internal.Channel
             if (crumb.Level != null && !IsManagedLevel(crumb.Level)) return BreadcrumbResult.RejectedLevel;
 
             var channel = _holder.Current;
-            // Stamp when produced, on the SDK clock; -1 or a missing clock leaves 0 ("SDK stamps").
-            var produced = crumb.TimestampMillis > 0 ? crumb : crumb.With(Math.Max(0, SdkClock.StampAtProduction(channel)));
+            // Stamp when produced, on the SDK clock. Without a readable SDK clock (no channel yet) keep a managed
+            // monotonic reading and convert it when sent; 0 ("SDK stamps") only if no clock can be read then either.
+            var produced = crumb;
+            if (crumb.TimestampMillis <= 0)
+            {
+                var sdk = SdkClock.StampAtProduction(channel, _clock, out var producedAt);
+                produced = sdk >= 0 ? crumb.With(sdk) : crumb.With(0).WithProducedAt(producedAt);
+            }
 
             var filter = Volatile.Read(ref _filter);
             if (filter == null)
@@ -82,7 +91,7 @@ namespace Bugsee.Internal.Channel
             }
             else
             {
-                _pipeline.Run(produced, filter, Deliver, FilterDeadlinePolicy.For(FilterKind.Breadcrumb, channel?.Platform.Platform));
+                _pipeline.Run(produced, filter, r => Deliver(r.TimestampMillis <= 0 && r.ProducedAtMs < 0 ? r.WithProducedAt(produced.ProducedAtMs) : r), FilterDeadlinePolicy.For(FilterKind.Breadcrumb, channel?.Platform.Platform));
             }
             return BreadcrumbResult.Accepted;
         }
@@ -114,7 +123,13 @@ namespace Bugsee.Internal.Channel
         private void DeliverChecked(BreadcrumbRecord crumb)
             => _holder.Submit(SubmissionKind.Breadcrumb, channel =>
             {
-                var stamped = crumb.With(ResolveTimestamp(channel.Platform.Platform, crumb.TimestampMillis, channel));
+                var supplied = crumb.TimestampMillis;
+                if (supplied <= 0 && crumb.ProducedAtMs >= 0)
+                {
+                    var converted = SdkClock.ConvertAtSend(crumb.ProducedAtMs, channel, _clock);
+                    if (converted > 0) supplied = converted;
+                }
+                var stamped = crumb.With(ResolveTimestamp(channel.Platform.Platform, supplied, channel));
                 var requiresFiltering = _filtering == BreadcrumbSdkFiltering.Run
                     || (channel.Capabilities & ChannelCapabilities.BreadcrumbRequiresFilteringFlag) == 0;
                 channel.AddBreadcrumb(stamped, requiresFiltering);

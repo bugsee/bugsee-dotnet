@@ -34,25 +34,35 @@ namespace Bugsee.Internal.Channel
     /// <summary>A log line, plain managed data. <see cref="TimestampMillis"/> is on the SDK clock or -1 (TIMESTAMP_NOW).</summary>
     internal sealed class LogEvent
     {
-        public LogEvent(string? tag, string? message, LogLevel? level, LogSource source, long timestampMillis)
+        public LogEvent(string? tag, string? text, LogLevel? level, LogSource source, long timestampMillis, long producedAtMs = -1)
         {
             Tag = tag;
-            Text = message;
+            Text = text;
             Level = level;
             Source = source;
             TimestampMillis = timestampMillis;
+            ProducedAtMs = producedAtMs;
         }
 
         /// <summary>Reaches Android only; iOS drops it (5.2.3).</summary>
         public string? Tag { get; }
-        /// <summary>The log line text (not an exception message).</summary>
         public string? Text { get; }
         public LogLevel? Level { get; }
         public LogSource Source { get; }
         public long TimestampMillis { get; }
 
-        public LogEvent With(string? message, long timestampMillis)
-            => new LogEvent(Tag, message, Level, Source, timestampMillis);
+        /// <summary>
+        /// Managed monotonic reading (<see cref="IClock"/>) taken when the line was produced WITHOUT a readable SDK
+        /// clock (no channel yet). -1 when not applicable. Converted to the SDK clock at send time
+        /// (<see cref="SdkClock.ConvertAtSend"/>). Never sent to the SDK itself.
+        /// </summary>
+        public long ProducedAtMs { get; }
+
+        public LogEvent With(string? text, long timestampMillis)
+            => new LogEvent(Tag, text, Level, Source, timestampMillis, ProducedAtMs);
+
+        public LogEvent WithProducedAt(long producedAtMs)
+            => new LogEvent(Tag, Text, Level, Source, TimestampMillis, producedAtMs);
     }
 
     /// <summary>
@@ -67,7 +77,8 @@ namespace Bugsee.Internal.Channel
             string? message,
             string? level,
             IReadOnlyDictionary<string, object?>? data,
-            long timestampMillis)
+            long timestampMillis,
+            long producedAtMs = -1)
         {
             Category = category;
             Type = type;
@@ -75,6 +86,7 @@ namespace Bugsee.Internal.Channel
             Level = level;
             Data = data;
             TimestampMillis = timestampMillis;
+            ProducedAtMs = producedAtMs;
         }
 
         public string? Category { get; }
@@ -84,8 +96,14 @@ namespace Bugsee.Internal.Channel
         public IReadOnlyDictionary<string, object?>? Data { get; }
         public long TimestampMillis { get; }
 
+        /// <summary>Managed monotonic reading taken at production when no SDK clock was readable; -1 otherwise. Never sent.</summary>
+        public long ProducedAtMs { get; }
+
         public BreadcrumbRecord With(long timestampMillis)
-            => new BreadcrumbRecord(Category, Type, Message, Level, Data, timestampMillis);
+            => new BreadcrumbRecord(Category, Type, Message, Level, Data, timestampMillis, ProducedAtMs);
+
+        public BreadcrumbRecord WithProducedAt(long producedAtMs)
+            => new BreadcrumbRecord(Category, Type, Message, Level, Data, TimestampMillis, producedAtMs);
     }
 
     /// <summary>

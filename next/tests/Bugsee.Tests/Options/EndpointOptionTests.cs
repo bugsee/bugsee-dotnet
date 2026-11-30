@@ -11,6 +11,8 @@ public class EndpointOptionTests
     [InlineData("https://example.invalid/", "https://example.invalid")]
     [InlineData("http://127.0.0.1:9/api", "http://127.0.0.1:9/api")]
     [InlineData("  https://example.invalid/base/  ", "https://example.invalid/base")]
+    [InlineData("https://example.invalid//", "https://example.invalid")]
+    [InlineData("https://example.invalid/base//", "https://example.invalid/base")]
     public void AcceptsEndpointWithoutApiVersion(string input, string expected)
     {
         Assert.Equal(expected, EndpointOption.Normalize(input));
@@ -32,6 +34,9 @@ public class EndpointOptionTests
     [InlineData("ftp://example.invalid")]
     [InlineData("https://user:pass@example.invalid")]
     [InlineData("https://example.invalid/?token=abc")]
+    [InlineData("https://example.invalid?")]
+    [InlineData("https://example.invalid/#")]
+    [InlineData("https://example.invalid/base#frag")]
     public void RefusesBadEndpointsWithoutEchoingThem(string input)
     {
         var ex = Assert.Throws<ArgumentException>(() => EndpointOption.Normalize(input));

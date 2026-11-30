@@ -1,6 +1,8 @@
 name: next-ci
 
 # Builds and tests the next-generation SDK under next/. The existing SDK is not touched by this workflow.
+# NOTE: the pull_request paths filter means this check does not run for PRs that do not touch next/. Do not make it
+# a required status check, or those PRs would wait forever for a check that never reports.
 on:
   push:
     branches: [main, next-gen]
@@ -20,7 +22,9 @@ jobs:
   test:
     name: build and test (net8 android + ios + core)
     # macOS: the net8-ios target needs Xcode, and restoring the multi-targeted facade needs both workloads.
-    runs-on: macos-latest
+    # macos-26 is the image the last green run used (it is what macos-latest resolved to; run 46386758638 logged
+    # "Image: macos-26-arm64"). Pinned by name so the image does not change under us.
+    runs-on: macos-26
     timeout-minutes: 45
     defaults:
       run:
@@ -29,15 +33,26 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      # global.json pins 8.0.428 with rollForward latestFeature.
+      # Xcode is pinned to the version the green run built with: that run's image (macos-26-arm64 20261123.0526) lists
+      # Xcode 26.6 as its default (see the image's Included Software readme). xcodebuild -version is the check.
+      - run: sudo xcode-select -s /Applications/Xcode_26.6.app
+        working-directory: .
+      - run: xcodebuild -version
+        working-directory: .
+      # global.json pins the SDK with rollForward latestFeature.
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: next/global.json
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
-      - run: dotnet workload install android ios
+          java-version: '17'  # same major as scripts/env.sh (JDK 17)
+      # Workload manifests are pinned from versions.json (dotnet.androidWorkload / dotnet.iosWorkload) through a
+      # rollback file generated here, so no version is copied into this file. "/8.0.100" is the manifest feature band.
+      - run: |
+          jq '{"microsoft.net.sdk.android": (.dotnet.androidWorkload + "/8.0.100"), "microsoft.net.sdk.ios": (.dotnet.iosWorkload + "/8.0.100")}' versions.json > "$RUNNER_TEMP/workload-rollback.json"
+          cat "$RUNNER_TEMP/workload-rollback.json"
+          dotnet workload install android ios --from-rollback-file "$RUNNER_TEMP/workload-rollback.json"
       # The runner image does not carry API 34 (the net8 Android workload's target platform).
       - run: dotnet build src/Bugsee.Android.Bindings/Bugsee.Android.Bindings.csproj -t:InstallAndroidDependencies -f net8.0-android -p:AndroidSdkDirectory="$HOME/Library/Android/sdk" -p:AcceptAndroidSDKLicenses=True
       # iOS binding: fetch the checksum-pinned native SDK, then build the glue (needs Xcode).

@@ -1,4 +1,4 @@
-#!/usr/bin/env python3 -I
+#!/usr/bin/env -S python3 -I
 """Extracts, from the pinned Bugsee iOS SDK, every enum value / option key / selector / lifecycle
 name the binding relies on, so none of them is ever typed by hand (workbook 8.5, 9.6).
 
@@ -229,8 +229,14 @@ def source_section(repo, commit, key_names):
     members = {k: re.search(r'options\[@"%s"\]' % k, wrapper_m) is not None for k in ("type", "version", "build")}
     if not all(members.values()):
         raise SystemExit("wrapper_info members not all found: %s" % members)
+    vh_m = git_show(repo, commit, base + "Capture/Providers/ViewHierarchy/BGSCaptureDataProviderViewHierarchy.m")
+    budget = re.search(r"BGSManagedHierarchyTimeoutMs\s*=\s*(\d+)\s*;", vh_m)
+    if not budget:
+        raise SystemExit("BGSManagedHierarchyTimeoutMs not found in the pinned source")
     return {
         "sourceCommit": commit,
+        # The SDK's own budget for a wrapper data request ("vh"); documentation only: the glue adds no timer of its own.
+        "dataRequestTimeoutMs": int(budget.group(1)),
         "optionKeyValues": values,
         "wrapperInfo": {
             "key": info_key.group(1), "typeKey": "type", "versionKey": "version", "buildKey": "build",

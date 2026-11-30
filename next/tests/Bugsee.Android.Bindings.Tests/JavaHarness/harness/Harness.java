@@ -103,7 +103,7 @@ public final class Harness {
         }
     }
 
-    static final class Counter implements Runnable {
+    static class Counter implements Runnable {
         int runs;
 
         @Override
@@ -256,6 +256,59 @@ public final class Harness {
         c = new Counter();
         w.onBeforeReportCreated(null, false, c);
         check(c.runs == 1, "null report completes");
+
+        // ---- native watchdog: a delegate that never replies, or replies late (bounds shortened for the test)
+        DotNetWrapper.setWatchdogBoundsForTesting(150, 300);
+                w.setDelegate(d);
+        d.mode = "silent";
+        Replies sr = new Replies();
+        w.requestData(viewHierarchy, sr);
+        check(sr.values.isEmpty(), "silent delegate: no reply yet");
+        Thread.sleep(500);
+        check(sr.values.equals(Arrays.asList("null")), "silent requestData is answered null by the watchdog; got " + sr.values);
+        d.lastCallback.onResult("late");
+        check(sr.values.equals(Arrays.asList("null")), "a late managed reply after the watchdog is a no-op; got " + sr.values);
+        d.mode = "ok";
+        sr = new Replies();
+        w.requestData(viewHierarchy, sr);
+        Thread.sleep(500);
+        check(sr.values.equals(Arrays.asList("tree")), "an in-time reply is not followed by a watchdog null; got " + sr.values);
+
+        d.mode = "silent";
+        final String[] runThread = {null};
+        final Counter sc = new Counter() {
+            @Override
+            public void run() {
+                super.run();
+                runThread[0] = Thread.currentThread().getName();
+            }
+        };
+        w.onBeforeReportCreated(report, false, sc);
+        check(sc.runs == 0, "silent report hook: not completed immediately");
+        Thread.sleep(600);
+        check(sc.runs == 1, "silent report hook is completed by the watchdog; got " + sc.runs);
+        check(runThread[0] != null && runThread[0].equals("bugsee-dotnet-watchdog"), "the watchdog completes off the calling thread; got " + runThread[0]);
+        d.lastCompletion.run();
+        check(sc.runs == 1, "a late managed completion after the watchdog is a no-op; got " + sc.runs);
+        final Counter sa = new Counter();
+        w.onAfterReportCreated(report, false, sa);
+        Thread.sleep(600);
+        check(sa.runs == 1, "silent onAfter hook is completed by the watchdog; got " + sa.runs);
+        // late (not never): managed code replies after the bound from another thread, exactly once overall
+        final Counter lc = new Counter();
+        w.onBeforeReportCreated(report, false, lc);
+        Thread.sleep(600);
+        final Runnable pending = d.lastCompletion;
+        pending.run();
+        pending.run();
+        check(lc.runs == 1, "late reply plus watchdog completes once; got " + lc.runs);
+        // a timely reply cancels the watchdog: no second run
+        d.mode = "ok";
+        final Counter tc = new Counter();
+        w.onBeforeReportCreated(report, false, tc);
+        Thread.sleep(600);
+        check(tc.runs == 1, "a timely reply is not run again by the watchdog; got " + tc.runs);
+        DotNetWrapper.setWatchdogBoundsForTesting(400, 20000);
 
         // ---- channel (5.1.1) and the ready signal
         check(DotNetWrapper.getChannel() == null, "no channel before the SDK delivers one");

@@ -12,7 +12,7 @@ The sync report wins where they disagree.
 | Piece | Job | Workbook |
 |---|---|---|
 | `IWrapperChannel`, `ChannelCapabilities`, `ChannelPlatformFacts` | What an adapter implements; capability probe for "older SDK lacks timestamped log / `currentTimeMillis`"; per-platform facts (iOS holds network until Launched, iOS native network factory returns nil) | 5.2.8, 5.3.1, 5.3.3 |
-| `ChannelHolder` | Latest channel (always replaces), registration scope so nothing is sent from inside `setWrapper`, the single submission gate with a pre-launch/after-stop buffer (one policy, keep-with-stamp), no lock held while the native channel runs | 5.1, 5.1.1, 5.1.4, 5.2.7, 5.4.1 |
+| `ChannelHolder` | Latest channel (always replaces), registration scope so nothing is sent from inside `setWrapper`, the single submission gate with a pre-launch/after-stop buffer (one policy: keep with the production stamp), backlog drained off producer and lifecycle threads via `IBacklogScheduler`, no lock held while the native channel runs | 5.1, 5.1.1, 5.1.4, 5.2.7, 5.4.1 |
 | `LogSubmitter` | `Custom` default source, accepted sources, SDK-clock stamping, `-1` when unknown, four-argument fallback | 5.2 |
 | `BreadcrumbLevelTable`, `BreadcrumbSubmitter` | Name-based level mapping, requiresFiltering rules, per-platform timestamp rules | 5.3.5, 5.3.6 |
 | `NetworkSubmitter` | Always `requiresFiltering = true`, iOS hold-until-Launched | 5.3.2, 5.3.3 |
@@ -23,17 +23,29 @@ The sync report wins where they disagree.
 
 ## Policies chosen (change them in one place)
 
-- **Pre-launch / after-stop items:** one policy for logs, network events and breadcrumbs, decided: keep with stamp.
-  Items carry the stamp taken when they were produced and are submitted on `Launching`; they land at the session
-  start as a burst. There is no drop mode. Network events are the exception to "submit on Launching": iOS holds them
-  until `Launched`.
+- **Pre-launch / after-stop items:** ONE policy, no drop mode: items are kept (cap 1000 per kind, oldest dropped
+  first) and submitted when the SDK accepts them, carrying the stamp taken when they were PRODUCED. If an SDK clock
+  was readable then (a channel with `CurrentTimeMillis` existed) the stamp is on the SDK clock. If not (early host
+  console output before `setWrapper` delivered a channel), the item carries a managed monotonic reading
+  (`IClock`) and is converted at SEND time as `sdkNow - (managedNow - producedAt)` (`SdkClock.ConvertAtSend`), so the
+  backlog keeps its spread instead of landing at one instant, and no offset is stored that a device-clock change
+  could stale. Only when the SDK has no clock at all (channel without `CurrentTimeMillis`) does a log go with -1
+  (TIMESTAMP_NOW) and a breadcrumb with 0 ("SDK stamps"); never a made-up time. Network events carry no stamp here and
+  are the exception to "submit on Launching": iOS holds them until `Launched`.
+  Product-owner point to revisit (not changed): items produced AFTER a Stop are also queued, not dropped, and are
+  flushed as a burst, with their original stamps, at the next `Launching`, so data produced while recording was
+  stopped is recorded into the next session. Overflow beyond 1000 per kind drops the oldest.
+- **Backlog draining:** never on a producer or lifecycle thread. `Submit`, `SetStatus`, `Flush` and registration
+  dispose only ask the `IBacklogScheduler` (thread pool in production) for a drain job. At most one job exists at a
+  time (per-kind FIFO), each sends a bounded slice (32 items) and reschedules itself while eligible work remains,
+  and no lock is held while sending. A failed send drops only that item.
 - **Filtering:** the managed filter runs in C# first and the submit passes `requiresFiltering = true`, so the
   embedder's native filter still runs. `BreadcrumbSdkFiltering.Skip` exists but is not the default and degrades to
   the filtering form on an SDK that cannot honour `false`. Nothing can submit a network event with `false`.
 - **Deadlines:** `FilterDeadlinePolicy`: 9 s (strictly under the SDK's 10 s) for log and network on both platforms
   and for iOS breadcrumbs (iOS 7.1.0 now drops at 10 s and ignores late replies); no timer for Android breadcrumbs.
   A reply that loses to the deadline is ignored and never written.
-- **Type string:** `WrapperIdentity.TypeString = "dotnet"` (decided, lowercase). The iOS `wrapper_info.type` launch option stays upper-case `DOTNET` (the SDK compares exactly). Was an
+- **Type string:** `WrapperIdentity.TypeString = "DOTNET"` is the working value. The backend-agreed spelling is an
   OPEN question. The native copies must be compared with `WrapperIdentity.IsSameTypeSpelling` in a test.
 - **Breadcrumb level numbers** in `BreadcrumbLevelTable` are test-fixture values, not extracted from the SDKs yet.
 
@@ -64,13 +76,13 @@ Never post, never return a `Task` the caller may not await before the next line,
 
 ### Fire-and-forget: MAY be queued or asynchronous
 
-- `LogSubmitter.Log`, `NetworkSubmitter.Add`, `BreadcrumbSubmitter.Add`: they are write-only into the SDK and the
-  `ChannelHolder` sends a deliverable item inline on the producer's thread (no lock held, no shared drainer), so program
-  order holds per thread and the native filter runs on the caller. Only items that cannot go yet (no channel,
-  registration open, status not accepting, older backlog of that kind pending) are queued, FIFO per kind, and flushed
-  on registration dispose or status change. The drainer's pass is bounded; if it runs out of budget while eligible
-  items remain (e.g. queued mid-send), it hands the rest to a fresh pass on the thread pool, so nothing is left
-  without a drainer. They must NOT be hopped to another thread by the adapter
+- `LogSubmitter.Log`, `NetworkSubmitter.Add`, `BreadcrumbSubmitter.Add`: they are write-only into the SDK. An item that
+  is deliverable now (channel present, registration closed, status accepting, no older backlog of its kind) is sent
+  inline on the producer's thread with no lock held, so program order holds per thread and its native filter runs on
+  the caller. Every other item is queued (cap per kind, FIFO per kind) and is sent ONLY by a single drain job on
+  `IBacklogScheduler` (the thread pool in production), in bounded slices that reschedule themselves, with no lock
+  held while sending. The native filter of a backlog item therefore runs on a pool thread, never on the producer or
+  on the native lifecycle thread. Status change, registration dispose and `Submit` only request that job. They must NOT be hopped to another thread by the adapter
   (2.5.2: their filter runs on the calling thread, and a hop eats the deadline); "may be fire-and-forget" means
   the caller does not need a result, not that the adapter should post them. Calling them inline is the default.
 - Delivery of lifecycle events to managed subscribers (they arrive off the main thread from native already).
