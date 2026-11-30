@@ -1,0 +1,172 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Android binding for the Bugsee feedback add-on (com.bugsee:bugsee-android-feedback), pinned next to the core SDK.
+    Bind only what the facade forwards to (docs/binding-surface.md): the add-on is reached through one hand-written
+    helper (Java/com/bugsee/dotnet/feedback/FeedbackAccess.java), the listener the managed side implements, and the SDK's
+    own appearance and lifecycle names. The core types come from ../Bugsee.Android.Bindings; this project builds against the
+    same pinned core AAR it downloads, and the build order is enforced by the ProjectReference below.
+    Not in Bugsee.Next.sln (that file is owned by the foundation gate): see docs/facade/p1-requests.md.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0-android</TargetFramework>
+    <SupportedOSPlatformVersion>$(BugseeAndroidMinSdkVersion).0</SupportedOSPlatformVersion>
+    <RootNamespace>BugseePlugin.Bindings.Android.Feedback</RootNamespace>
+    <AssemblyName>Bugsee.Feedback.Android.Bindings</AssemblyName>
+    <IsPackable>false</IsPackable>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <AndroidClassParser>class-parse</AndroidClassParser>
+    <AndroidCodegenTarget>XAJavaInterop1</AndroidCodegenTarget>
+    <!-- Same reasons as the core binding: class-parse reads every class of the add-on (Compose, Kotlin, AndroidX references
+         that are not on the reference set) before Metadata.xml removes all but the listed types; BG8A00 is the second pass. -->
+    <NoWarn>$(NoWarn);BG8605;BG8606;BG8A00</NoWarn>
+    <BugseeMavenRepository>https://repo1.maven.org/maven2</BugseeMavenRepository>
+    <BugseeMavenCache>$(MSBuildProjectDirectory)/$(BaseIntermediateOutputPath)bugsee-maven/</BugseeMavenCache>
+    <!-- The core AAR the sibling binding downloaded and verified; only read here, to compile the helper against it. -->
+    <BugseeCoreAar>$(MSBuildProjectDirectory)/../Bugsee.Android.Bindings/obj/bugsee-maven/bugsee-android-$(BugseeAndroidSdkVersion).aar</BugseeCoreAar>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <BugseeMavenAar Include="bugsee-android-feedback" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Bugsee.Android.Bindings/Bugsee.Android.Bindings.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <TransformFile Include="Transforms/Metadata.xml" />
+    <AndroidJavaSource Remove="**/*.java" />
+    <BugseeJavaSource Include="Java/**/*.java" />
+    <None Include="docs/**;maven-pins.json" />
+  </ItemGroup>
+
+  <!--
+    Verifies a downloaded AAR against (1) the SHA-256 pinned in maven-pins.json for this SDK version, an independent
+    pin committed with the project, and (2) when given, the .sha1 Central serves next to the AAR (corruption check only:
+    it comes from the same origin). On ANY failure the file and its checksum file are deleted, so the next build downloads
+    afresh instead of failing forever on a truncated or tampered cache entry (self-healing).
+  -->
+  <UsingTask TaskName="BugseeVerifyAar" TaskFactory="RoslynCodeTaskFactory"
+             AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <File ParameterType="System.String" Required="true" />
+      <Artifact ParameterType="System.String" Required="true" />
+      <Version ParameterType="System.String" Required="true" />
+      <PinsFile ParameterType="System.String" Required="true" />
+      <Sha1File ParameterType="System.String" Required="false" />
+    </ParameterGroup>
+    <Task>
+      <Using Namespace="System.IO" />
+      <Using Namespace="System.Security.Cryptography" />
+      <Using Namespace="System.Text.RegularExpressions" />
+      <Code Type="Fragment" Language="cs"><![CDATA[
+        string name = Path.GetFileName(File);
+        string hint = " The cached file was deleted: run the build again to download it afresh. If it fails again, the artefact at Maven Central no longer matches the pin in maven-pins.json.";
+        Action<string> fail = reason =>
+        {
+            try { System.IO.File.Delete(File); } catch (IOException) { }
+            if (!string.IsNullOrEmpty(Sha1File)) { try { System.IO.File.Delete(Sha1File); } catch (IOException) { } }
+            Log.LogError(reason + hint);
+        };
+
+        string pins = System.IO.File.Exists(PinsFile) ? System.IO.File.ReadAllText(PinsFile) : "";
+        Match pin = Regex.Match(pins, "\"" + Regex.Escape(Version) + "\"\\s*:\\s*\\{[^{}]*?\"" + Regex.Escape(Artifact) + "\"\\s*:\\s*\"([0-9a-fA-F]{64})\"");
+        if (!pin.Success)
+        {
+            Log.LogError("maven-pins.json has no SHA-256 pin for " + Artifact + " " + Version + ". Add one (see the comment in that file); the build never trusts an unpinned artefact.");
+            return false;
+        }
+        string expected256 = pin.Groups[1].Value.ToLowerInvariant();
+
+        byte[] bytes = System.IO.File.ReadAllBytes(File);
+        string actual256 = BitConverter.ToString(SHA256.Create().ComputeHash(bytes)).Replace("-", "").ToLowerInvariant();
+        if (actual256 != expected256)
+        {
+            fail("SHA-256 mismatch for " + name + ": the file does not match the pin in maven-pins.json.");
+            return false;
+        }
+        if (!string.IsNullOrEmpty(Sha1File) && System.IO.File.Exists(Sha1File))
+        {
+            string expected1 = System.IO.File.ReadAllText(Sha1File).Trim().Split(' ', '\t', '\r', '\n')[0].ToLowerInvariant();
+            string actual1 = BitConverter.ToString(SHA1.Create().ComputeHash(bytes)).Replace("-", "").ToLowerInvariant();
+            if (actual1 != expected1)
+            {
+                fail("SHA-1 mismatch for " + name + ": the file does not match the checksum served by the repository.");
+                return false;
+            }
+        }
+      ]]></Code>
+    </Task>
+  </UsingTask>
+
+  <Target Name="_BugseeToolchain" DependsOnTargets="_ResolveMonoAndroidSdks">
+    <PropertyGroup>
+      <_Javac>$(JavacToolPath)/javac</_Javac>
+      <_AndroidJar>$(AndroidSdkDirectory)/platforms/android-$(TargetPlatformVersion.Split('.')[0])/android.jar</_AndroidJar>
+    </PropertyGroup>
+    <MakeDir Directories="$(BugseeMavenCache)" />
+  </Target>
+
+  <!-- Download the pinned feedback AAR from Maven Central: to a .partial name, verified against the SHA-256 in maven-pins.json
+       (and Central's .sha1), then moved into place. A cached file is verified again on every build and a bad one is deleted. -->
+  <Target Name="_BugseeFetchMaven" DependsOnTargets="_BugseeToolchain">
+    <PropertyGroup>
+      <_BugseeV>$(BugseeAndroidFeedbackSdkVersion)</_BugseeV>
+      <_BugseePins>$(MSBuildProjectDirectory)/maven-pins.json</_BugseePins>
+    </PropertyGroup>
+    <Delete Files="$(BugseeMavenCache)%(BugseeMavenAar.Identity)-$(_BugseeV).aar.partial" />
+    <Delete Files="$(BugseeMavenCache)%(BugseeMavenAar.Identity)-$(_BugseeV).aar.sha1"
+            Condition="!Exists('$(BugseeMavenCache)%(BugseeMavenAar.Identity)-$(_BugseeV).aar')" />
+    <DownloadFile SourceUrl="$(BugseeMavenRepository)/com/bugsee/%(BugseeMavenAar.Identity)/$(_BugseeV)/%(BugseeMavenAar.Identity)-$(_BugseeV).aar"
+                  DestinationFolder="$(BugseeMavenCache)" DestinationFileName="%(BugseeMavenAar.Identity)-$(_BugseeV).aar.partial" Retries="3"
+                  Condition="!Exists('$(BugseeMavenCache)%(BugseeMavenAar.Identity)-$(_BugseeV).aar')" />
+    <DownloadFile SourceUrl="$(BugseeMavenRepository)/com/bugsee/%(BugseeMavenAar.Identity)/$(_BugseeV)/%(BugseeMavenAar.Identity)-$(_BugseeV).aar.sha1"
+                  DestinationFolder="$(BugseeMavenCache)" Retries="3"
+                  Condition="!Exists('$(BugseeMavenCache)%(BugseeMavenAar.Identity)-$(_BugseeV).aar') And !Exists('$(BugseeMavenCache)%(BugseeMavenAar.Identity)-$(_BugseeV).aar.sha1')" />
+    <BugseeVerifyAar File="$(BugseeMavenCache)%(BugseeMavenAar.Identity)-$(_BugseeV).aar.partial"
+                     Artifact="%(BugseeMavenAar.Identity)" Version="$(_BugseeV)" PinsFile="$(_BugseePins)"
+                     Sha1File="$(BugseeMavenCache)%(BugseeMavenAar.Identity)-$(_BugseeV).aar.sha1"
+                     Condition="Exists('$(BugseeMavenCache)%(BugseeMavenAar.Identity)-$(_BugseeV).aar.partial')" />
+    <Move SourceFiles="$(BugseeMavenCache)%(BugseeMavenAar.Identity)-$(_BugseeV).aar.partial"
+          DestinationFiles="$(BugseeMavenCache)%(BugseeMavenAar.Identity)-$(_BugseeV).aar"
+          Condition="Exists('$(BugseeMavenCache)%(BugseeMavenAar.Identity)-$(_BugseeV).aar.partial')" />
+    <BugseeVerifyAar File="$(BugseeMavenCache)%(BugseeMavenAar.Identity)-$(_BugseeV).aar"
+                     Artifact="%(BugseeMavenAar.Identity)" Version="$(_BugseeV)" PinsFile="$(_BugseePins)"
+                     Sha1File="$(BugseeMavenCache)%(BugseeMavenAar.Identity)-$(_BugseeV).aar.sha1" />
+  </Target>
+
+  <!-- Compile the helper against the core and the feedback classes and package it, with an empty manifest, as an AAR. -->
+  <Target Name="_BugseeBuildHelperAar" DependsOnTargets="_BugseeFetchMaven"
+          Inputs="@(BugseeJavaSource);$(BugseeMavenCache)bugsee-android-feedback-$(BugseeAndroidFeedbackSdkVersion).aar;$(BugseeCoreAar);$(MSBuildProjectFullPath)"
+          Outputs="$(BugseeMavenCache)dotnet-feedback.aar">
+    <Error Condition="!Exists('$(BugseeCoreAar)')" Text="The core AAR is missing ($(BugseeCoreAar)): build ../Bugsee.Android.Bindings first (the ProjectReference does)." />
+    <PropertyGroup>
+      <_CoreDir>$(BugseeMavenCache)core/</_CoreDir>
+      <_FeedbackDir>$(BugseeMavenCache)feedback/</_FeedbackDir>
+      <_Stage>$(BugseeMavenCache)helper-stage/</_Stage>
+      <_Classes>$(BugseeMavenCache)helper-classes/</_Classes>
+      <_Gen>$(BugseeMavenCache)helper-gen/</_Gen>
+    </PropertyGroup>
+    <RemoveDir Directories="$(_CoreDir);$(_FeedbackDir);$(_Stage);$(_Classes);$(_Gen)" />
+    <MakeDir Directories="$(_Stage);$(_Classes);$(_Gen)" />
+    <Unzip SourceFiles="$(BugseeCoreAar)" DestinationFolder="$(_CoreDir)" />
+    <Unzip SourceFiles="$(BugseeMavenCache)bugsee-android-feedback-$(BugseeAndroidFeedbackSdkVersion).aar" DestinationFolder="$(_FeedbackDir)" />
+    <WriteLinesToFile File="$(_Gen)sources.txt" Lines="@(BugseeJavaSource->'%(FullPath)')" Overwrite="true" />
+    <Exec Command="&quot;$(_Javac)&quot; -Xlint:-options -source 8 -target 8 -d &quot;$(_Classes)&quot; -classpath &quot;$(_AndroidJar):$(_CoreDir)classes.jar:$(_FeedbackDir)classes.jar&quot; @&quot;$(_Gen)sources.txt&quot;" />
+    <ZipDirectory SourceDirectory="$(_Classes)" DestinationFile="$(_Stage)classes.jar" Overwrite="true" />
+    <ItemGroup>
+      <_ManifestLine Include="&lt;manifest xmlns:android=&quot;http://schemas.android.com/apk/res/android&quot; package=&quot;com.bugsee.dotnet.feedback&quot; /&gt;" />
+    </ItemGroup>
+    <WriteLinesToFile File="$(_Stage)AndroidManifest.xml" Lines="@(_ManifestLine)" Overwrite="true" />
+    <WriteLinesToFile File="$(_Stage)R.txt" Lines="" Overwrite="true" />
+    <Delete Files="$(BugseeMavenCache)dotnet-feedback.aar" />
+    <ZipDirectory SourceDirectory="$(_Stage)" DestinationFile="$(BugseeMavenCache)dotnet-feedback.aar" Overwrite="true" />
+  </Target>
+
+  <Target Name="_BugseeAddLibraries" BeforeTargets="_CategorizeAndroidLibraries;_GetLibraryImports" DependsOnTargets="_BugseeBuildHelperAar">
+    <ItemGroup>
+      <AndroidLibrary Include="$(BugseeMavenCache)bugsee-android-feedback-$(BugseeAndroidFeedbackSdkVersion).aar" Bind="true" />
+      <AndroidLibrary Include="$(BugseeMavenCache)dotnet-feedback.aar" Bind="true" />
+    </ItemGroup>
+  </Target>
+</Project>

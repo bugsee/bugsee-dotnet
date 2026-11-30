@@ -184,18 +184,43 @@ public class ProviderTests
         Assert.Contains(HoldKey, System.Text.Encoding.UTF8.GetString(coreClasses));
     }
 
+    /// <summary>
+    /// The pairing rule in one place. The hold and its release are one change: a manifest that holds with nobody to
+    /// release blacks every recording out forever; a caller of the release with no hold is the half-wired state the
+    /// facade phase must not ship (the hold would never be requested, so the privacy window stays open).
+    /// Null when the two halves agree.
+    /// </summary>
+    internal static string? HoldPairingProblem(bool holdDeclaredOn, bool managedCallerExists)
+    {
+        if (holdDeclaredOn && !managedCallerExists)
+        {
+            return "hold is declared on but no managed code calls DotNetWrapper.notifyWrapperReady: every recording would stay black";
+        }
+        if (!holdDeclaredOn && managedCallerExists)
+        {
+            return "managed code calls DotNetWrapper.notifyWrapperReady but the manifest does not declare com.bugsee.wrapper-hold=true: " +
+                   "the change that adds the call must add the meta-data (decision: hold ON by default)";
+        }
+        return null;
+    }
+
     [Fact]
     public void HoldIsNeverOnWithoutAManagedCallerThatReleasesIt()
     {
-        // Decision: the hold is ON by default, but only safe once managed code releases it. The facade change that
-        // adds the notifyWrapperReady call must add the meta-data in the same change.
         var on = ManifestDeclaresHoldOn(File.ReadAllText(Paths.Manifest));
         var caller = ManagedCallerExists(Path.Combine(Paths.NextRoot, "src", "Bugsee"));
-        // One direction only: the adapter exposes the release before the facade wires it into launch, so a caller
-        // without the hold is the expected interim state. The hold turns on in the facade change.
-        Assert.True(!on || caller,
-            $"hold declared on = {on}, managed caller of notifyWrapperReady exists = {caller}: " +
-            "hold on without a caller blacks out recordings forever");
+        Assert.True(HoldPairingProblem(on, caller) == null,
+            $"hold declared on = {on}, managed caller of notifyWrapperReady exists = {caller}: {HoldPairingProblem(on, caller)}");
+    }
+
+    [Theory]
+    [InlineData(false, false, false)]
+    [InlineData(true, true, false)]
+    [InlineData(true, false, true)]
+    [InlineData(false, true, true)]
+    public void HoldPairingFlagsEitherHalfAlone(bool on, bool caller, bool problem)
+    {
+        Assert.Equal(problem, HoldPairingProblem(on, caller) != null);
     }
 
     [Fact]

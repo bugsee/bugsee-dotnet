@@ -26,9 +26,17 @@ namespace BugseePlugin.Bindings.iOS;
 [Internal] delegate void BugseeLogFilter (BugseeLogEvent logEvent, [BlockCallback] BugseeLogFilterDecision decision);
 [Internal] delegate void BugseeNetworkFilterDecision ([NullAllowed] BugseeNetworkEvent networkEvent);
 [Internal] delegate void BugseeNetworkFilter (BugseeNetworkEvent networkEvent, [BlockCallback] BugseeNetworkFilterDecision decision);
-[Internal] delegate void BugseeBreadcrumbFilterDecision ([NullAllowed] BGSBreadcrumb breadcrumb);
-[Internal] delegate void BugseeBreadcrumbFilter (BGSBreadcrumb breadcrumb, [BlockCallback] BugseeBreadcrumbFilterDecision decision);
+[Internal] delegate void BugseeBreadcrumbFilterDecision ([NullAllowed] IBGSBreadcrumb breadcrumb);
+[Internal] delegate void BugseeBreadcrumbFilter (IBGSBreadcrumb breadcrumb, [BlockCallback] BugseeBreadcrumbFilterDecision decision);
 [Internal] delegate void BugseeExtendedReportHandler ([NullAllowed] BugseeExtendedReport report);
+
+// bgen generates the I<Protocol> interfaces itself, but this file is compiled first and refers to them,
+// so each used one needs an empty forward declaration (a test checks used-vs-declared).
+interface IBGSBreadcrumb {}
+interface IBGSSpan {}
+interface IBGSTransaction {}
+interface IBGSBugseeExchangeFactory {}
+interface IBugseeNetworkSanitizer {}
 
 // ==================================================================================== GLUE
 
@@ -97,6 +105,12 @@ interface BGSNetBridge
 	[Export ("stop:")]
 	void Stop ([NullAllowed] BGSNetCompletionHandler completion);
 
+	// Same option assembly as Launch (wrapper_info, explicit crash signals), SDK call on main. Optional for the facade: the plan's
+	// default is managed stop + launch (open question 5); this keeps the native join/cancel semantics available.
+	[Static]
+	[Export ("relaunchWithOptions:crashSignals:started:")]
+	void Relaunch ([NullAllowed] NSDictionary<NSString, NSObject> options, [NullAllowed] NSNumber crashSignals, [NullAllowed] BGSNetStartedHandler started);
+
 	[Static]
 	[Export ("showReportDialogWithSummary:description:severity:labels:")]
 	void ShowReportDialog ([NullAllowed] string summary, [NullAllowed] string description, BugseeSeverityLevel severity, [NullAllowed] string[] labels);
@@ -104,6 +118,39 @@ interface BGSNetBridge
 	[Static]
 	[Export ("deleteCollectedDataIncludingIntermediate:includingBundles:completion:")]
 	void DeleteCollectedData (bool includingIntermediate, bool includingBundles, [NullAllowed] BGSNetDeleteHandler completion);
+
+	// ---- facade additions, commit group 2. UIKit-touching public calls: inline on main, asynchronous hop otherwise.
+	[Static]
+	[Export ("captureViewHierarchy")]
+	void CaptureViewHierarchy ();
+
+	[Static]
+	[Export ("addSecureView:")]
+	void AddSecureView (UIView view);
+
+	[Static]
+	[Export ("removeSecureView:")]
+	void RemoveSecureView (UIView view);
+
+	[Static]
+	[Export ("addSecureWebView:")]
+	void AddSecureWebView ([NullAllowed] NSObject webView);
+
+	// Appearance by property name (BugseeTheme report* / feedback*; the names are in native-surface.json "theme").
+	// A SYNCHRONOUS hop: inline on main, otherwise queued to main with a bounded wait. false = rejected name or not
+	// applied within the bound (the value may still land later).
+	[Static]
+	[Export ("setAppearanceValue:forName:")]
+	bool SetAppearanceValue ([NullAllowed] NSObject value, string name);
+
+	[Static]
+	[return: NullAllowed]
+	[Export ("appearanceValueForName:")]
+	NSObject GetAppearanceValue (string name);
+
+	[Static]
+	[Export ("mainSyncTimeoutSeconds")]
+	double MainSyncTimeoutSeconds { get; set; }
 }
 
 // ==================================================================================== SDK: SPI
@@ -128,7 +175,7 @@ interface BGSWrapperChannel
 
 	[Abstract]
 	[Export ("addBreadcrumb:requiresFiltering:")]
-	void AddBreadcrumb ([NullAllowed] BGSBreadcrumb breadcrumb, bool requiresFiltering);
+	void AddBreadcrumb ([NullAllowed] IBGSBreadcrumb breadcrumb, bool requiresFiltering);
 }
 
 /// <summary>BugseeSPI.h. A report as the wrapper's report handler sees it (the "proxy" target, workbook 8.3).</summary>
@@ -293,14 +340,97 @@ interface BGSBugseeExchangeFactory
 {
 	[Abstract]
 	[Export ("createBreadcrumb")]
-	BGSBreadcrumb CreateBreadcrumb ();
+	IBGSBreadcrumb CreateBreadcrumb ();
 
 	[Abstract]
 	[Export ("createBreadcrumbWithTimestamp:category:level:message:type:data:")]
-	BGSBreadcrumb CreateBreadcrumb (double timestamp, string category, nint level, string message, string type, [NullAllowed] NSDictionary<NSString, NSObject> data);
+	IBGSBreadcrumb CreateBreadcrumb (double timestamp, string category, nint level, string message, string type, [NullAllowed] NSDictionary<NSString, NSObject> data);
 }
 
 // ==================================================================================== SDK: public headers
+
+/// <summary>BGSSpan.h. A span as the SDK hands it out (transactions are spans). Facade J1, commit group 2.</summary>
+[Internal]
+[Protocol (Name = "BGSSpan")]
+[BaseType (typeof (NSObject))]
+interface BGSSpan
+{
+	[Abstract]
+	[Export ("setName:")]
+	IBGSSpan SetName (string name);
+
+	[Abstract]
+	[Export ("setSpanDescription:")]
+	IBGSSpan SetDescription ([NullAllowed] string description);
+
+	[Abstract]
+	[Export ("setAttribute:value:")]
+	IBGSSpan SetAttribute (string key, NSObject value);
+
+	[Abstract]
+	[Export ("setStatus:")]
+	IBGSSpan SetStatus (BGSSpanStatus status);
+
+	[Abstract]
+	[Export ("startChildSpanWithOperation:")]
+	IBGSSpan StartChildSpan (string operation);
+
+	[Abstract]
+	[Export ("startChildSpanWithOperation:description:")]
+	IBGSSpan StartChildSpan (string operation, [NullAllowed] string description);
+
+	[Abstract]
+	[Export ("spanId")]
+	string SpanId { get; }
+
+	[Abstract]
+	[Export ("traceId")]
+	string TraceId { get; }
+
+	[Abstract]
+	[Export ("status")]
+	BGSSpanStatus Status { get; }
+
+	[Abstract]
+	[Export ("operation")]
+	string Operation { get; }
+
+	[Abstract]
+	[NullAllowed, Export ("spanDescription")]
+	string SpanDescription { get; }
+
+	[Abstract]
+	[Export ("attributes")]
+	NSDictionary<NSString, NSObject> Attributes { get; }
+
+	// property "finished" with getter=isFinished: bound as a method so the selector is the header's.
+	[Abstract]
+	[Export ("isFinished")]
+	bool IsFinished ();
+
+	[Abstract]
+	[Export ("finish")]
+	void Finish ();
+
+	[Abstract]
+	[Export ("finishWithStatus:")]
+	void Finish (BGSSpanStatus status);
+}
+
+/// <summary>BGSTransaction.h. The root span of a trace.</summary>
+[Internal]
+[Protocol (Name = "BGSTransaction")]
+[BaseType (typeof (NSObject))]
+interface BGSTransaction : BGSSpan
+{
+	[Abstract]
+	[Export ("name")]
+	string Name { get; }
+
+	[Abstract]
+	[Export ("isSampled")]
+	bool IsSampled ();
+}
 
 /// <summary>BugseeNetworkEvent.h. Built by the wrapper for the channel; handed to a user network filter.</summary>
 [Internal]
@@ -526,10 +656,103 @@ interface BugseeNative
 
 	[Static]
 	[Export ("defaultNetworkSanitizer")]
-	BugseeNetworkSanitizer DefaultNetworkSanitizer { get; }
+	IBugseeNetworkSanitizer DefaultNetworkSanitizer { get; }
 
 	// ---- breadcrumb construction for the wrapper channel (NOT an exchange with the SDK)
 	[Static]
 	[Export ("getExchangeFactory")]
-	BGSBugseeExchangeFactory GetExchangeFactory ();
+	IBGSBugseeExchangeFactory GetExchangeFactory ();
+
+	// ============ facade additions, commit group 1 (facade plan section 2; docs/facade/p1-bindings.md) ============
+	// Customer-facing public-API forwards. None of these is the wrapper's own traffic (that stays on the channel).
+
+	// ---- event, trace, notify, app log, customer breadcrumb (P3: C1, C2, C3, C4, C5)
+	[Static]
+	[Export ("event:params:")]
+	void Event (string eventName, [NullAllowed] NSDictionary parameters);
+
+	[Static]
+	[Export ("trace:value:")]
+	void Trace (string traceName, NSObject value);
+
+	[Static]
+	[Export ("notifyWithTitle:")]
+	void Notify (string title);
+
+	[Static]
+	[Export ("notifyWithTitle:body:")]
+	void Notify (string title, [NullAllowed] string body);
+
+	[Static]
+	[Export ("notifyWithTitle:body:severity:")]
+	void Notify (string title, [NullAllowed] string body, BugseeSeverityLevel severity);
+
+	[Static]
+	[Export ("notifyWithTitle:body:severity:fields:")]
+	void Notify (string title, [NullAllowed] string body, BugseeSeverityLevel severity, [NullAllowed] NSDictionary<NSString, NSString> fields);
+
+	[Static]
+	[Export ("notifyWithTitle:body:severity:fields:urgent:")]
+	void Notify (string title, [NullAllowed] string body, BugseeSeverityLevel severity, [NullAllowed] NSDictionary<NSString, NSString> fields, bool urgent);
+
+	// The app's own log line: always recorded by SDK design. NOT log:level:requiresFiltering: (the wrapper's path is the channel).
+	[Static]
+	[Export ("log:level:")]
+	void Log (string message, BugseeLogLevel level);
+
+	[Static]
+	[Export ("addBreadcrumb:")]
+	void AddBreadcrumb ([NullAllowed] IBGSBreadcrumb breadcrumb);
+
+	// ---- exceptions (P5: F1, F2). The managed carrier is name "DotnetManagedException" with the JSON document as reason.
+	// The completion is called on simulators too (nothing is filed there).
+	[Static]
+	[Export ("logException:reason:domain:skipFrames:completion:")]
+	void LogException (string name, string reason, [NullAllowed] string domain, nint skipFrames, [NullAllowed] BGSNetCompletionHandler completion);
+
+	[Static]
+	[Export ("logUnhandledException:reason:completion:")]
+	void LogUnhandledException (string name, string reason, [NullAllowed] BGSNetCompletionHandler completion);
+
+	// ---- blackout (P3: K1). Lock-only setters, ordered with later calls (workbook 5.6.2).
+	[Static]
+	[Export ("startBlackout")]
+	void StartBlackout ();
+
+	[Static]
+	[Export ("endBlackout")]
+	void EndBlackout ();
+
+	[Static]
+	[Export ("isBlackout")]
+	bool IsBlackout ();
+
+	// ---- launch options in effect (P2: A8). Never nil per the header; the facade strips $$ keys.
+	[Static]
+	[Export ("getLaunchOptions")]
+	NSDictionary<NSString, NSObject> GetLaunchOptions ();
+
+	[Static]
+	[Export ("getHostLaunchOptions")]
+	NSDictionary<NSString, NSObject> GetHostLaunchOptions ();
+
+	// ============ facade additions, commit group 2 ============
+	// ---- spans (P3: J1). The SDK returns a shared no-op span when APM is off or there is no active span: every call is safe.
+	// The native "active span" is per thread; the facade keeps its own async-aware active span and passes parents explicitly.
+	[Static]
+	[Export ("startTransactionWithName:operation:")]
+	IBGSTransaction StartTransaction (string name, string operation);
+
+	[Static]
+	[Export ("startTransactionWithName:operation:attributes:")]
+	IBGSTransaction StartTransaction (string name, string operation, [NullAllowed] NSDictionary<NSString, NSObject> attributes);
+
+	[Static]
+	[Export ("startSpanWithOperation:description:")]
+	IBGSSpan StartSpan (string operation, [NullAllowed] string description);
+
+	[Static]
+	[return: NullAllowed]
+	[Export ("getActiveSpan")]
+	IBGSSpan GetActiveSpan ();
 }
