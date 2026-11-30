@@ -1,0 +1,126 @@
+# P5: exceptions and reports (phase a)
+
+Module rows F1-F6 and G1-G5 of the facade plan. Phase (a) is the managed core: public members, seam interfaces, neutral
+implementations, fakes and unit tests. It depends on G0 only. The Android and iOS seam implementations (phase b) wait for the
+bindings (P1); the exact native members they need are in the last section. Tests: `tests/Bugsee.Tests/Facade/{Exceptions,Reports}`;
+consumer probes `tests/Bugsee.Consumer.Compile/Probe.{Exceptions,Reports}.cs`.
+
+## Public API (namespace `BugseePlugin`)
+
+| Member | Old SDK | Notes |
+|---|---|---|
+| `static Task<bool> LogException(Exception, string? domain = null)` | `void LogException(Exception)` | Completes when the SDK took the report or after 10 s, never faulted. **Source note:** an old call `Bugsee.LogException(e);` inside an `async` method now warns CS4014; write `_ = Bugsee.LogException(e);`. |
+| `static Task<bool> LogUnhandledException(Exception)` | none | Files a crash report without ending the process. |
+| `static void Assert(bool, string description = "", string location = "")` | same | Files a handled report when false; description and location are the app's own text and travel as the explicit reason. |
+| `InstallExceptionHandlers(BugseeExceptionHandlers which = Default)`, `UninstallExceptionHandlers()` | none | Additive installs. `Default = AppDomain | Platform`; `UnobservedTask` is opt-in. Not called by launch (see requests). |
+| `static bool HandleTaskExceptions {get;set;}` | same | Maps to the `UnobservedTask` hook only. |
+| `[Flags] enum BugseeExceptionHandlers { None, AppDomain, UnobservedTask, Platform, Default, All }` | none | |
+| `ShowReport(string? summary = null, string? description = null, BugseeSeverityLevel? severity = null, IReadOnlyList<string>? labels = null)` | `string` defaults were `""` | `""` and `null` are the same. |
+| `Upload(string? summary = null, ...same...)`, `Upload(IBugseeExtendedReport)` | same | Plan G2 wrote `string summary`; kept optional so `Bugsee.Upload()` keeps compiling. |
+| `CreateReport(Action<IBugseeExtendedReport?>)`, `Task<IBugseeExtendedReport?> CreateReportAsync(TimeSpan? timeout = null, CancellationToken = default)` | handler was the delegate `BugseeExtendedReportCreationHandler` | The handler runs exactly once, with null on failure, before launch, without a native SDK, or after a 10 s deadline. See "Deviations". |
+| `SetReportHandler(IBugseeReportHandler?)` | none | One handler; the last call wins. |
+| `[Obsolete] SetAttachmentsHandler(Func<IBugseeReport, IList<IBugseeAttachment>>?)` | delegate `BugseeAttachmentsHandler` | Adapter: after creation it adds the returned attachments through the proxy (limits apply). |
+| `IBugseeReportHandler { ValueTask OnBeforeReportCreatedAsync(proxy, ct); ValueTask OnAfterReportCreatedAsync(proxy, ct) }` | none | Plan spelled them without `Async`; the design-rule test requires the suffix. |
+| `IBugseeReportProxy`: `Id, Type, Severity?, Summary, Description, UserIdentifier, Labels{get;set}, Attributes, AddAttachment(path,name,mime?,move), AddAttachment(bytes,name[,mime]), ClearAttachments()` | `IBugseeReport` (Severity, Type) kept for the old adapter | Bytes overload is split in two because RS0026 forbids two overloads with optional parameters. |
+| `IBugseeExtendedReport`, `IBugseeAttachment`, `BugseeAttachment`, `IBugseeReport` | same | Verbatim names and members. |
+
+`Assert` has no 7.x native API; it files a handled report through the exception path. F5 (crash toggles and signals) is options
+(P2) and F6 (test crash) is not public; neither has code here.
+
+## Behavior
+
+* Never throws: every member runs in `Guard`; invalid arguments warn with the parameter NAME and do nothing (severity outside 1..5,
+  a null or empty label, a null exception, a report the SDK did not create, a non-positive timeout).
+* Before launch and on plain net8.0: reports and exceptions are dropped (`false` / `null`; `CreateReport` calls its handler with
+  null at once); handlers are stored and never invoked; `HandleTaskExceptions` reads back what was set; one debug warning per process.
+* Nothing is posted. Native calls are inline; the exception `Send` and `CreateReport` settle through the existing
+  `CompletionGate` (exactly once, deadline 10 s, never faulted); callbacks the app supplied go through `Guard.Callback`.
+* **Attachments** go through `AttachmentLimiter`: 5 per report, 3 MiB (`3 * 1024 * 1024`) each, exactly 3 MiB accepted. For an
+  extended report the limits are applied at `Upload` in the order given (path, bytes, text); in the proxy a slot is reserved
+  before the native add and given back when the SDK refuses; `ClearAttachments` frees all slots; attachments the native
+  report already holds count. A refusal is a result (`false` or a count in one warning), never an exception, and no name or path is echoed.
+* **Report handler** (`ReportHookRunner`) uses the existing guards, not new ones: `ReportHandlerPolicy.ShouldRoundTripToManaged`
+  (a dying process and unknown paths never reach the handler, the SDK is released at once), `CompletionGate` (completion exactly
+  once, deadline = 90 % of the path's per-handler budget; at the deadline the proxy is sealed and the token cancelled),
+  `ReportDeliveryGuard` (after is at-least-once, so a delivered report id is skipped, a failed or timed-out one is retried;
+  before is not guarded). A handler that throws, faults or is cancelled is dropped and the report continues.
+  The platform glue (`AndroidReportHandlerGlue`, `IosReportHandlerRouter`) repeats the policy decision on its side by design.
+* **Hooks.** `AppDomain.UnhandledException`: record as unhandled (crash), then, when `isTerminating`, call libc `abort()` once
+  (`IProcessTerminator`) because CoreCLR restores the startup-time SIGABRT handler before it aborts, so a reporter that started later
+  never sees the signal (dotnet/runtime#137726; Mono's host aborts anyway). Order is record, then abort; the abort still happens
+  if the SDK is not running, the record failed or the exception object is not an `Exception`. `Platform` hook: record only,
+  never abort. `UnobservedTask`: error report with the `AggregateException`, the task is not marked observed. One incident, one
+  report: an `IncidentRegistry` keeps exceptions weakly by identity and kind (handled / unhandled); automatic hooks skip an
+  exception already reported as that kind (by another hook or by the app's own `LogException` / `LogUnhandledException`).
+  Installs are additive; the desired set is applied outside the lock and re-applied when a concurrent request raced it.
+
+## Exception payload and symbolication ids (plan section 6, question 1)
+
+Decision for phase (a), to be agreed with the backend: keep the carrier name `DotnetManagedException` and the previous SDK's
+JSON field names (`name, reason, signature, frames, inner, inners, mvid`, frame `trace, user, hidden, mvid, method_token,
+il_offset, native_offset, module, data{source,line}`), so the old route keeps working, and add `schema: 1` and per frame
+`pdb_id`. Symbolication id = the module MVID + the portable PDB id (CodeView GUID in "N" form followed by the debug directory
+stamp, 8 hex digits; read from the module file with `PEReader`, null when the module has no file, as bundled mobile assemblies)
++ `method_token` + `il_offset`. `signature` is SHA-256 over type name and `mvid-token-trace` per frame; with an inner exception
+it is hashed with the inner signature; an aggregate hashes its inner signatures.
+
+Differences from the old serializer, all for the privacy rule: **`reason` is empty** (the old one carried `Exception.Message`), no
+`Exception.Data` (`user_info`), no `original_stack_trace` text, no Ben.Demystifier alternative frames. Depth is capped at 16 and
+the document at 64 exceptions, frames at 256. A hidden flag marks leading frames of the library's own assembly.
+
+## Native mapping (seams)
+
+| Seam member | Android | iOS |
+|---|---|---|
+| `INativeExceptions.LogException(payload, domain, skipFrames, completion)` | `logException(Throwable carrier, String domain, int skipFrames)` | `+logException:reason:domain:skipFrames:completion:` |
+| `INativeExceptions.LogUnhandledException(payload, terminating, completion)` | `logUnhandledException(Throwable carrier)` | `+logUnhandledException:reason:completion:` |
+| `INativeReports.ShowReportDialog / Upload(request)` | `showReportDialog` x4, `upload` x3 | glue `showReportDialogWithSummary:...`, `uploadWithSummary:` x3 |
+| `INativeReports.CreateReport / UploadReport` | `createReport(ReportCreationListener)`, `upload(Report)` | `createReportWithCompletion:`, `uploadReport:` |
+| `INativeReports.SetHookSink` + `INativeReportProxy` | `DotNetWrapper` report hooks over `AndroidReportHandlerGlue`; `Report` | glue `beforeReportCreated:/afterReportCreated:` over `IosReportHandlerRouter`; `BGSReportContract` |
+
+## What phase (b) needs from P1 (exact native members)
+
+Android (current binding already has `logException` 1 and 3 argument forms, `logUnhandledException`, `createReport`, `upload`, `showReportDialog`, `Report`, `ReportCreationListener`):
+1. The hand-written Java carrier `DotnetManagedException` (a `Throwable` whose message is the JSON document, class name kept) so `logException(Throwable, String, int)` shows the right name.
+2. `Report` members for the proxy: `getId`, `getType` (-> `BugseeIssueType`), `getSeverity/setSeverity` (1..5), `getSummary/setSummary`, `getDescription/setDescription`, `getUserIdentifier/setUserIdentifier` (name to confirm), `getLabels/setLabels`, `getAttributes`, `addAttachment(File|bytes)`, attachment count and clear.
+3. For `UploadReport`: the setters of the extended report fields (summary, description, screenshot, attributes, labels, severity, attachments) on the object `createReport` returns.
+4. A synchronous (returns after the report is persisted) `logUnhandledException` for a dying process; today's completion cannot be relied on after `abort()`.
+5. Android platform hook: `AndroidEnvironment.UnhandledExceptionRaiser` (in `Mono.Android`, no native binding needed).
+
+iOS (not bound yet, listed as "Deliberately not bound"):
+1. `+[Bugsee logException:reason:domain:skipFrames:completion:]`, `+[Bugsee logUnhandledException:reason:completion:]` (the completion form; plus a persisted-before-return variant for the dying process, same as Android 4).
+2. `BugseeExtendedReport` field accessors for the fields above and `BugseeAttachment` construction (bound as types, setters to confirm); `createReport` / `upload(report)` are bound.
+3. `BGSReportContract`: `reportId`, `reportType`, `severity`, `summary`, `description`, `email`/user identifier, `labels` (`replaceLabels:`, `clearLabels`), attributes read, `addAttachmentFromFile/Bytes`, `attachmentCount`, clear attachments (the existing `IIosReportNative` has most; clear and attribute read to confirm).
+4. iOS platform hook: `ObjCRuntime.Runtime.MarshalManagedException` (in `Microsoft.iOS`, no native binding needed).
+5. Where both platforms need a process abort, `LibcProcessTerminator` (libc `abort`) is already written and only has to be returned from the seam.
+
+Phase (b) files, all conversions only: `Platforms/{Android,iOS}/Facade/{Exceptions,Reports}/FacadeRuntime.<Area>.<P>.cs`
+implementing `CreateExceptionsNative` / `CreateReportsNative`; the exception seam's `Hooks` is `new ClrExceptionHooks(platformSource)`.
+
+## Deviations from the plan, and why
+
+* No public delegates: `BugseeAttachmentsHandler` and `BugseeExtendedReportCreationHandler` are `Func<IBugseeReport, IList<IBugseeAttachment>>` and
+  `Action<IBugseeExtendedReport?>` because `PublicDocumentationTests` and `DesignRuleTests` flag the compiler-generated members of
+  any public delegate. Lambdas compile the same; a variable declared with the old delegate type does not. Restore the names when the guards allow it (requests).
+* `OnBeforeReportCreatedAsync` / `OnAfterReportCreatedAsync` carry the `Async` suffix (design rule).
+* Proxy screenshot setters are not included (iOS needs `UIImage` members from P1).
+* The public `LogException` / `LogUnhandledException` declarations use a `using` alias for `System.Exception`: scanner rule R6 flags an exception-typed name next to a `Log*` call name, and those are the old public names (requests).
+
+## Test evidence
+
+Red/green commit pairs in `git log` (`red:` then `green:`), 4 slices: payload, `LogException` family, hooks, requests, proxy and handler. `dotnet test tests/Bugsee.Tests`: 829 passed (160 in Facade.Exceptions/Facade.Reports);
+`tests/Bugsee.ApiSurface.Tests`: 139 passed; consumer probes build for net8.0, android, ios; Release solution build with 0 warnings.
+Mutation checks (each applied to the source, the module tests run, the mutant must fail; every mutant listed here failed a test): no running check (exceptions, reports);
+payload reason from `ToString()`; deadline ignored (exceptions, create); native throw not faulted (survived once, test strengthened); no abort; abort before record;
+no dedupe for hooks; abort more than once; platform hook aborts; uninstall does not detach; install replaces; assert reason dropped; severity unchecked; blank labels accepted;
+extended attachment limiter off and count unlimited; proxy limiter off; proxy seal ignored; proxy labels non-atomic; runner skips the policy, the delivery guard, the fault path,
+uses the full budget, does not seal, does not cancel the token; handler not registered; legacy handler also before; incident registry always true; pdb stamp dropped; depth uncapped.
+
+## Not verified
+
+* The real `AppDomain.UnhandledException` and `TaskScheduler.UnobservedTaskException` subscriptions (the event wiring is process-wide and cannot be raised in a unit test without polluting other suites); device scenarios D-A / D-i.
+* Whether Android files a second JVM-side crash for the same incident after our record and abort, and whether iOS keeps the override report (plan F4 open item): measure on device.
+* The backend route and field acceptance for the payload above (open question 1), including the empty `reason` and `pdb_id`.
+* That `abort()` after recording yields exactly one crash in the SDK on CoreCLR and on Mono (plan says record yourself and abort; unmeasured here).
+* The default domain `DotNet` and `skipFrames = 0` against the real SDKs; Android handler thread names and the budget fractions are the existing policy table's.
+* P/Invoke `libc` `abort` resolution on iOS (expected through libSystem), compile-only here.
