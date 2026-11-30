@@ -46,7 +46,7 @@ interface BGSNetWrapperDelegate
 
 	[return: NullAllowed]
 	[Export ("secureRectanglesForDisplay:")]
-	NSData SecureRectangles (nint display);
+	NSObject SecureRectangles (nint display);
 
 	[Export ("beforeReportCreated:completion:")]
 	void BeforeReportCreated (BGSReportContract report, [BlockCallback] BGSNetReportDoneHandler completion);

@@ -35,9 +35,9 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)requestDataWithType:(NSString *)dataType reply:(void (^)(NSString *_Nullable data))reply;
 
 /// Secure rectangles for `display`, as packed little-endian int32 [version, count, l,t,r,b, ...],
-/// or nil for none. Called once per frame on the thread that snapshots it (currently main): keep
+/// or nil for none (declared `id` so a managed delegate can also hand back a non-NSData keep-previous object without a cast). Called once per frame on the thread that snapshots it (currently main): keep
 /// it cheap, never block. nil from the delegate (or no delegate) means "no rectangles" and clears the previous set. When the delegate throws or answers with a non-NSData object, the glue answers with a non-NSData object ([NSNull null]) so the SDK keeps the previous set; it never turns a failure into nil (that would unmask secure areas).
-- (nullable NSData *)secureRectanglesForDisplay:(NSInteger)display;
+- (nullable id)secureRectanglesForDisplay:(NSInteger)display;
 
 /// Report hooks. `completion` must be called; the glue guards it to run exactly once and also
 /// completes natively when this method throws. When the process is terminating the hook is NOT
