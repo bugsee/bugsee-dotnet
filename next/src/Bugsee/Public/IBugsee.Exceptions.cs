@@ -18,6 +18,15 @@ namespace BugseePlugin
 
         /// <summary>See <see cref="Bugsee.Assert"/>.</summary>
         void Assert(bool condition, string description = "", string location = "");
+
+        /// <summary>See <see cref="Bugsee.InstallExceptionHandlers"/>.</summary>
+        void InstallExceptionHandlers(BugseeExceptionHandlers which = BugseeExceptionHandlers.Default);
+
+        /// <summary>See <see cref="Bugsee.UninstallExceptionHandlers"/>.</summary>
+        void UninstallExceptionHandlers();
+
+        /// <summary>See <see cref="Bugsee.HandleTaskExceptions"/>.</summary>
+        bool HandleTaskExceptions { get; set; }
     }
 }
 
@@ -30,5 +39,15 @@ namespace BugseePlugin.Internal.Facade.Core
         public Task<bool> LogUnhandledException(CaughtError exception) => Bugsee.LogUnhandledException(exception);
 
         public void Assert(bool condition, string description = "", string location = "") => Bugsee.Assert(condition, description, location);
+
+        public void InstallExceptionHandlers(BugseeExceptionHandlers which = BugseeExceptionHandlers.Default) => Bugsee.InstallExceptionHandlers(which);
+
+        public void UninstallExceptionHandlers() => Bugsee.UninstallExceptionHandlers();
+
+        public bool HandleTaskExceptions
+        {
+            get => Bugsee.HandleTaskExceptions;
+            set => Bugsee.HandleTaskExceptions = value;
+        }
     }
 }

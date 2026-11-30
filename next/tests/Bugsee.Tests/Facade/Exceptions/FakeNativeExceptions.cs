@@ -54,6 +54,7 @@ internal sealed class FakeNativeExceptions : INativeExceptions
     private void Record(NativeExceptionCall call, Action<bool> completion)
     {
         Calls.Add(call);
+        FakeTerminator.Order.Add("record");
         if (ThrowOnCall)
         {
             throw new InvalidOperationException("native says SECRET-VALUE-123");

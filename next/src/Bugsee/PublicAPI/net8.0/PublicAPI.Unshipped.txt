@@ -37,17 +37,25 @@ BugseePlugin.BugseeSeverityLevel.Low = 1 -> BugseePlugin.BugseeSeverityLevel
 BugseePlugin.BugseeSeverityLevel.Medium = 2 -> BugseePlugin.BugseeSeverityLevel
 BugseePlugin.IBugsee
 BugseePlugin.IBugsee.Assert(bool condition, string! description = "", string! location = "") -> void
+BugseePlugin.IBugsee.HandleTaskExceptions.get -> bool
+BugseePlugin.IBugsee.HandleTaskExceptions.set -> void
+BugseePlugin.IBugsee.InstallExceptionHandlers(BugseePlugin.BugseeExceptionHandlers which = BugseePlugin.BugseeExceptionHandlers.Default) -> void
 BugseePlugin.IBugsee.IsSupported.get -> bool
 BugseePlugin.IBugsee.LogException(System.Exception! exception, string? domain = null) -> System.Threading.Tasks.Task<bool>!
 BugseePlugin.IBugsee.LogUnhandledException(System.Exception! exception) -> System.Threading.Tasks.Task<bool>!
+BugseePlugin.IBugsee.UninstallExceptionHandlers() -> void
 override BugseePlugin.BugseeColor.Equals(object? obj) -> bool
 override BugseePlugin.BugseeColor.GetHashCode() -> int
 override BugseePlugin.BugseeColor.ToString() -> string!
 static BugseePlugin.Bugsee.Assert(bool condition, string! description = "", string! location = "") -> void
 static BugseePlugin.Bugsee.GetInstance() -> BugseePlugin.IBugsee!
+static BugseePlugin.Bugsee.HandleTaskExceptions.get -> bool
+static BugseePlugin.Bugsee.HandleTaskExceptions.set -> void
+static BugseePlugin.Bugsee.InstallExceptionHandlers(BugseePlugin.BugseeExceptionHandlers which = BugseePlugin.BugseeExceptionHandlers.Default) -> void
 static BugseePlugin.Bugsee.IsSupported.get -> bool
 static BugseePlugin.Bugsee.LogException(System.Exception! exception, string? domain = null) -> System.Threading.Tasks.Task<bool>!
 static BugseePlugin.Bugsee.LogUnhandledException(System.Exception! exception) -> System.Threading.Tasks.Task<bool>!
+static BugseePlugin.Bugsee.UninstallExceptionHandlers() -> void
 static BugseePlugin.BugseeColor.Empty.get -> BugseePlugin.BugseeColor
 static BugseePlugin.BugseeColor.FromArgb(byte a, byte r, byte g, byte b) -> BugseePlugin.BugseeColor
 static BugseePlugin.BugseeColor.FromArgb(int argb) -> BugseePlugin.BugseeColor

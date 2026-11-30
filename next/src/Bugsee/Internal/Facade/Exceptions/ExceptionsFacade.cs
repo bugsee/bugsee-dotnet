@@ -54,5 +54,19 @@ namespace BugseePlugin.Internal.Facade.Exceptions
             }
             return true;
         }
+
+        public static void Install(FacadeRuntime runtime, BugseeExceptionHandlers which)
+        {
+        }
+
+        public static void Uninstall(FacadeRuntime runtime)
+        {
+        }
+
+        public static bool GetHandleTaskExceptions(FacadeRuntime runtime) => false;
+
+        public static void SetHandleTaskExceptions(FacadeRuntime runtime, bool value)
+        {
+        }
     }
 }

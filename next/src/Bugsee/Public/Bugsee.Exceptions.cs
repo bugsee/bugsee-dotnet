@@ -41,5 +41,31 @@ namespace BugseePlugin
         /// <remarks>Without a native SDK: does nothing. Never throws.</remarks>
         public static void Assert(bool condition, string description = "", string location = "") =>
             Guard.Run(() => ExceptionsFacade.Assert(FacadeRuntime.Current, condition, description, location));
+
+        /// <summary>
+        /// Installs global hooks that report exceptions nobody handled (see <see cref="BugseeExceptionHandlers"/>). Calling it
+        /// again adds hooks; each exception object is reported once however many hooks see it.
+        /// Not part of <c>LaunchAsync</c>: install it yourself, early in startup.
+        /// </summary>
+        /// <param name="which">The hooks to install; defaults to the AppDomain and the platform hook.</param>
+        /// <remarks>Without a native SDK: the choice is remembered (<see cref="HandleTaskExceptions"/> reads it back) and nothing is hooked. Never throws.</remarks>
+        public static void InstallExceptionHandlers(BugseeExceptionHandlers which = BugseeExceptionHandlers.Default) =>
+            Guard.Run(() => ExceptionsFacade.Install(FacadeRuntime.Current, which));
+
+        /// <summary>Removes every hook <see cref="InstallExceptionHandlers"/> installed.</summary>
+        /// <remarks>Without a native SDK: forgets the remembered choice. Never throws.</remarks>
+        public static void UninstallExceptionHandlers() =>
+            Guard.Run(() => ExceptionsFacade.Uninstall(FacadeRuntime.Current));
+
+        /// <summary>
+        /// Whether faulted tasks nobody observed are reported as errors (the <see cref="BugseeExceptionHandlers.UnobservedTask"/> hook).
+        /// Setting it adds or removes only that hook.
+        /// </summary>
+        /// <remarks>Without a native SDK: stores and reads back the value. Never throws.</remarks>
+        public static bool HandleTaskExceptions
+        {
+            get => Guard.Run(() => ExceptionsFacade.GetHandleTaskExceptions(FacadeRuntime.Current), false);
+            set => Guard.Run(() => ExceptionsFacade.SetHandleTaskExceptions(FacadeRuntime.Current, value));
+        }
     }
 }

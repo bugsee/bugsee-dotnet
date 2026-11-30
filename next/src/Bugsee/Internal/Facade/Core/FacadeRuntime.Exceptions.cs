@@ -17,6 +17,12 @@ namespace BugseePlugin.Internal.Facade.Core
         public ExceptionService ExceptionService =>
             _exceptionService ??= new ExceptionService(Exceptions, _exceptionScheduler);
 
+        private ExceptionHandlerInstaller? _exceptionHandlers;
+
+        /// <summary>The state of the installed global hooks.</summary>
+        public ExceptionHandlerInstaller ExceptionHandlers =>
+            _exceptionHandlers ??= new ExceptionHandlerInstaller(Exceptions, ExceptionService);
+
         private INativeExceptions CreateExceptionsOrNeutral()
         {
             INativeExceptions? native = null;
@@ -32,6 +38,7 @@ namespace BugseePlugin.Internal.Facade.Core
             _exceptions = fake;
             _exceptionScheduler = scheduler;
             _exceptionService = null;
+            _exceptionHandlers = null;
             return this;
         }
     }
