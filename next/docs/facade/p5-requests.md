@@ -1,6 +1,6 @@
 # P5 requests to other modules
 
-P5 changed its own files plus `PublicAPI.Unshipped.txt` additions and `tests/Bugsee.Consumer.Compile/Probe.{Exceptions,Reports}.cs`. It does not edit G0-owned guards. (A branch `next-gen-facade-g0-p5-guards` exists from an earlier attempt that edited guards; it is superseded and must not be merged.)
+P5 changed only its own files (`Internal/Facade/**`, `Platforms/*/Facade/**`, `Internal/Adapters/iOS/IosReportHandling.cs`, `tests/Bugsee.Tests/Facade/**`) plus `PublicAPI.Unshipped.txt` additions and `tests/Bugsee.Consumer.Compile/Probe.{Exceptions,Reports}.cs`. It does not edit G0-owned guards or P2-owned files (an earlier review-fix commit pair did, and was reverted; see "To P2" below). (A branch `next-gen-facade-g0-p5-guards` exists from an earlier attempt that edited guards; it is superseded and must not be merged.)
 These need someone else.
 
 ## To G0 (foundation guards)
