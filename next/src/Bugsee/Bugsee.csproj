@@ -24,6 +24,12 @@
     <ProjectReference Include="..\Bugsee.iOS.Bindings\Bugsee.iOS.Bindings.csproj" />
   </ItemGroup>
 
+  <!-- Platform code compiles only for its own target. Platform-neutral logic belongs under Internal/ so the host tests reach it. -->
+  <ItemGroup>
+    <Compile Remove="Platforms/Android/**" Condition="!$(TargetFramework.EndsWith('-android'))" />
+    <Compile Remove="Platforms/iOS/**" Condition="!$(TargetFramework.EndsWith('-ios'))" />
+  </ItemGroup>
+
   <!-- The one place internals are shared. The platform bindings expose their own surface; they do not need Bugsee internals. -->
   <ItemGroup>
     <InternalsVisibleTo Include="Bugsee.Tests" />
