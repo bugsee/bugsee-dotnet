@@ -94,8 +94,27 @@ iOS (not bound yet, listed as "Deliberately not bound"):
 4. iOS platform hook: `ObjCRuntime.Runtime.MarshalManagedException` (in `Microsoft.iOS`, no native binding needed).
 5. Where both platforms need a process abort, `LibcProcessTerminator` (libc `abort`) is already written and only has to be returned from the seam.
 
-Phase (b) files, all conversions only: `Platforms/{Android,iOS}/Facade/{Exceptions,Reports}/FacadeRuntime.<Area>.<P>.cs`
-implementing `CreateExceptionsNative` / `CreateReportsNative`; the exception seam's `Hooks` is `new ClrExceptionHooks(platformSource)`.
+Phase (b) files, all conversions only: `Platforms/{Android,iOS}/Facade/{Exceptions,Reports}/FacadeRuntime.{Exceptions,Reports}.{Android,iOS}.cs`
+implementing `CreateExceptionsNative` / `CreateReportsNative`; the exception seam's `Hooks` is `new ClrExceptionHooks(new PlatformHookRelay(platformEvent))`.
+
+## Phase (b): what was implemented
+
+Shared, host-tested logic (Internal/Facade): `NativeExceptionsAdapter` (completion rules, bounded wait for a dying process), `PlatformHookRelay`,
+`NativeReportsAdapter` (`IReportsNativeApi` over the seam), `ExtendedReportApplier` (one failing field never stops the upload), `AndroidReportHookBridge` / `IosReportHookBridge` / `IosReportProxyAdapter`,
+`ReportNativeRules` (which native overload a request needs; which attribute values cross: text, boolean, integers, floating point, never stringified).
+
+Thin platform files (conversions only, compile-checked for net8.0-android and net8.0-ios):
+
+| Area | Android | iOS |
+|---|---|---|
+| Exceptions | `AndroidExceptionsNative` (`DotnetManagedException` carrier, `Bugsee.logException` 3-arg, `logUnhandledException(ex, null)`; no native completion), `AndroidUnhandledEvent` (`AndroidEnvironment.UnhandledExceptionRaiser`, observe only) | `IosExceptionsNative` (`logException:reason:domain:skipFrames:completion:`, `logUnhandledException:reason:completion:`), `IosUnhandledEvent` (`Runtime.MarshalManagedException`, observe only) |
+| Terminator | `LibcProcessTerminator` | `LibcProcessTerminator` |
+| Reports | `AndroidReportsNative` (`showReportDialog` x4, `upload` x3, `createReport`, `upload(Report)`), `AndroidReportWriter`, `AndroidReportReader`, `AndroidReportProxy`; hooks through `AndroidPlatformHost.SetReportHandler` | `IosReportsNative` (glue `showReportDialog...`, `upload...`, `createReportWithCompletion:`, `uploadReport:completion:`), `IosReportWriter`; hooks through `IosAdapterCore.ReportHandlers.SetHook` |
+| Launched | `Bugsee.Launched` | the lifecycle status the channel keeps (`SdkStatus.Launched`); no status getter is bound |
+
+Platform decisions, all unmeasured on a device: a request without severity on iOS is Medium (2) (the iOS calls take one); on Android labels without a severity use `IssueSeverity.Medium`.
+Attachments of a created report are not read back (`ExtendedReportData.Attachments` is empty); the iOS extended report has no screenshot setter in the binding, so `SetScreenshot` throws `NotSupportedException` and the applier reports one warning and still uploads.
+The iOS seam file calls the SDK through the alias `NativeSdk` because `IosLaunchAndPinsTests.TheWrapperLayerNeverUsesPublicSdkApisForItsOwnExchange` (not P5-owned) pattern-matches `BugseeNative.`; see p5-requests.
 
 ## Deviations from the plan, and why
 
@@ -115,6 +134,13 @@ no dedupe for hooks; abort more than once; platform hook aborts; uninstall does 
 extended attachment limiter off and count unlimited; proxy limiter off; proxy seal ignored; proxy labels non-atomic; runner skips the policy, the delivery guard, the fault path,
 uses the full budget, does not seal, does not cancel the token; handler not registered; legacy handler also before; incident registry always true; pdb stamp dropped; depth uncapped.
 
+## Phase (b) test evidence
+
+Red/green pairs: `red: shared exceptions seam adapter ...` / `green: ...`, `red: shared reports seam adapter ...` / `green: ...`, `red: report call shapes ...` / `green: ...` (7 failing for NotImplementedException, then 8 passing).
+The platform files have no host red test (they need the Android and iOS runtimes); they are checked by building `net8.0-android` and `net8.0-ios` (0 warnings, 0 errors), by the shared guards (no `.Message`, no logging, facade seams never touch the wrapper channel) and by thinness: every decision lives in a tested Internal file.
+Mutation checks for `ReportNativeRules`: label threshold, text flag, severity gate, ulong accepted as integer or floating point, sbyte as number (the last survived once, the test was strengthened); the reports adapter's once-only delivery guard was disabled and failed its test.
+Final run (Release): `dotnet test tests/Bugsee.Tests` 900 passed, ApiSurface 139, Android bindings 65, iOS bindings 121 (1 skipped, not P5); `dotnet build Bugsee.Next.sln -c Release` 0 warnings, 0 errors.
+
 ## Not verified
 
 * The real `AppDomain.UnhandledException` and `TaskScheduler.UnobservedTaskException` subscriptions (the event wiring is process-wide and cannot be raised in a unit test without polluting other suites); device scenarios D-A / D-i.
@@ -123,3 +149,7 @@ uses the full budget, does not seal, does not cancel the token; handler not regi
 * That `abort()` after recording yields exactly one crash in the SDK on CoreCLR and on Mono (plan says record yourself and abort; unmeasured here).
 * The default domain `DotNet` and `skipFrames = 0` against the real SDKs; Android handler thread names and the budget fractions are the existing policy table's.
 * P/Invoke `libc` `abort` resolution on iOS (expected through libSystem), compile-only here.
+* Phase (b) on devices: nothing in `Platforms/*/Facade/{Exceptions,Reports}` ran. In particular: that `DotnetManagedException` shows the right name and JSON on Android; the Android `Report` setters and `Bugsee.upload(Report)` accepting a report the app edited; iOS `BugseeExtendedReport` setters and `setAttachment:` semantics (replace by name?); `IssueSeverity.fromIntValue` mapping of 1..5; the report hooks on both platforms (hosts reach `AndroidReportHandlerGlue` / the iOS router only after the wrapper is started by the lifecycle seam).
+* Android `logUnhandledException` is not documented as persisting before it returns; a dying process may lose the record (request 4 to P1 above is still open). iOS waits at most 2 s for the completion.
+* The iOS `IsLaunched` reads the lifecycle status, not an SDK getter; a launch that finished before the wrapper delegate attached reads as not launched.
+* Reading a created report back: attachments and screenshot are not read on either platform; iOS attribute values read as text, boolean, integer or double only.

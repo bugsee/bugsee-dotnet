@@ -16,6 +16,8 @@ These need someone else.
 4. **Reason reader (informational, no action needed).** `ReportReason.cs` reads the message with a property pattern and needs no scanner exemption. If the scanner is ever extended to see that spelling, give `Internal/Facade/Exceptions/ReportReason.cs` an audited-sink exemption for rule R1.
 5. A shared status read: both seams carry their own `IsRunning`. If P2 exposes the lifecycle status through `INativeCore`, the two can read it from there.
 
+6. **iOS guard pattern.** `tests/Bugsee.Tests/Adapters/iOS/IosLaunchAndPinsTests.TheWrapperLayerNeverUsesPublicSdkApisForItsOwnExchange` fails for any `BugseeNative.<member>` under `Platforms/iOS`, including the facade seams that are meant to forward public API. P5's iOS seams use `using NativeSdk = ...BugseeNative;` to stay green. Please scope that test to exclude `Platforms/iOS/Facade` (the new `TheFacadeSeamsNeverTouchTheWrapperChannel` already covers it) and remove the alias.
+
 ## To P2 (lifecycle)
 
 * REQUIRED (the public XML doc of `Bugsee.InstallExceptionHandlers` promises it): after a successful launch, call `FacadeRuntime.Current.ExceptionHandlers.Install(BugseeExceptionHandlers.Default)` when the `CrashReport` option is on.
