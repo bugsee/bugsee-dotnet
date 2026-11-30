@@ -64,6 +64,7 @@ public class StopRelaunchTests
         rig.Native.StopCompletes = false;
         var stop = rig.Controller.StopAsync();
         rig.Time.Advance(LifecycleTimings.Stop);
+        Assert.True(stop.IsCompleted, "the deadline did not complete the stop");
         await stop;
         rig.Native.PendingStopped!();
         Assert.Equal(0, rig.Time.ScheduledCount);

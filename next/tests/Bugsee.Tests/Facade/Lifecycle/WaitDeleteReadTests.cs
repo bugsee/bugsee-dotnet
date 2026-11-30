@@ -58,6 +58,7 @@ public class WaitDeleteReadTests
         rig.Time.Advance(TimeSpan.FromSeconds(9));
         Assert.False(wait.IsCompleted);
         rig.Time.Advance(TimeSpan.FromSeconds(1));
+        Assert.True(wait.IsCompleted, "the timeout did not complete the wait");
         Assert.False(await wait);
         rig.Native.Emit("Launched");
         Assert.False(await wait);
@@ -81,6 +82,7 @@ public class WaitDeleteReadTests
         using var cts = new CancellationTokenSource();
         var wait = rig.Controller.WaitUntilLaunchedAsync(TimeSpan.FromSeconds(30), cts.Token);
         cts.Cancel();
+        Assert.True(wait.IsCompleted, "cancellation did not complete the wait");
         Assert.False(await wait);
         Assert.False(wait.IsCanceled);
         Assert.Equal(0, rig.Time.ScheduledCount);
@@ -161,6 +163,7 @@ public class WaitDeleteReadTests
         rig.Time.Advance(LifecycleTimings.Delete - TimeSpan.FromMilliseconds(1));
         Assert.False(pending.IsCompleted);
         rig.Time.Advance(TimeSpan.FromMilliseconds(1));
+        Assert.True(pending.IsCompleted, "the deadline did not complete the delete");
         Assert.False(await pending);
         rig.Native.PendingDeleted!(true);
         Assert.False(await pending);

@@ -169,6 +169,7 @@ public class LaunchTests
         rig.Time.Advance(LifecycleTimings.Launch - TimeSpan.FromMilliseconds(1));
         Assert.False(pending.IsCompleted);
         rig.Time.Advance(TimeSpan.FromMilliseconds(1));
+        Assert.True(pending.IsCompleted, "the deadline did not complete the launch");
         Assert.Equal(LaunchResult.Refused, await pending);
         rig.Native.CompleteLaunch(true); // too late, ignored
         Assert.Equal(LaunchResult.Refused, await pending);

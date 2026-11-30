@@ -52,6 +52,7 @@ public class StartupHoldTests
                 rig.Native.EventsOnLaunch = Array.Empty<string>();
                 var pending = rig.Controller.LaunchAsync("TOKEN", android);
                 rig.Time.Advance(LifecycleTimings.Launch);
+                Assert.True(pending.IsCompleted, "the deadline did not complete the launch");
                 return await pending;
             default:
                 throw new InvalidOperationException();
