@@ -258,7 +258,7 @@ public class BindingSurfaceTests
 
         using var now = JsonDocument.Parse(stdout);
         using var fixture = ApiModel.Fixture();
-        foreach (var section in new[] { "headers", "enums", "optionKeys", "lifecycleEventPrefix", "lifecycleEvents", "selectors" })
+        foreach (var section in new[] { "headers", "enums", "optionKeys", "lifecycleEventPrefix", "lifecycleEvents", "selectors", "theme" })
         {
             Assert.Equal(Canonical(now.RootElement.GetProperty(section)), Canonical(fixture.RootElement.GetProperty(section)));
         }

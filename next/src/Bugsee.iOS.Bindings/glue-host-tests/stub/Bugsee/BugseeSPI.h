@@ -35,7 +35,21 @@ extern NSString *const BugseeOptionCaptureCrashSignals;
 + (nullable BugseeOptions *)optionsFrom:(nullable NSDictionary *)options;
 @end
 
+// Stub of the theme the SDK hands out (+[Bugsee getAppearance]); colours are `id` here (UIColor on a device).
+@interface BugseeTheme : NSObject
+@property(nonatomic, strong) id reportTextColor;
+@property(nonatomic, copy) NSString *reportSummaryPlaceholder;
+@property(nonatomic, strong) id feedbackBarsColor;
+@property(nonatomic, strong, readonly) id mainBugseeColor;
+@property(nonatomic, strong) id internalThing;
+@end
+
 @interface Bugsee : NSObject
++ (BugseeTheme *)getAppearance;
++ (void)captureViewHierarchy;
++ (void)addSecureView:(id)view;
++ (void)removeSecureView:(id)view;
++ (void)addSecureWebView:(nullable id)webView;
 + (void)setWrapper:(nullable id<BugseeWrapper>)wrapper;
 + (nullable Bugsee *)launchWithToken:(NSString *)appToken options:(nullable BugseeOptions *)options started:(nullable void (^)(BOOL))started;
 + (void)relaunchWithOptions:(nullable BugseeOptions *)options started:(nullable void (^)(BOOL))started;

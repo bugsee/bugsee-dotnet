@@ -90,4 +90,96 @@ public class FacadeAdditionsTests
         Assert.Contains("`+log:level:requiresFiltering:`", notBound);
         Assert.Contains("`+addNetworkEvent:`", notBound);
     }
+
+    // ================================================================ group 2: spans, appearance, view hierarchy, secure views
+
+    public static IEnumerable<object[]> GroupTwoBugsee() => new[]
+    {
+        "startTransactionWithName:operation:", "startTransactionWithName:operation:attributes:",
+        "startSpanWithOperation:description:", "getActiveSpan",
+    }.Select(x => new object[] { x });
+
+    [Theory]
+    [MemberData(nameof(GroupTwoBugsee))]
+    public void TheSpanEntryPointIsBoundOnBugsee(string selector)
+    {
+        Assert.Contains(selector, BugseeClassSelectors());
+    }
+
+    [Fact]
+    public void SpansAndTransactionsAreProtocolsTheSdkImplements()
+    {
+        using var f = ApiModel.Fixture();
+        var selectors = f.RootElement.GetProperty("selectors");
+        foreach (var (name, must) in new[]
+        {
+            ("BGSSpan", new[] { "setName:", "setSpanDescription:", "setAttribute:value:", "setStatus:", "startChildSpanWithOperation:", "startChildSpanWithOperation:description:", "finish", "finishWithStatus:", "isFinished", "status", "spanId", "traceId", "operation", "spanDescription", "attributes" }),
+            ("BGSTransaction", new[] { "name", "isSampled", "finish", "setName:" }),   // parent members are merged by the extractor
+        })
+        {
+            var native = selectors.GetProperty(name).GetProperty("instance").EnumerateArray().Select(x => x.GetString()!).ToHashSet();
+            Assert.All(must, m => Assert.Contains(m, native));
+            var bound = ApiModel.Selectors(ApiModel.Types().Single(t => t.ObjcName == name)).Instance;
+            Assert.Contains(name == "BGSSpan" ? "setName:" : "isSampled", bound);
+        }
+    }
+
+    [Fact]
+    public void TheSpanStatusEnumIsBoundFromTheHeader()
+    {
+        var e = ApiModel.Enums().Single(x => x.Name == "BGSSpanStatus");
+        Assert.Equal(new[] { "Ok", "Error", "Timeout", "Cancelled", "DeadlineExceeded", "Unknown" }, e.Members.OrderBy(m => m.Value).Select(m => m.Key).ToArray());
+    }
+
+    /// <summary>Glue entry points added in group 2: UIKit-touching public calls (async hop, like the others) and the appearance accessors.</summary>
+    public static IEnumerable<object[]> GroupTwoGlue() => new[]
+    {
+        "captureViewHierarchy", "addSecureView:", "removeSecureView:", "addSecureWebView:",
+        "setAppearanceValue:forName:", "appearanceValueForName:", "mainSyncTimeoutSeconds", "setMainSyncTimeoutSeconds:",
+    }.Select(x => new object[] { x });
+
+    [Theory]
+    [MemberData(nameof(GroupTwoGlue))]
+    public void TheGlueEntryPointIsBound(string selector)
+    {
+        var bridge = ApiModel.Types().Single(t => t.ObjcName == "BGSNetBridge");
+        var (cls, _) = ApiModel.Selectors(bridge);
+        Assert.Contains(selector, cls);
+    }
+
+    [Fact]
+    public void TheThemeSectionOfTheFixtureNamesTheSdksReportAndFeedbackProperties()
+    {
+        using var f = ApiModel.Fixture();
+        var props = f.RootElement.GetProperty("theme").GetProperty("properties").EnumerateArray()
+            .ToDictionary(p => p.GetProperty("name").GetString()!, p => p);
+        Assert.True(props["reportTextColor"].GetProperty("type").GetString() == "UIColor" && !props["reportTextColor"].GetProperty("readonly").GetBoolean());
+        Assert.True(props["reportSummaryPlaceholder"].GetProperty("type").GetString() == "NSString");
+        Assert.True(props["reportSendButtonColor"].GetProperty("deprecated").GetBoolean(), "deprecated 'not applied' colours are flagged");
+        Assert.True(props["mainBugseeColor"].GetProperty("readonly").GetBoolean());
+        // the glue accepts a name only when it starts with report or feedback: no writable, non-deprecated colour or string may sit outside that
+        var outside = props.Values.Where(p => !p.GetProperty("readonly").GetBoolean() && !p.GetProperty("deprecated").GetBoolean())
+            .Where(p => p.GetProperty("type").GetString() is "UIColor" or "NSString")
+            .Select(p => p.GetProperty("name").GetString()!)
+            .Where(n => !n.StartsWith("report", StringComparison.Ordinal) && !n.StartsWith("feedback", StringComparison.Ordinal)).ToList();
+        Assert.True(outside.Count == 0, "the glue would reject: " + string.Join(", ", outside));
+        Assert.True(props.Values.Count(p => p.GetProperty("name").GetString()!.StartsWith("feedback", StringComparison.Ordinal)) >= 10);
+    }
+
+    [Fact]
+    public void TheDocListsEveryGlueEntryPoint()
+    {
+        var rows = DocSection("Glue members of `BGSNetBridge`").Where(l => l.StartsWith("| `")).ToList();
+        var documented = rows.Select(l => Regex.Match(l, @"^\| `([^`]+)`").Groups[1].Value).OrderBy(x => x, StringComparer.Ordinal).ToList();
+        var bridge = ApiModel.Types().Single(t => t.ObjcName == "BGSNetBridge");
+        Assert.Equal(ApiModel.Selectors(bridge).Class.OrderBy(x => x, StringComparer.Ordinal), documented);
+    }
+
+    [Fact]
+    public void TheDocListsTheSpanProtocols()
+    {
+        var types = DocSection("Bound types").Where(l => l.StartsWith("| `")).Select(l => Regex.Match(l, @"^\| `([^`]+)`").Groups[1].Value).ToList();
+        Assert.Contains("BGSSpan", types);
+        Assert.Contains("BGSTransaction", types);
+    }
 }

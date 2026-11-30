@@ -8,9 +8,16 @@ static int gFailures = 0;
 #define CHECK(cond, ...) do { if (!(cond)) { gFailures++; printf("FAIL line %d: %s -- ", __LINE__, #cond); printf(__VA_ARGS__); printf("\n"); } } while (0)
 
 // ---------------------------------------------------------------- stub SDK
+static NSMutableArray<NSString *> *gThemeLog;
+static BugseeTheme *gTheme;
 NSString *const BugseeOptionCaptureCrashSignals = @"com.bugsee.option.capture.crash-signals";
 @implementation BugseeOptions
 + (BugseeOptions *)optionsFrom:(NSDictionary *)options { BugseeOptions *o = [BugseeOptions new]; o.dictionary = options; return o; }
+@end
+
+@implementation BugseeTheme
+@synthesize mainBugseeColor = _mainBugseeColor;
+- (void)setReportTextColor:(id)c { [gThemeLog addObject:[NSThread isMainThread] ? @"theme-set-main" : @"theme-set-bg"]; _reportTextColor = c; }
 @end
 
 static int gSetWrapperCalls = 0;
@@ -45,6 +52,11 @@ static NSObject<BGSWrapperChannel> *gFakeChannel;
     gRelaunchOptions = o.dictionary;
     if (started) started(YES);
 }
++ (BugseeTheme *)getAppearance { if (!gTheme) gTheme = [BugseeTheme new]; return gTheme; }
++ (void)captureViewHierarchy { [gSdkCalls addObject:[NSThread isMainThread] ? @"capture-main" : @"capture-bg"]; }
++ (void)addSecureView:(id)v { [gSdkCalls addObject:[NSThread isMainThread] ? @"addsecure-main" : @"addsecure-bg"]; }
++ (void)removeSecureView:(id)v { [gSdkCalls addObject:[NSThread isMainThread] ? @"removesecure-main" : @"removesecure-bg"]; }
++ (void)addSecureWebView:(id)v { [gSdkCalls addObject:[NSThread isMainThread] ? @"addweb-main" : @"addweb-bg"]; }
 + (void)stop:(void (^)(void))c { [gSdkCalls addObject:[NSThread isMainThread] ? @"stop-main" : @"stop-bg"]; if (c) c(); }
 + (void)showReportDialog { [gSdkCalls addObject:[NSThread isMainThread] ? @"dialog-main" : @"dialog-bg"]; }
 + (void)showReportDialogWithSummary:(NSString *)s description:(NSString *)d severity:(BugseeSeverityLevel)l labels:(NSArray *)labels {
@@ -101,6 +113,7 @@ static id<BugseeWrapper> W(void) { return gWrapper; }
 int main(void) {
     @autoreleasepool {
         gSdkCalls = [NSMutableArray array];
+        gThemeLog = [NSMutableArray array];
 
         // 1. registered by +load before main(), type is the single constant, channel stored
         CHECK(gSetWrapperCalls == 1, "setWrapper calls before main: %d", gSetWrapperCalls);
@@ -222,6 +235,10 @@ int main(void) {
             [BGSNetBridge showReportDialogWithSummary:@"s" description:nil severity:BugseeSeverityLow labels:nil];
             [BGSNetBridge deleteCollectedDataIncludingIntermediate:NO includingBundles:NO completion:nil];
             [BGSNetBridge relaunchWithOptions:@{@"keep": @2} crashSignals:@(5) started:nil];
+            [BGSNetBridge captureViewHierarchy];
+            [BGSNetBridge addSecureView:@"view"];
+            [BGSNetBridge removeSecureView:@"view"];
+            [BGSNetBridge addSecureWebView:@"web"];
             callsAtReturn = gSdkCalls.count;  // main has not run anything yet (it is blocked right here)
             returnedWhileMainBusy = YES;
             dispatch_semaphore_signal(finished);
@@ -232,10 +249,10 @@ int main(void) {
         CHECK(callsAtReturn == 0, "SDK was not entered synchronously from the bridge thread (%lu)", (unsigned long)callsAtReturn);
         CHECK(gSdkCalls.count == 0, "nothing ran on main yet");
         // Now let main run its queue.
-        for (int i = 0; i < 50 && gSdkCalls.count < 6; i++) {
+        for (int i = 0; i < 50 && gSdkCalls.count < 10; i++) {
             [[NSRunLoop mainRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.02]];
         }
-        NSArray *wantCalls = @[@"launch", @"stop-main", @"dialog-main", @"dialog2-main", @"delete-main", @"relaunch-main"];
+        NSArray *wantCalls = @[@"launch", @"stop-main", @"dialog-main", @"dialog2-main", @"delete-main", @"relaunch-main", @"capture-main", @"addsecure-main", @"removesecure-main", @"addweb-main"];
         CHECK([gSdkCalls isEqualToArray:wantCalls], "calls in order, all on main: %s", gSdkCalls.description.UTF8String);
         CHECK(gLaunchOnMain, "launch on main");
         CHECK(gSetWrapperCallsAtLaunch >= 1, "registered before launch");
@@ -256,6 +273,51 @@ int main(void) {
             [BGSNetBridge relaunchWithOptions:nil crashSignals:nil started:^(BOOL ok) { relaunched = ok; }];
             CHECK([gSdkCalls isEqualToArray:@[@"relaunch-main"]] && relaunched == 1, "relaunch inline on main, started delivered: %s", gSdkCalls.description.UTF8String);
             CHECK(gRelaunchOptions[BugseeOptionCaptureCrashSignals] == nil, "relaunch invents no crash mask");
+        }
+
+        // appearance: a SYNCHRONOUS main hop (set then get must agree), inline on main, bounded off main (workbook 5.6.2a)
+        {
+            [gThemeLog removeAllObjects];
+            CHECK([BGSNetBridge setAppearanceValue:@"red" forName:@"reportTextColor"], "set on main succeeds");
+            CHECK([[BGSNetBridge appearanceValueForName:@"reportTextColor"] isEqual:@"red"], "get on main reads it back");
+            CHECK([gThemeLog isEqualToArray:@[@"theme-set-main"]], "inline on main: %s", gThemeLog.description.UTF8String);
+
+            // from a background thread while main services its queue: done before the call returns, on main
+            __block BOOL setOk = NO; __block id got = nil; __block BOOL finishedBg = NO;
+            dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+                setOk = [BGSNetBridge setAppearanceValue:@"blue" forName:@"reportTextColor"];
+                got = [BGSNetBridge appearanceValueForName:@"reportTextColor"];
+                finishedBg = YES;
+            });
+            for (int i = 0; i < 100 && !finishedBg; i++) { [[NSRunLoop mainRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.02]]; }
+            CHECK(finishedBg && setOk && [got isEqual:@"blue"], "bg set then get agree (set=%d got=%s)", setOk, [got description].UTF8String);
+            CHECK([gThemeLog.lastObject isEqualToString:@"theme-set-main"], "the SDK setter ran on main");
+
+            // the string form and a rejected name never throw and report failure
+            CHECK([BGSNetBridge setAppearanceValue:@"Summary" forName:@"reportSummaryPlaceholder"], "string property");
+            CHECK(![BGSNetBridge setAppearanceValue:@"x" forName:@"mainBugseeColor"], "read-only property rejected");
+            CHECK(![BGSNetBridge setAppearanceValue:@"x" forName:@"internalThing"], "non report/feedback name rejected");
+            CHECK(![BGSNetBridge setAppearanceValue:@"x" forName:@"reportNoSuchThing"], "unknown name rejected without an exception");
+            CHECK([BGSNetBridge appearanceValueForName:@"reportNoSuchThing"] == nil, "unknown name reads nil");
+            CHECK([BGSNetBridge appearanceValueForName:@"internalThing"] == nil, "non report/feedback name reads nil");
+            CHECK([BGSNetBridge setAppearanceValue:@"bars" forName:@"feedbackBarsColor"], "feedback names are allowed");
+            CHECK([BGSNetBridge setAppearanceValue:nil forName:@"reportTextColor"] && [BGSNetBridge appearanceValueForName:@"reportTextColor"] == nil, "nil resets the value");
+
+            // main NOT servicing its queue (blocked waiting for the caller): the call is bounded, never a deadlock
+            BGSNetBridge.mainSyncTimeoutSeconds = 0.2;
+            dispatch_semaphore_t done2 = dispatch_semaphore_create(0);
+            __block BOOL timedOutOk = YES; __block CFAbsoluteTime took = 0;
+            dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+                CFAbsoluteTime t0 = CFAbsoluteTimeGetCurrent();
+                timedOutOk = [BGSNetBridge setAppearanceValue:@"late" forName:@"reportTextColor"];
+                took = CFAbsoluteTimeGetCurrent() - t0;
+                dispatch_semaphore_signal(done2);
+            });
+            CHECK(dispatch_semaphore_wait(done2, dispatch_time(DISPATCH_TIME_NOW, 5 * NSEC_PER_SEC)) == 0, "bounded: returned while main was busy");
+            CHECK(!timedOutOk && took < 2.0, "reports not-applied within the bound (ok=%d took=%.2f)", timedOutOk, took);
+            for (int i = 0; i < 25; i++) { [[NSRunLoop mainRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.02]]; }
+            CHECK([[BGSNetBridge appearanceValueForName:@"reportTextColor"] isEqual:@"late"], "the queued set still lands once main runs");
+            BGSNetBridge.mainSyncTimeoutSeconds = 2.0;
         }
 
         // empty token never reaches the SDK
