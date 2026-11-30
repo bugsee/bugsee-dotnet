@@ -63,6 +63,14 @@ internal static class OptionKeys
     public static readonly OptionKey CaptureVideoFrameRate = Shared("capture.video.frame-rate", OptionValueType.Enum);
     public static readonly OptionKey CaptureAvPlayer = IosOnly("capture.avplayer", OptionValueType.Boolean);
     public static readonly OptionKey CaptureDeviceNetworkNames = IosOnly("capture.device-network-names", OptionValueType.Boolean);
+    public static readonly OptionKey CaptureDiskSpace = IosOnly("capture.disk-space", OptionValueType.Boolean);
+    public static readonly OptionKey CaptureBluetoothStatus = IosOnly("capture.bluetooth-status", OptionValueType.Boolean);
+    public static readonly OptionKey CaptureLogsOsLog = IosOnly("capture.logs.oslog", OptionValueType.Boolean);
+
+    // ---- performance ----
+    public static readonly OptionKey PerformanceEnabled = Shared("performance.enabled", OptionValueType.Boolean);
+    /// <summary>0 to 1.</summary>
+    public static readonly OptionKey PerformanceSampleRate = Shared("performance.sample-rate", OptionValueType.Float);
 
     /// <summary>
     /// Crash signal mask (<see cref="CrashSignals"/>). On Android the key is registered by the NDK module only.
