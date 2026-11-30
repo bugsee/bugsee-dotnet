@@ -33,8 +33,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      # The image's default Xcode is the one the green run built with. It is not pinned yet because that run never
-      # printed its version: read it from this step's log, then pin xcode-select to that exact Xcode_X.Y.app.
+      # Xcode is pinned to the version the green run built with: that run's image (macos-26-arm64 20261123.0526) lists
+      # Xcode 26.6 as its default (see the image's Included Software readme). xcodebuild -version is the check.
+      - run: sudo xcode-select -s /Applications/Xcode_26.6.app
+        working-directory: .
       - run: xcodebuild -version
         working-directory: .
       # global.json pins the SDK with rollForward latestFeature.

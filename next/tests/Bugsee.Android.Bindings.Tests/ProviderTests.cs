@@ -166,11 +166,11 @@ public class ProviderTests
         return o.ToString();
     }
 
-    private static readonly Regex NotifyCall = new(@"\bnotifyWrapperReady\s*\(", RegexOptions.IgnoreCase);
+    private static readonly Regex NotifyCall = new(@"\bDotNetWrapper\s*\.\s*notifyWrapperReady\s*\(", RegexOptions.IgnoreCase);
 
     internal static bool SourceCallsNotifyWrapperReady(string src) => NotifyCall.IsMatch(StripCommentsAndLiterals(src));
 
-    /// <summary>True when a managed C# source under next/src/Bugsee calls notifyWrapperReady (bin/obj excluded).</summary>
+    /// <summary>True when a managed C# source under next/src/Bugsee calls DotNetWrapper.notifyWrapperReady (bin/obj excluded).</summary>
     private static bool ManagedCallerExists(string srcDir) =>
         Directory.EnumerateFiles(srcDir, "*.cs", SearchOption.AllDirectories)
             .Where(f => !f.Split(Path.DirectorySeparatorChar).Any(s => s is "obj" or "bin"))
@@ -214,6 +214,10 @@ public class ProviderTests
                 "class A { string s = \"DotNetWrapper.notifyWrapperReady()\"; }",
                 "class A { string s = @\"x \"\" notifyWrapperReady()\"; }",
                 "class A { string s = \"\"\"\nnotifyWrapperReady()\n\"\"\"; }",
+                // a declaration (interface or adapter method) or an unrelated receiver is not a call of the binding
+                "interface IZ { void NotifyWrapperReady(); }",
+                "class A { void NotifyWrapperReady() { } }",
+                "class A { void F(IZ z) { z.NotifyWrapperReady(); } }",
             })
                 Assert.False(SourceCallsNotifyWrapperReady(notCall), notCall);
             // real calls after a comment or a string on the same line still count
