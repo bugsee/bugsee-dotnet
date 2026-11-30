@@ -82,7 +82,7 @@ public class BugseeCaptureTests
     public void ALogHandlerMayAnswerLater()
     {
         using var s = Fake();
-        BugseeLogEventFilterDecisionHandler? later = null;
+        Action<IBugseeLogEvent?>? later = null;
         Bugsee.SetLogFilter((e, decision) => later = decision);
         var decisions = s.Native.RunNativeLog(Line("x"));
         Assert.Empty(decisions);
@@ -97,7 +97,7 @@ public class BugseeCaptureTests
         using var s = Fake();
         Bugsee.SetLogFilter((e, decision) => decision(e));
         Assert.NotNull(s.Native.LogFilter);
-        Bugsee.SetLogFilter((BugseeLogEventFilterHandler?)null);
+        Bugsee.SetLogFilter((Action<IBugseeLogEvent, Action<IBugseeLogEvent?>>?)null);
         Assert.Null(s.Native.LogFilter);
     }
 
@@ -190,7 +190,7 @@ public class BugseeCaptureTests
         s.Native.NetworkFilter!(Net("a"), decisions.Add);
         Assert.Null(Assert.Single(decisions));
 
-        Bugsee.SetNetworkEventFilter((BugseeNetworkEventFilterHandler)((e, decision) => throw new InvalidOperationException("SECRET-VALUE-123")));
+        Bugsee.SetNetworkEventFilter((Action<IBugseeNetworkEvent, Action<IBugseeNetworkEvent?>>)((e, decision) => throw new InvalidOperationException("SECRET-VALUE-123")));
         decisions.Clear();
         s.Native.NetworkFilter!(Net("b"), decisions.Add);
         Assert.Null(Assert.Single(decisions));
@@ -228,7 +228,7 @@ public class BugseeCaptureTests
         Bugsee.ClearNetworkEventFilter();
         Assert.Null(s.Native.NetworkFilter);
         Bugsee.SetNetworkEventFilter(e => e);
-        Bugsee.SetNetworkEventFilter((BugseeNetworkEventFilterHandler?)null);
+        Bugsee.SetNetworkEventFilter((Action<IBugseeNetworkEvent, Action<IBugseeNetworkEvent?>>?)null);
         Assert.Null(s.Native.NetworkFilter);
     }
 

@@ -19,6 +19,11 @@ namespace BugseePlugin
         private readonly object _gate = new object();
         private readonly StringBuilder _pending = new StringBuilder();
 
+        /// <summary>Creates a listener. It records to Bugsee as soon as it is in <c>Trace.Listeners</c>.</summary>
+        public BugseeTraceListener()
+        {
+        }
+
         /// <inheritdoc />
         public override void Write(string? message)
         {

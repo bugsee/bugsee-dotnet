@@ -44,13 +44,4 @@ namespace BugseePlugin
         /// <inheritdoc />
         public BugseeLogLevel Level { get; set; }
     }
-
-    /// <summary>Delivers the decision of a log filter: the (possibly changed) event to keep it, null to drop it. Only the first call counts.</summary>
-    /// <param name="logEvent">The event to record, or null to drop the line.</param>
-    public delegate void BugseeLogEventFilterDecisionHandler(IBugseeLogEvent? logEvent);
-
-    /// <summary>A log filter that decides through a callback, possibly later and on another thread.</summary>
-    /// <param name="logEvent">The line the SDK is about to record.</param>
-    /// <param name="decision">Call it once with the event to keep, or with null to drop the line.</param>
-    public delegate void BugseeLogEventFilterHandler(IBugseeLogEvent logEvent, BugseeLogEventFilterDecisionHandler decision);
 }

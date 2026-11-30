@@ -27,7 +27,7 @@ namespace MyApp
             // The synchronous forms and the ways to clear.
             Bugsee.SetLogFilter(e => e.Text.Contains("secret") ? null : e);
             Bugsee.SetNetworkEventFilter(e => e.Method == "GET" ? e : null);
-            Bugsee.SetLogFilter((BugseeLogEventFilterHandler?)null);
+            Bugsee.SetLogFilter((Action<IBugseeLogEvent, Action<IBugseeLogEvent?>>?)null);
             Bugsee.ClearLogFilter();
             Bugsee.ClearNetworkEventFilter();
 

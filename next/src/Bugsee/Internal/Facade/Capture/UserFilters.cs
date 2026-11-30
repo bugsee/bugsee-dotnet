@@ -14,7 +14,7 @@ namespace BugseePlugin.Internal.Facade.Capture
         private const string LogMember = "SetLogFilter";
         private const string NetworkMember = "SetNetworkEventFilter";
 
-        public static ManagedFilter<LogEvent> FromHandler(BugseeLogEventFilterHandler handler) => (line, decide) =>
+        public static ManagedFilter<LogEvent> FromHandler(Action<IBugseeLogEvent, Action<IBugseeLogEvent?>> handler) => (line, decide) =>
         {
             var ok = Guard.Callback(
                 () =>
@@ -36,7 +36,7 @@ namespace BugseePlugin.Internal.Facade.Capture
             decide(CaptureConversions.ApplyLog(line, result));
         };
 
-        public static ManagedFilter<NetworkEventRecord> FromHandler(BugseeNetworkEventFilterHandler handler) => (record, decide) =>
+        public static ManagedFilter<NetworkEventRecord> FromHandler(Action<IBugseeNetworkEvent, Action<IBugseeNetworkEvent?>> handler) => (record, decide) =>
         {
             var ok = Guard.Callback(
                 () =>

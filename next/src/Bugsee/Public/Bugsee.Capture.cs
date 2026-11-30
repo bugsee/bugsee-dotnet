@@ -8,10 +8,10 @@ namespace BugseePlugin
 {
     public static partial class Bugsee
     {
-        /// <summary>Sets the log filter: it runs on every log line the SDK records, before the line is stored. Pass null to clear it (cast it: <c>(BugseeLogEventFilterHandler?)null</c>, or call <see cref="ClearLogFilter"/>).</summary>
+        /// <summary>Sets the log filter: it runs on every log line the SDK records, before the line is stored. Pass null to clear it (a bare <c>null</c> is ambiguous between the overloads: cast it, or call <see cref="ClearLogFilter"/>).</summary>
         /// <param name="handler">Decides through its callback: the event to keep, or null to drop. A handler that throws, or does not answer within about nine seconds, drops the line.</param>
         /// <remarks>Without a native SDK: the filter is stored and never invoked. Never throws.</remarks>
-        public static void SetLogFilter(BugseeLogEventFilterHandler? handler)
+        public static void SetLogFilter(Action<IBugseeLogEvent, Action<IBugseeLogEvent?>>? handler)
         => Guard.Run(() => FacadeRuntime.Current.CaptureEngine.SetUserLogFilter(handler == null ? null : UserFilters.FromHandler(handler)));
 
         /// <summary>Sets a synchronous log filter: return the event to keep (you may change it), or null to drop the line.</summary>
@@ -28,7 +28,7 @@ namespace BugseePlugin
         /// <summary>Sets the network event filter: it runs on every captured network event (redact or drop). Built-in redaction still applies.</summary>
         /// <param name="handler">Decides through its callback: the event to keep, or null to drop. A handler that throws, or does not answer within about nine seconds, drops the event.</param>
         /// <remarks>Without a native SDK: the filter is stored and never invoked. Never throws.</remarks>
-        public static void SetNetworkEventFilter(BugseeNetworkEventFilterHandler? handler)
+        public static void SetNetworkEventFilter(Action<IBugseeNetworkEvent, Action<IBugseeNetworkEvent?>>? handler)
         => Guard.Run(() => FacadeRuntime.Current.CaptureEngine.SetUserNetworkFilter(handler == null ? null : UserFilters.FromHandler(handler)));
 
         /// <summary>Sets a synchronous network event filter: return the event to keep (you may change it), or null to drop it.</summary>

@@ -6,6 +6,11 @@ namespace BugseePlugin.Extensions.Logging
     /// <summary>Options of the Bugsee logger provider.</summary>
     public sealed class BugseeLoggerOptions
     {
+        /// <summary>Creates options with the defaults.</summary>
+        public BugseeLoggerOptions()
+        {
+        }
+
         /// <summary>Lines below this level are not recorded. Default <see cref="LogLevel.Trace"/> (everything the logging configuration lets through).</summary>
         public LogLevel MinLevel { get; set; } = LogLevel.Trace;
 

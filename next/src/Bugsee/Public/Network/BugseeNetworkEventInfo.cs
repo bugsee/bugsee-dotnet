@@ -143,13 +143,4 @@ namespace BugseePlugin
         /// <inheritdoc />
         public bool IsFiltered { get; set; }
     }
-
-    /// <summary>Delivers the decision of a network filter: the (possibly changed) event to keep it, null to drop it. Only the first call counts.</summary>
-    /// <param name="networkEvent">The event to record, or null to drop it.</param>
-    public delegate void BugseeNetworkEventFilterDecisionHandler(IBugseeNetworkEvent? networkEvent);
-
-    /// <summary>A network filter that decides through a callback, possibly later and on another thread.</summary>
-    /// <param name="networkEvent">The event the SDK is about to record.</param>
-    /// <param name="decision">Call it once with the event to keep, or with null to drop it.</param>
-    public delegate void BugseeNetworkEventFilterHandler(IBugseeNetworkEvent networkEvent, BugseeNetworkEventFilterDecisionHandler decision);
 }
