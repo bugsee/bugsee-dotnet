@@ -27,9 +27,12 @@ namespace BugseePlugin.Internal.Facade.Exceptions
 
         public void Attach(IExceptionHookSink sink, BugseeExceptionHandlers which)
         {
-            Detach();
+            DetachPlatform();
             lock (_gate)
             {
+                // Detach and subscribe are one step under the gate (no native call in it), so racing attaches cannot leave two
+                // equal delegates on a CLR event.
+                DetachClrLocked();
                 _sink = sink;
                 if ((which & BugseeExceptionHandlers.AppDomain) != 0)
                 {
@@ -51,20 +54,35 @@ namespace BugseePlugin.Internal.Facade.Exceptions
 
         public void Detach()
         {
+            DetachClr();
+            DetachPlatform();
+        }
+
+        private void DetachClr()
+        {
             lock (_gate)
             {
-                _sink = null;
-                if (_appDomain != null)
-                {
-                    AppDomain.CurrentDomain.UnhandledException -= _appDomain;
-                    _appDomain = null;
-                }
-                if (_tasks != null)
-                {
-                    TaskScheduler.UnobservedTaskException -= _tasks;
-                    _tasks = null;
-                }
+                DetachClrLocked();
             }
+        }
+
+        private void DetachClrLocked()
+        {
+            _sink = null;
+            if (_appDomain != null)
+            {
+                AppDomain.CurrentDomain.UnhandledException -= _appDomain;
+                _appDomain = null;
+            }
+            if (_tasks != null)
+            {
+                TaskScheduler.UnobservedTaskException -= _tasks;
+                _tasks = null;
+            }
+        }
+
+        private void DetachPlatform()
+        {
             if (_platformAttached)
             {
                 _platformAttached = false;

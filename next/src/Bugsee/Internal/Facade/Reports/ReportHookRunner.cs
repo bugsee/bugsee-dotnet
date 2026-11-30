@@ -89,10 +89,28 @@ namespace BugseePlugin.Internal.Facade.Reports
                 () =>
                 {
                     // The reason is written before the completion runs: only a handler-driven completion counts as applied.
-                    proxy.Seal();
-                    cancellation.Cancel();
-                    if (gate!.Reason == SettleReason.Completed) ticket?.Succeed(); else ticket?.Abandon();
-                    complete();
+                    try
+                    {
+                        proxy.Seal();
+                        if (gate!.Reason == SettleReason.Completed) ticket?.Succeed(); else ticket?.Abandon();
+                    }
+                    finally
+                    {
+                        // The app's token callbacks run inside Cancel and may throw: the native completion must run anyway.
+                        try
+                        {
+                            cancellation.Cancel();
+                        }
+                        catch (Exception error)
+                        {
+                            FacadeDiagnostics.Warn(SafeError.Describe("Report handler cancellation", error));
+                        }
+                        finally
+                        {
+                            cancellation.Dispose();
+                            complete();
+                        }
+                    }
                 },
                 _scheduler,
                 TimeSpan.FromTicks((long)(budget.Ticks * DeadlineFraction)));
