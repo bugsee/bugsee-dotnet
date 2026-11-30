@@ -293,6 +293,18 @@ static BGSNetWrapper *BGSNetSharedWrapper(void) {
     });
 }
 
++ (void)relaunchWithOptions:(NSDictionary<NSString *, id> *)options
+               crashSignals:(NSNumber *)crashSignals
+                    started:(void (^)(BOOL))started {
+    // Registration first and the same option assembly as launch: a relaunch must keep wrapper_info (the SDK keys its
+    // .NET crash handling off it) and the explicit crash signals.
+    [self ensureRegistered];
+    NSDictionary<NSString *, id> *launchOptions = [self launchOptionsFromOptions:options crashSignals:crashSignals];
+    BGSNetRunOnMain(^{
+        [Bugsee relaunchWithOptions:[BugseeOptions optionsFrom:launchOptions] started:started];
+    });
+}
+
 #pragma mark Other calls that start the SDK or touch UIKit
 
 + (void)stop:(void (^)(void))completion {

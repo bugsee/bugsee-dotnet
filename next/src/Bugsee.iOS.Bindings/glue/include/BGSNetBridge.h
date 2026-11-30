@@ -84,6 +84,13 @@ NS_ASSUME_NONNULL_BEGIN
 + (NSDictionary<NSString *, id> *)launchOptionsFromOptions:(nullable NSDictionary<NSString *, id> *)options
                                                crashSignals:(nullable NSNumber *)crashSignals;
 
+/// Relaunches the SDK with the same option assembly as launchWithToken:... (wrapper_info, explicit crash signals, caller options),
+/// so a relaunch keeps the wrapper identity; the SDK joins a pending relaunch and a stop cancels it. Runs inline on main,
+/// asynchronously otherwise. The SDK reuses the token of the last launch. `started` is the SDK's own result.
++ (void)relaunchWithOptions:(nullable NSDictionary<NSString *, id> *)options
+               crashSignals:(nullable NSNumber *)crashSignals
+                    started:(nullable void (^)(BOOL success))started;
+
 + (void)stop:(nullable void (^)(void))completion;
 
 /// With a nil summary shows the plain dialog; otherwise the summary/description/severity/labels form.

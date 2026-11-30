@@ -97,6 +97,12 @@ interface BGSNetBridge
 	[Export ("stop:")]
 	void Stop ([NullAllowed] BGSNetCompletionHandler completion);
 
+	// Same option assembly as Launch (wrapper_info, explicit crash signals), SDK call on main. Optional for the facade: the plan's
+	// default is managed stop + launch (open question 5); this keeps the native join/cancel semantics available.
+	[Static]
+	[Export ("relaunchWithOptions:crashSignals:started:")]
+	void Relaunch ([NullAllowed] NSDictionary<NSString, NSObject> options, [NullAllowed] NSNumber crashSignals, [NullAllowed] BGSNetStartedHandler started);
+
 	[Static]
 	[Export ("showReportDialogWithSummary:description:severity:labels:")]
 	void ShowReportDialog ([NullAllowed] string summary, [NullAllowed] string description, BugseeSeverityLevel severity, [NullAllowed] string[] labels);
@@ -532,4 +538,77 @@ interface BugseeNative
 	[Static]
 	[Export ("getExchangeFactory")]
 	BGSBugseeExchangeFactory GetExchangeFactory ();
+
+	// ============ facade additions, commit group 1 (facade plan section 2; docs/facade/p1-bindings.md) ============
+	// Customer-facing public-API forwards. None of these is the wrapper's own traffic (that stays on the channel).
+
+	// ---- event, trace, notify, app log, customer breadcrumb (P3: C1, C2, C3, C4, C5)
+	[Static]
+	[Export ("event:params:")]
+	void Event (string eventName, [NullAllowed] NSDictionary parameters);
+
+	[Static]
+	[Export ("trace:value:")]
+	void Trace (string traceName, NSObject value);
+
+	[Static]
+	[Export ("notifyWithTitle:")]
+	void Notify (string title);
+
+	[Static]
+	[Export ("notifyWithTitle:body:")]
+	void Notify (string title, [NullAllowed] string body);
+
+	[Static]
+	[Export ("notifyWithTitle:body:severity:")]
+	void Notify (string title, [NullAllowed] string body, BugseeSeverityLevel severity);
+
+	[Static]
+	[Export ("notifyWithTitle:body:severity:fields:")]
+	void Notify (string title, [NullAllowed] string body, BugseeSeverityLevel severity, [NullAllowed] NSDictionary<NSString, NSString> fields);
+
+	[Static]
+	[Export ("notifyWithTitle:body:severity:fields:urgent:")]
+	void Notify (string title, [NullAllowed] string body, BugseeSeverityLevel severity, [NullAllowed] NSDictionary<NSString, NSString> fields, bool urgent);
+
+	// The app's own log line: always recorded by SDK design. NOT log:level:requiresFiltering: (the wrapper's path is the channel).
+	[Static]
+	[Export ("log:level:")]
+	void Log (string message, BugseeLogLevel level);
+
+	[Static]
+	[Export ("addBreadcrumb:")]
+	void AddBreadcrumb ([NullAllowed] BGSBreadcrumb breadcrumb);
+
+	// ---- exceptions (P5: F1, F2). The managed carrier is name "DotnetManagedException" with the JSON document as reason.
+	// The completion is called on simulators too (nothing is filed there).
+	[Static]
+	[Export ("logException:reason:domain:skipFrames:completion:")]
+	void LogException (string name, string reason, [NullAllowed] string domain, nint skipFrames, [NullAllowed] BGSNetCompletionHandler completion);
+
+	[Static]
+	[Export ("logUnhandledException:reason:completion:")]
+	void LogUnhandledException (string name, string reason, [NullAllowed] BGSNetCompletionHandler completion);
+
+	// ---- blackout (P3: K1). Lock-only setters, ordered with later calls (workbook 5.6.2).
+	[Static]
+	[Export ("startBlackout")]
+	void StartBlackout ();
+
+	[Static]
+	[Export ("endBlackout")]
+	void EndBlackout ();
+
+	[Static]
+	[Export ("isBlackout")]
+	bool IsBlackout ();
+
+	// ---- launch options in effect (P2: A8). Never nil per the header; the facade strips $$ keys.
+	[Static]
+	[Export ("getLaunchOptions")]
+	NSDictionary<NSString, NSObject> GetLaunchOptions ();
+
+	[Static]
+	[Export ("getHostLaunchOptions")]
+	NSDictionary<NSString, NSObject> GetHostLaunchOptions ();
 }
