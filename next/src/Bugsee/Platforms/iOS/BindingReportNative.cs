@@ -29,41 +29,6 @@ namespace BugseePlugin.Platforms.Ios
             set => _report.Severity = (Bindings.iOS.BugseeSeverityLevel)(ulong)value;
         }
 
-        public IReadOnlyList<string> Labels
-        {
-            get
-            {
-                var result = new List<string>();
-                var labels = _report.Labels;
-                if (labels == null) return result;
-                for (nuint i = 0; i < labels.Count; i++) result.Add(labels.GetItem<NSString>(i).ToString());
-                return result;
-            }
-        }
-
-        public IReadOnlyDictionary<string, object> Attributes
-        {
-            get
-            {
-                var result = new Dictionary<string, object>();
-                var attributes = _report.Attributes;
-                if (attributes == null) return result;
-                foreach (var pair in attributes)
-                {
-                    object? value = pair.Value switch
-                    {
-                        NSString s => s.ToString(),
-                        NSNumber n when n.ObjCType == "c" || n.ObjCType == "B" => n.BoolValue,
-                        NSNumber n when n.ObjCType == "d" || n.ObjCType == "f" => n.DoubleValue,
-                        NSNumber n => n.Int64Value,
-                        _ => null,
-                    };
-                    if (value != null) result[pair.Key.ToString()] = value;
-                }
-                return result;
-            }
-        }
-
         public int AttachmentCount => (int)_report.Attachments.Count;
 
         public void ReplaceLabels(IReadOnlyList<string> labels)

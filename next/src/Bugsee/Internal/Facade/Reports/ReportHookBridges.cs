@@ -101,8 +101,8 @@ namespace BugseePlugin.Internal.Facade.Reports
     }
 
     /// <summary>
-    /// <see cref="INativeReportProxy"/> over the wrapper layer's <see cref="IosReportProxy"/>: labels, attributes and the attachment
-    /// count are read from the report, and <c>ClearAttachments</c> clears it.
+    /// <see cref="INativeReportProxy"/> over the wrapper layer's <see cref="IosReportProxy"/>. That type does not expose the
+    /// label list, the attributes, the attachment count or a clear, so those read as empty/zero and <c>ClearAttachments</c> is refused (see p5-requests).
     /// </summary>
     internal sealed class IosReportProxyAdapter : INativeReportProxy
     {
@@ -134,11 +134,11 @@ namespace BugseePlugin.Internal.Facade.Reports
 
         public string? UserIdentifier { get => _proxy.Email; set => _proxy.Email = value; }
 
-        public IReadOnlyList<string> Labels => _proxy.Labels;
+        public IReadOnlyList<string> Labels => Array.Empty<string>();
 
-        public IReadOnlyDictionary<string, object> Attributes => _proxy.Attributes;
+        public IReadOnlyDictionary<string, object> Attributes { get; } = new Dictionary<string, object>();
 
-        public int AttachmentCount => _proxy.AttachmentCount;
+        public int AttachmentCount => 0;
 
         public void ReplaceLabels(IReadOnlyList<string> labels) => _proxy.SetLabels(labels);
 
@@ -146,6 +146,6 @@ namespace BugseePlugin.Internal.Facade.Reports
 
         public bool AddAttachmentBytes(byte[] data, string name, string? mimeType) => _proxy.AddAttachmentBytes(data, name, mimeType);
 
-        public void ClearAttachments() => _proxy.ClearAttachments();
+        public void ClearAttachments() => throw new NotSupportedException("The wrapper report proxy cannot clear attachments.");
     }
 }
