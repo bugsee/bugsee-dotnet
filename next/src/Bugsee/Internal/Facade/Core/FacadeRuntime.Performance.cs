@@ -1,3 +1,4 @@
+using System.Threading;
 using BugseePlugin.Internal.Facade.Performance;
 
 namespace BugseePlugin.Internal.Facade.Core
@@ -9,7 +10,7 @@ namespace BugseePlugin.Internal.Facade.Core
     {
         private INativePerformance? _performance;
 
-        public INativePerformance Performance => _performance ??= CreateOrNeutralPerformance();
+        public INativePerformance Performance => LazyInitializer.EnsureInitialized(ref _performance, CreateOrNeutralPerformance)!;
 
         private INativePerformance CreateOrNeutralPerformance()
         {

@@ -1,3 +1,4 @@
+using System.Threading;
 using System;
 using BugseePlugin.Internal.Facade.Privacy;
 
@@ -12,7 +13,7 @@ namespace BugseePlugin.Internal.Facade.Core
         private ManualSecureRegions? _manualRegions;
         private readonly object _privacyGate = new object();
 
-        public INativePrivacy Privacy => _privacy ??= CreateOrNeutralPrivacy();
+        public INativePrivacy Privacy => LazyInitializer.EnsureInitialized(ref _privacy, CreateOrNeutralPrivacy)!;
 
         /// <summary>The manual rectangles of this runtime (one "manual" owner in the seam's registry).</summary>
         public ManualSecureRegions ManualRegions

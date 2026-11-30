@@ -1,3 +1,4 @@
+using System.Threading;
 using BugseePlugin.Internal.Facade.Data;
 
 namespace BugseePlugin.Internal.Facade.Core
@@ -9,7 +10,7 @@ namespace BugseePlugin.Internal.Facade.Core
     {
         private INativeData? _data;
 
-        public INativeData Data => _data ??= CreateOrNeutralData();
+        public INativeData Data => LazyInitializer.EnsureInitialized(ref _data, CreateOrNeutralData)!;
 
         private INativeData CreateOrNeutralData()
         {
