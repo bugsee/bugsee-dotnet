@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using BugseePlugin.Internal.Facade.Core;
 using BugseePlugin.Internal.Safety;
@@ -78,14 +79,53 @@ namespace BugseePlugin.Internal.Facade.Data
 
         public static bool ClearAllAttributes(FacadeRuntime rt) => rt.Data.ClearAllAttributes();
 
-        public static bool Event(FacadeRuntime rt, string? name, IDictionary<string, object?>? parameters) => false;
+        public static bool Event(FacadeRuntime rt, string? name, IDictionary<string, object?>? parameters)
+        {
+            if (string.IsNullOrEmpty(name))
+            {
+                return Guard.InvalidArgument("name");
+            }
+            if (!PayloadCopier.TryCopy(parameters, out var copy))
+            {
+                return Guard.InvalidArgument("parameters");
+            }
+
+            var accepted = rt.Data.Event(SurrogateSanitizer.Sanitize(name)!, copy);
+            rt.NoteDropped("Event");
+            return accepted;
+        }
 
         public static void Trace(FacadeRuntime rt, string? name, object? value)
         {
+            if (string.IsNullOrEmpty(name))
+            {
+                Guard.InvalidArgument("name");
+                return;
+            }
+            if (!AttributeValidator.Validate(name, value).IsValid)
+            {
+                Guard.InvalidArgument("value");
+                return;
+            }
+
+            rt.Data.Trace(SurrogateSanitizer.Sanitize(name)!, value is string text ? SurrogateSanitizer.Sanitize(text)! : value!);
+            rt.NoteDropped("Trace");
         }
 
         public static void Log(FacadeRuntime rt, string? message, BugseeLogLevel level)
         {
+            if (message == null)
+            {
+                Guard.InvalidArgument("message");
+                return;
+            }
+
+            rt.Data.Log(SurrogateSanitizer.Sanitize(message)!, NormalizeLevel(level));
+            rt.NoteDropped("Log");
         }
+
+        /// <summary>An unknown level (including <see cref="BugseeLogLevel.Invalid"/>) is recorded as Info, like the previous SDK.</summary>
+        public static BugseeLogLevel NormalizeLevel(BugseeLogLevel level) =>
+            level != BugseeLogLevel.Invalid && Enum.IsDefined(typeof(BugseeLogLevel), level) ? level : BugseeLogLevel.Info;
     }
 }
