@@ -1,5 +1,22 @@
 #nullable enable
+BugseePlugin.BreadcrumbLevel
+BugseePlugin.BreadcrumbLevel.Debug = 0 -> BugseePlugin.BreadcrumbLevel
+BugseePlugin.BreadcrumbLevel.Error = 3 -> BugseePlugin.BreadcrumbLevel
+BugseePlugin.BreadcrumbLevel.Fatal = 4 -> BugseePlugin.BreadcrumbLevel
+BugseePlugin.BreadcrumbLevel.Info = 1 -> BugseePlugin.BreadcrumbLevel
+BugseePlugin.BreadcrumbLevel.Warning = 2 -> BugseePlugin.BreadcrumbLevel
 BugseePlugin.Bugsee
+BugseePlugin.BugseeBreadcrumb
+BugseePlugin.BugseeBreadcrumb.BugseeBreadcrumb() -> void
+BugseePlugin.BugseeBreadcrumb.BugseeBreadcrumb(string! message, string? category = null, BugseePlugin.BreadcrumbLevel level = BugseePlugin.BreadcrumbLevel.Info, System.Collections.Generic.IDictionary<string!, object?>? data = null) -> void
+BugseePlugin.BugseeBreadcrumb.Category.get -> string?
+BugseePlugin.BugseeBreadcrumb.Category.set -> void
+BugseePlugin.BugseeBreadcrumb.Data.get -> System.Collections.Generic.IDictionary<string!, object?>?
+BugseePlugin.BugseeBreadcrumb.Data.set -> void
+BugseePlugin.BugseeBreadcrumb.Level.get -> BugseePlugin.BreadcrumbLevel
+BugseePlugin.BugseeBreadcrumb.Level.set -> void
+BugseePlugin.BugseeBreadcrumb.Message.get -> string?
+BugseePlugin.BugseeBreadcrumb.Message.set -> void
 BugseePlugin.BugseeColor
 BugseePlugin.BugseeColor.A.get -> byte
 BugseePlugin.BugseeColor.B.get -> byte
@@ -29,6 +46,7 @@ BugseePlugin.BugseeSeverityLevel.High = 3 -> BugseePlugin.BugseeSeverityLevel
 BugseePlugin.BugseeSeverityLevel.Low = 1 -> BugseePlugin.BugseeSeverityLevel
 BugseePlugin.BugseeSeverityLevel.Medium = 2 -> BugseePlugin.BugseeSeverityLevel
 BugseePlugin.IBugsee
+BugseePlugin.IBugsee.AddBreadcrumb(BugseePlugin.BugseeBreadcrumb! crumb) -> bool
 BugseePlugin.IBugsee.ClearAllAttributes() -> bool
 BugseePlugin.IBugsee.ClearAttribute(string! name) -> bool
 BugseePlugin.IBugsee.ClearUserIdentifier() -> void
@@ -41,12 +59,14 @@ BugseePlugin.IBugsee.GetAttribute<T>(string! name, out T? result) -> bool
 BugseePlugin.IBugsee.GetUserIdentifier() -> string?
 BugseePlugin.IBugsee.IsSupported.get -> bool
 BugseePlugin.IBugsee.Log(string! message, BugseePlugin.BugseeLogLevel level = BugseePlugin.BugseeLogLevel.Debug) -> void
+BugseePlugin.IBugsee.Notify(string! title, string? body = null, BugseePlugin.BugseeSeverityLevel? severity = null, System.Collections.Generic.IReadOnlyDictionary<string!, string!>? fields = null, bool urgent = false) -> bool
 BugseePlugin.IBugsee.SetAttribute(string! name, object! value) -> bool
 BugseePlugin.IBugsee.SetUserIdentifier(string? id) -> void
 BugseePlugin.IBugsee.Trace(string! name, object! value) -> void
 override BugseePlugin.BugseeColor.Equals(object? obj) -> bool
 override BugseePlugin.BugseeColor.GetHashCode() -> int
 override BugseePlugin.BugseeColor.ToString() -> string!
+static BugseePlugin.Bugsee.AddBreadcrumb(BugseePlugin.BugseeBreadcrumb! crumb) -> bool
 static BugseePlugin.Bugsee.ClearAllAttributes() -> bool
 static BugseePlugin.Bugsee.ClearAttribute(string! name) -> bool
 static BugseePlugin.Bugsee.ClearUserIdentifier() -> void
@@ -60,6 +80,7 @@ static BugseePlugin.Bugsee.GetInstance() -> BugseePlugin.IBugsee!
 static BugseePlugin.Bugsee.GetUserIdentifier() -> string?
 static BugseePlugin.Bugsee.IsSupported.get -> bool
 static BugseePlugin.Bugsee.Log(string! message, BugseePlugin.BugseeLogLevel level = BugseePlugin.BugseeLogLevel.Debug) -> void
+static BugseePlugin.Bugsee.Notify(string! title, string? body = null, BugseePlugin.BugseeSeverityLevel? severity = null, System.Collections.Generic.IReadOnlyDictionary<string!, string!>? fields = null, bool urgent = false) -> bool
 static BugseePlugin.Bugsee.SetAttribute(string! name, object! value) -> bool
 static BugseePlugin.Bugsee.SetUserIdentifier(string? id) -> void
 static BugseePlugin.Bugsee.Trace(string! name, object! value) -> void

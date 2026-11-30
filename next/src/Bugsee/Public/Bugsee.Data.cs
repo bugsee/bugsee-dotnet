@@ -112,5 +112,25 @@ namespace BugseePlugin
         /// <remarks>Without a native SDK: dropped.</remarks>
         public static void Log(string message, BugseeLogLevel level = BugseeLogLevel.Debug) =>
             Guard.Run(() => DataOperations.Log(FacadeRuntime.Current, message, level));
+
+        /// <summary>Adds a breadcrumb to the trail that is attached to reports.</summary>
+        /// <param name="crumb">The breadcrumb; its message is required. Its properties are read once and its data is copied.</param>
+        /// <returns><c>true</c> when the SDK accepted it; <c>false</c> for an invalid breadcrumb, before launch, or when dropped.</returns>
+        /// <remarks>Without a native SDK: dropped, <c>false</c>.</remarks>
+        public static bool AddBreadcrumb(BugseeBreadcrumb crumb) =>
+            Guard.Run(() => DataOperations.AddBreadcrumb(FacadeRuntime.Current, crumb), false);
+
+        /// <summary>
+        /// Sends a notification to the Bugsee dashboard. A notification is not a report: no bundle is uploaded.
+        /// </summary>
+        /// <param name="title">Title; must not be empty.</param>
+        /// <param name="body">Optional text.</param>
+        /// <param name="severity">Optional severity.</param>
+        /// <param name="fields">Optional string fields; a <c>null</c> value rejects the call.</param>
+        /// <param name="urgent">Whether the notification is urgent.</param>
+        /// <returns><c>true</c> when the SDK accepted it.</returns>
+        /// <remarks>Without a native SDK: dropped, <c>false</c>.</remarks>
+        public static bool Notify(string title, string? body = null, BugseeSeverityLevel? severity = null, IReadOnlyDictionary<string, string>? fields = null, bool urgent = false) =>
+            Guard.Run(() => DataOperations.Notify(FacadeRuntime.Current, title, body, severity, fields, urgent), false);
     }
 }

@@ -127,5 +127,9 @@ namespace BugseePlugin.Internal.Facade.Data
         /// <summary>An unknown level (including <see cref="BugseeLogLevel.Invalid"/>) is recorded as Info, like the previous SDK.</summary>
         public static BugseeLogLevel NormalizeLevel(BugseeLogLevel level) =>
             level != BugseeLogLevel.Invalid && Enum.IsDefined(typeof(BugseeLogLevel), level) ? level : BugseeLogLevel.Info;
+
+        public static bool AddBreadcrumb(FacadeRuntime rt, BugseeBreadcrumb? crumb) => false;
+
+        public static bool Notify(FacadeRuntime rt, string? title, string? body, BugseeSeverityLevel? severity, IReadOnlyDictionary<string, string>? fields, bool urgent) => false;
     }
 }

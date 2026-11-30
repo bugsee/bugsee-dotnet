@@ -44,6 +44,12 @@ namespace BugseePlugin
 
         /// <summary>See <see cref="Bugsee.Log"/>.</summary>
         void Log(string message, BugseeLogLevel level = BugseeLogLevel.Debug);
+
+        /// <summary>See <see cref="Bugsee.AddBreadcrumb"/>.</summary>
+        bool AddBreadcrumb(BugseeBreadcrumb crumb);
+
+        /// <summary>See <see cref="Bugsee.Notify"/>.</summary>
+        bool Notify(string title, string? body = null, BugseeSeverityLevel? severity = null, IReadOnlyDictionary<string, string>? fields = null, bool urgent = false);
     }
 }
 
@@ -82,5 +88,10 @@ namespace BugseePlugin.Internal.Facade.Core
         public void Trace(string name, object value) => Bugsee.Trace(name, value);
 
         public void Log(string message, BugseeLogLevel level = BugseeLogLevel.Debug) => Bugsee.Log(message, level);
+
+        public bool AddBreadcrumb(BugseeBreadcrumb crumb) => Bugsee.AddBreadcrumb(crumb);
+
+        public bool Notify(string title, string? body = null, BugseeSeverityLevel? severity = null, IReadOnlyDictionary<string, string>? fields = null, bool urgent = false) =>
+            Bugsee.Notify(title, body, severity, fields, urgent);
     }
 }
