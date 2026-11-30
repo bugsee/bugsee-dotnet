@@ -22,6 +22,7 @@ BugseePlugin.BugseeLogLevel.Info = 3 -> BugseePlugin.BugseeLogLevel
 BugseePlugin.BugseeLogLevel.Invalid = 0 -> BugseePlugin.BugseeLogLevel
 BugseePlugin.BugseeLogLevel.Verbose = 5 -> BugseePlugin.BugseeLogLevel
 BugseePlugin.BugseeLogLevel.Warning = 2 -> BugseePlugin.BugseeLogLevel
+BugseePlugin.BugseeNewFeedbackMessagesHandler
 BugseePlugin.BugseeSeverityLevel
 BugseePlugin.BugseeSeverityLevel.Blocker = 5 -> BugseePlugin.BugseeSeverityLevel
 BugseePlugin.BugseeSeverityLevel.Critical = 4 -> BugseePlugin.BugseeSeverityLevel
@@ -47,8 +48,11 @@ BugseePlugin.IBugsee
 BugseePlugin.IBugsee.Appearance.get -> BugseePlugin.IBugseeAppearance!
 BugseePlugin.IBugsee.CaptureViewHierarchy() -> void
 BugseePlugin.IBugsee.IsSupported.get -> bool
+BugseePlugin.IBugsee.SetFeedbackGreetingMessage(string? message) -> void
 BugseePlugin.IBugsee.SetKeyboardVisibility(bool isVisible) -> void
+BugseePlugin.IBugsee.SetNewFeedbackMessagesHandler(BugseePlugin.BugseeNewFeedbackMessagesHandler? handler) -> void
 BugseePlugin.IBugsee.SetViewHierarchyProvider(BugseePlugin.IBugseeViewHierarchyProvider? provider) -> void
+BugseePlugin.IBugsee.ShowFeedbackUI() -> void
 BugseePlugin.IBugseeAppearance
 BugseePlugin.IBugseeAppearance.Feedback.get -> BugseePlugin.IBugseeFeedbackAppearance!
 BugseePlugin.IBugseeAppearance.Report.get -> BugseePlugin.IBugseeReportAppearance!
@@ -175,8 +179,11 @@ static BugseePlugin.Bugsee.Appearance.get -> BugseePlugin.IBugseeAppearance!
 static BugseePlugin.Bugsee.CaptureViewHierarchy() -> void
 static BugseePlugin.Bugsee.GetInstance() -> BugseePlugin.IBugsee!
 static BugseePlugin.Bugsee.IsSupported.get -> bool
+static BugseePlugin.Bugsee.SetFeedbackGreetingMessage(string? message) -> void
 static BugseePlugin.Bugsee.SetKeyboardVisibility(bool isVisible) -> void
+static BugseePlugin.Bugsee.SetNewFeedbackMessagesHandler(BugseePlugin.BugseeNewFeedbackMessagesHandler? handler) -> void
 static BugseePlugin.Bugsee.SetViewHierarchyProvider(BugseePlugin.IBugseeViewHierarchyProvider? provider) -> void
+static BugseePlugin.Bugsee.ShowFeedbackUI() -> void
 static BugseePlugin.BugseeColor.Empty.get -> BugseePlugin.BugseeColor
 static BugseePlugin.BugseeColor.FromArgb(byte a, byte r, byte g, byte b) -> BugseePlugin.BugseeColor
 static BugseePlugin.BugseeColor.FromArgb(int argb) -> BugseePlugin.BugseeColor
