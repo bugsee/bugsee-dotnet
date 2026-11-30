@@ -84,18 +84,23 @@ BugseePlugin.BugseeSeverityLevel.Critical = 4 -> BugseePlugin.BugseeSeverityLeve
 BugseePlugin.BugseeSeverityLevel.High = 3 -> BugseePlugin.BugseeSeverityLevel
 BugseePlugin.BugseeSeverityLevel.Low = 1 -> BugseePlugin.BugseeSeverityLevel
 BugseePlugin.BugseeSeverityLevel.Medium = 2 -> BugseePlugin.BugseeSeverityLevel
+BugseePlugin.BugseeTraceListener
+BugseePlugin.BugseeTraceListener.BugseeTraceListener() -> void
 BugseePlugin.IBugsee
 BugseePlugin.IBugsee.AddLogEntry(string? tag, string? message, BugseePlugin.BugseeLogLevel level = BugseePlugin.BugseeLogLevel.Debug) -> bool
 BugseePlugin.IBugsee.AddNetworkEvent(BugseePlugin.BugseeNetworkEvent? networkEvent) -> bool
+BugseePlugin.IBugsee.CaptureConsole(bool enabled) -> void
 BugseePlugin.IBugsee.ClearLogFilter() -> void
 BugseePlugin.IBugsee.ClearNetworkEventFilter() -> void
 BugseePlugin.IBugsee.GetHttpMessageHandler() -> System.Net.Http.HttpMessageHandler!
 BugseePlugin.IBugsee.GetHttpMessageHandler(System.Net.Http.HttpMessageHandler? handlerToWrap) -> System.Net.Http.HttpMessageHandler!
+BugseePlugin.IBugsee.InstallTraceListener() -> void
 BugseePlugin.IBugsee.IsSupported.get -> bool
 BugseePlugin.IBugsee.SetLogFilter(BugseePlugin.BugseeLogEventFilterHandler? handler) -> void
 BugseePlugin.IBugsee.SetLogFilter(System.Func<BugseePlugin.BugseeLogEvent!, BugseePlugin.BugseeLogEvent?>? filter) -> void
 BugseePlugin.IBugsee.SetNetworkEventFilter(BugseePlugin.BugseeNetworkEventFilterHandler? handler) -> void
 BugseePlugin.IBugsee.SetNetworkEventFilter(System.Func<BugseePlugin.BugseeNetworkEvent!, BugseePlugin.BugseeNetworkEvent?>? filter) -> void
+BugseePlugin.IBugsee.UninstallTraceListener() -> void
 BugseePlugin.IBugseeLogEvent
 BugseePlugin.IBugseeLogEvent.Level.get -> BugseePlugin.BugseeLogLevel
 BugseePlugin.IBugseeLogEvent.Level.set -> void
@@ -134,18 +139,23 @@ BugseePlugin.IBugseeNetworkEvent.Url.set -> void
 override BugseePlugin.BugseeColor.Equals(object? obj) -> bool
 override BugseePlugin.BugseeColor.GetHashCode() -> int
 override BugseePlugin.BugseeColor.ToString() -> string!
+override BugseePlugin.BugseeTraceListener.Write(string? message) -> void
+override BugseePlugin.BugseeTraceListener.WriteLine(string? message) -> void
 static BugseePlugin.Bugsee.AddLogEntry(string? tag, string? message, BugseePlugin.BugseeLogLevel level = BugseePlugin.BugseeLogLevel.Debug) -> bool
 static BugseePlugin.Bugsee.AddNetworkEvent(BugseePlugin.BugseeNetworkEvent? networkEvent) -> bool
+static BugseePlugin.Bugsee.CaptureConsole(bool enabled) -> void
 static BugseePlugin.Bugsee.ClearLogFilter() -> void
 static BugseePlugin.Bugsee.ClearNetworkEventFilter() -> void
 static BugseePlugin.Bugsee.GetHttpMessageHandler() -> System.Net.Http.HttpMessageHandler!
 static BugseePlugin.Bugsee.GetHttpMessageHandler(System.Net.Http.HttpMessageHandler? handlerToWrap) -> System.Net.Http.HttpMessageHandler!
 static BugseePlugin.Bugsee.GetInstance() -> BugseePlugin.IBugsee!
+static BugseePlugin.Bugsee.InstallTraceListener() -> void
 static BugseePlugin.Bugsee.IsSupported.get -> bool
 static BugseePlugin.Bugsee.SetLogFilter(BugseePlugin.BugseeLogEventFilterHandler? handler) -> void
 static BugseePlugin.Bugsee.SetLogFilter(System.Func<BugseePlugin.BugseeLogEvent!, BugseePlugin.BugseeLogEvent?>? filter) -> void
 static BugseePlugin.Bugsee.SetNetworkEventFilter(BugseePlugin.BugseeNetworkEventFilterHandler? handler) -> void
 static BugseePlugin.Bugsee.SetNetworkEventFilter(System.Func<BugseePlugin.BugseeNetworkEvent!, BugseePlugin.BugseeNetworkEvent?>? filter) -> void
+static BugseePlugin.Bugsee.UninstallTraceListener() -> void
 static BugseePlugin.BugseeColor.Empty.get -> BugseePlugin.BugseeColor
 static BugseePlugin.BugseeColor.FromArgb(byte a, byte r, byte g, byte b) -> BugseePlugin.BugseeColor
 static BugseePlugin.BugseeColor.FromArgb(int argb) -> BugseePlugin.BugseeColor

@@ -36,8 +36,10 @@ namespace BugseePlugin.Internal.Facade.Capture
         private int _networkInstalled;
         private int _crumbInstalled;
 
-        public CaptureEngine(INativeCapture native, IClock clock, IScheduler scheduler)
+        public CaptureEngine(INativeCapture native, IClock clock, IScheduler scheduler, IConsoleSurface? console = null, ITraceSurface? trace = null)
         {
+            Console = new ConsoleCapture(this, console ?? SystemConsoleSurface.Instance);
+            Trace = new TraceCapture(trace ?? SystemTraceSurface.Instance);
             _native = native ?? throw new ArgumentNullException(nameof(native));
             _echo = new ConsoleEchoTable(clock);
             _logBridge = new FilterBridge<LogEvent>(scheduler);
@@ -57,6 +59,12 @@ namespace BugseePlugin.Internal.Facade.Capture
         public bool IsAvailable => _holder != null;
 
         public ConsoleEchoTable Echo => _echo;
+
+        /// <summary>The console tee (plan D8).</summary>
+        public ConsoleCapture Console { get; }
+
+        /// <summary>The trace listener installer (plan D7).</summary>
+        public TraceCapture Trace { get; }
 
         /// <summary>The capture limit for one network body, read from the seam each time (a launch option).</summary>
         public int MaxNetworkBodyBytes => _native.MaxNetworkBodyBytes;

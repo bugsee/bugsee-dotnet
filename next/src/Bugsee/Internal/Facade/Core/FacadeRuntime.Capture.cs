@@ -10,6 +10,8 @@ namespace BugseePlugin.Internal.Facade.Core
         private CaptureEngine? _captureEngine;
         private IClock? _captureClock;
         private IScheduler? _captureScheduler;
+        private IConsoleSurface? _captureConsole;
+        private ITraceSurface? _captureTrace;
         private readonly object _captureGate = new object();
 
         /// <summary>The capture seam: the platform implementation, or the neutral one on plain net8.0.</summary>
@@ -34,7 +36,9 @@ namespace BugseePlugin.Internal.Facade.Core
                     return _captureEngine ??= new CaptureEngine(
                         Capture,
                         _captureClock ?? SystemTimeSource.Instance,
-                        _captureScheduler ?? SystemTimeSource.Instance);
+                        _captureScheduler ?? SystemTimeSource.Instance,
+                        _captureConsole,
+                        _captureTrace);
                 }
             }
         }
@@ -42,8 +46,10 @@ namespace BugseePlugin.Internal.Facade.Core
         partial void CreateCaptureNative(ref INativeCapture? native);
 
         /// <summary>Tests: use a fake seam (and optionally a manual clock and scheduler).</summary>
-        internal FacadeRuntime UseCapture(INativeCapture fake, IClock? clock = null, IScheduler? scheduler = null)
+        internal FacadeRuntime UseCapture(INativeCapture fake, IClock? clock = null, IScheduler? scheduler = null, IConsoleSurface? console = null, ITraceSurface? trace = null)
         {
+            _captureConsole = console;
+            _captureTrace = trace;
             _capture = fake;
             _captureClock = clock;
             _captureScheduler = scheduler;

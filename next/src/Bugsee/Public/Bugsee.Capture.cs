@@ -103,5 +103,27 @@ namespace BugseePlugin
         /// <remarks>Without a native SDK: a pass-through handler. Never throws.</remarks>
         public static HttpMessageHandler GetHttpMessageHandler(HttpMessageHandler? handlerToWrap)
             => Guard.Run<HttpMessageHandler?>(() => new BugseeHttpMessageHandler(handlerToWrap), null) ?? new HttpClientHandler();
+
+        /// <summary>Records <c>Trace</c> and <c>Debug</c> output as Bugsee log lines by adding a <see cref="BugseeTraceListener"/> to <c>Trace.Listeners</c>. Calling it again does nothing.</summary>
+        /// <remarks>Without a native SDK: does nothing. Never throws.</remarks>
+        public static void InstallTraceListener()
+        {
+        }
+
+        /// <summary>Removes the listener <see cref="InstallTraceListener"/> added.</summary>
+        /// <remarks>Without a native SDK: does nothing. Never throws.</remarks>
+        public static void UninstallTraceListener()
+        {
+        }
+
+        /// <summary>
+        /// Starts or stops recording what the app writes to <c>Console.Out</c> and <c>Console.Error</c> as Bugsee log lines. The original writers
+        /// keep working. A debug build that also captures the process output records each line once, not twice.
+        /// </summary>
+        /// <param name="enabled">True to start, false to stop and restore the original writers.</param>
+        /// <remarks>Without a native SDK: does nothing and leaves the console alone. Never throws.</remarks>
+        public static void CaptureConsole(bool enabled)
+        {
+        }
     }
 }

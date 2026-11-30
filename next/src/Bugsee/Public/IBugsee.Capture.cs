@@ -34,6 +34,15 @@ namespace BugseePlugin
 
         /// <summary>See <see cref="Bugsee.GetHttpMessageHandler(HttpMessageHandler?)"/>.</summary>
         HttpMessageHandler GetHttpMessageHandler(HttpMessageHandler? handlerToWrap);
+
+        /// <summary>See <see cref="Bugsee.InstallTraceListener"/>.</summary>
+        void InstallTraceListener();
+
+        /// <summary>See <see cref="Bugsee.UninstallTraceListener"/>.</summary>
+        void UninstallTraceListener();
+
+        /// <summary>See <see cref="Bugsee.CaptureConsole"/>.</summary>
+        void CaptureConsole(bool enabled);
     }
 }
 
@@ -60,5 +69,11 @@ namespace BugseePlugin.Internal.Facade.Core
         public HttpMessageHandler GetHttpMessageHandler() => Bugsee.GetHttpMessageHandler();
 
         public HttpMessageHandler GetHttpMessageHandler(HttpMessageHandler? handlerToWrap) => Bugsee.GetHttpMessageHandler(handlerToWrap);
+
+        public void InstallTraceListener() => Bugsee.InstallTraceListener();
+
+        public void UninstallTraceListener() => Bugsee.UninstallTraceListener();
+
+        public void CaptureConsole(bool enabled) => Bugsee.CaptureConsole(enabled);
     }
 }
