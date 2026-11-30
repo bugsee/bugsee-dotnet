@@ -77,5 +77,15 @@ namespace BugseePlugin.Internal.Facade.Data
         }
 
         public static bool ClearAllAttributes(FacadeRuntime rt) => rt.Data.ClearAllAttributes();
+
+        public static bool Event(FacadeRuntime rt, string? name, IDictionary<string, object?>? parameters) => false;
+
+        public static void Trace(FacadeRuntime rt, string? name, object? value)
+        {
+        }
+
+        public static void Log(FacadeRuntime rt, string? message, BugseeLogLevel level)
+        {
+        }
     }
 }

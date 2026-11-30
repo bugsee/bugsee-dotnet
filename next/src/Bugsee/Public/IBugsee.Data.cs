@@ -35,6 +35,15 @@ namespace BugseePlugin
 
         /// <summary>See <see cref="Bugsee.GetAllAttributes"/>.</summary>
         IReadOnlyDictionary<string, object> GetAllAttributes();
+
+        /// <summary>See <see cref="Bugsee.Event"/>.</summary>
+        bool Event(string name, IDictionary<string, object?>? parameters = null);
+
+        /// <summary>See <see cref="Bugsee.Trace"/>.</summary>
+        void Trace(string name, object value);
+
+        /// <summary>See <see cref="Bugsee.Log"/>.</summary>
+        void Log(string message, BugseeLogLevel level = BugseeLogLevel.Debug);
     }
 }
 
@@ -67,5 +76,11 @@ namespace BugseePlugin.Internal.Facade.Core
         public bool ClearAllAttributes() => Bugsee.ClearAllAttributes();
 
         public IReadOnlyDictionary<string, object> GetAllAttributes() => Bugsee.GetAllAttributes();
+
+        public bool Event(string name, IDictionary<string, object?>? parameters = null) => Bugsee.Event(name, parameters);
+
+        public void Trace(string name, object value) => Bugsee.Trace(name, value);
+
+        public void Log(string message, BugseeLogLevel level = BugseeLogLevel.Debug) => Bugsee.Log(message, level);
     }
 }

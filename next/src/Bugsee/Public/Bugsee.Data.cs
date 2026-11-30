@@ -83,5 +83,34 @@ namespace BugseePlugin
         /// <remarks>Without a native SDK: the in-memory attributes.</remarks>
         public static IReadOnlyDictionary<string, object> GetAllAttributes() =>
             Guard.Run(() => DataOperations.GetAllAttributes(FacadeRuntime.Current), (IReadOnlyDictionary<string, object>)new Dictionary<string, object>());
+
+        /// <summary>
+        /// Records a named event with optional parameters; it appears on the report's timeline. The parameters are copied and
+        /// validated: strings, booleans, finite numbers below 2^63 in magnitude, and dictionaries and lists of those, at most
+        /// 16 levels deep. A payload that does not validate is dropped as a whole.
+        /// </summary>
+        /// <param name="name">Event name; must not be empty.</param>
+        /// <param name="parameters">Optional parameters.</param>
+        /// <returns><c>true</c> when the SDK accepted the event; <c>false</c> for invalid arguments, before launch, or when dropped.</returns>
+        /// <remarks>Without a native SDK: the event is dropped and <c>false</c> is returned.</remarks>
+        public static bool Event(string name, IDictionary<string, object?>? parameters = null) =>
+            Guard.Run(() => DataOperations.Event(FacadeRuntime.Current, name, parameters), false);
+
+        /// <summary>Adds a value to a named trace (a time series on the report). The value is a string, a boolean or a finite number.</summary>
+        /// <param name="name">Trace name; must not be empty.</param>
+        /// <param name="value">The new value.</param>
+        /// <remarks>Without a native SDK: dropped.</remarks>
+        public static void Trace(string name, object value) =>
+            Guard.Run(() => DataOperations.Trace(FacadeRuntime.Current, name, value));
+
+        /// <summary>
+        /// Writes an application log line to the report's console. Application log lines are always recorded; they bypass
+        /// the log filter by design of the SDK.
+        /// </summary>
+        /// <param name="message">The message; must not be <c>null</c>.</param>
+        /// <param name="level">The level; an unknown level is recorded as <see cref="BugseeLogLevel.Info"/>.</param>
+        /// <remarks>Without a native SDK: dropped.</remarks>
+        public static void Log(string message, BugseeLogLevel level = BugseeLogLevel.Debug) =>
+            Guard.Run(() => DataOperations.Log(FacadeRuntime.Current, message, level));
     }
 }
