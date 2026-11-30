@@ -49,7 +49,7 @@ namespace BugseePlugin
 
         /// <summary>Removes one attribute.</summary>
         /// <param name="name">Attribute name.</param>
-        /// <returns><c>true</c> when the SDK accepted the call.</returns>
+        /// <returns><c>true</c> when the call was handed to the SDK without error (the SDK gives no answer, so this does not mean it took effect); <c>false</c> for a null argument or when there is no native SDK.</returns>
         /// <remarks>Without a native SDK: removes the in-memory attribute.</remarks>
         public static bool ClearAttribute(string name) =>
             Guard.Run(() => DataOperations.ClearAttribute(FacadeRuntime.Current, name), false);
@@ -74,7 +74,7 @@ namespace BugseePlugin
         }
 
         /// <summary>Removes every attribute.</summary>
-        /// <returns><c>true</c> when the SDK accepted the call.</returns>
+        /// <returns><c>true</c> when the call was handed to the SDK without error (the SDK gives no answer, so this does not mean it took effect); <c>false</c> for a null argument or when there is no native SDK.</returns>
         /// <remarks>Without a native SDK: clears the in-memory attributes.</remarks>
         public static bool ClearAllAttributes() =>
             Guard.Run(() => DataOperations.ClearAllAttributes(FacadeRuntime.Current), false);

@@ -13,25 +13,25 @@ namespace BugseePlugin.Platforms
     {
         /// <summary>Hides a view; its pixels are blacked out wherever it is on screen.</summary>
         /// <param name="view">The view.</param>
-        /// <returns><c>true</c> when the SDK accepted the call.</returns>
+        /// <returns><c>true</c> when the call was handed to the SDK without error (the SDK gives no answer, so this does not mean it took effect); <c>false</c> for a null argument or when there is no native SDK.</returns>
         public static bool AddSecureView(global::Android.Views.View view) =>
             Guard.Run(() => PrivacyOperations.AddSecureView(FacadeRuntime.Current, view), false);
 
         /// <summary>Stops hiding a view added with <see cref="AddSecureView"/>.</summary>
         /// <param name="view">The view.</param>
-        /// <returns><c>true</c> when the SDK accepted the call.</returns>
+        /// <returns><c>true</c> when the call was handed to the SDK without error (the SDK gives no answer, so this does not mean it took effect); <c>false</c> for a null argument or when there is no native SDK.</returns>
         public static bool RemoveSecureView(global::Android.Views.View view) =>
             Guard.Run(() => PrivacyOperations.RemoveSecureView(FacadeRuntime.Current, view), false);
 
         /// <summary>Hides a web view, including content drawn by the web engine.</summary>
         /// <param name="webView">The web view.</param>
-        /// <returns><c>true</c> when the SDK accepted the call.</returns>
+        /// <returns><c>true</c> when the call was handed to the SDK without error (the SDK gives no answer, so this does not mean it took effect); <c>false</c> for a null argument or when there is no native SDK.</returns>
         public static bool AddSecureWebView(global::Android.Webkit.WebView webView) =>
             Guard.Run(() => PrivacyOperations.AddSecureWebView(FacadeRuntime.Current, webView), false);
 
         /// <summary>Hides every window of an Activity class.</summary>
         /// <param name="activityType">The Activity type (for example <c>typeof(MyActivity)</c>).</param>
-        /// <returns><c>true</c> when the SDK accepted the call.</returns>
+        /// <returns><c>true</c> when the call was handed to the SDK without error (the SDK gives no answer, so this does not mean it took effect); <c>false</c> for a null argument or when there is no native SDK.</returns>
         public static bool AddSecureActivity(Type activityType) =>
             Guard.Run(() => PrivacyOperations.AddSecureActivity(FacadeRuntime.Current, activityType), false);
     }
