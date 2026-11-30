@@ -6,13 +6,17 @@
 // The managed side must not carry its own spelling: it reads +[BGSNetBridge wrapperType] and
 // compares it with its own constant in a test (see docs/README.md).
 //
-// The type string is exactly what the iOS SDK's BGSWrapperOptions recognises ("DOTNET"): the SDK
-// keys its .NET crash-signal defaults off `wrapper_info.type`, not off setWrapper:. Whether the
-// backend wants the same string in sdk.wrapper.type is an OPEN question (ios-sync-report 6.1, 6.8).
+// Two spellings, on purpose:
+//   BGS_NET_WRAPPER_TYPE       "dotnet"  the type registered with setWrapper: (decided, lowercase).
+//   BGS_NET_WRAPPER_INFO_TYPE  "DOTNET"  the `wrapper_info.type` launch option. The iOS SDK compares it
+//                                        with isEqualToString: against exactly "DOTNET"
+//                                        (BGSWrapperOptions.m), and keys its .NET crash-signal defaults
+//                                        off it, not off setWrapper:. Lowercase would silently lose them.
 #ifndef BGS_NET_IDENTITY_H
 #define BGS_NET_IDENTITY_H
 
-#define BGS_NET_WRAPPER_TYPE @"DOTNET"
+#define BGS_NET_WRAPPER_TYPE @"dotnet"
+#define BGS_NET_WRAPPER_INFO_TYPE @"DOTNET"
 
 // Placeholder until the next-generation managed package defines its version source. Override at
 // build time with -DBGS_NET_WRAPPER_VERSION='@"x.y.z"' (scripts/build-glue.sh --wrapper-version).

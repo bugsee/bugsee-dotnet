@@ -5,7 +5,7 @@ using Bugsee.Internal.Safety;
 namespace Bugsee.Internal.Options;
 
 /// <summary>Result of gating a launch option set for one platform.</summary>
-public sealed class GatedOptions
+internal sealed class GatedOptions
 {
     internal GatedOptions(
         IReadOnlyDictionary<string, object?> accepted,
@@ -31,7 +31,7 @@ public sealed class GatedOptions
 /// and reports what it removed (key names only, never values). Hidden keys are handled per 9.4 below.
 /// Not public API; the facade will hide it.
 /// </summary>
-public static class OptionKeyGate
+internal static class OptionKeyGate
 {
     /// <summary>Gates a host option set for one platform. Does not mutate the input.</summary>
     /// <param name="platform">Target platform.</param>

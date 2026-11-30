@@ -9,7 +9,7 @@ namespace Bugsee.Internal.Options;
 /// Error text never contains the endpoint (it may carry a host or a token-like path). Not public API; the facade will
 /// hide it.
 /// </summary>
-public static class EndpointOption
+internal static class EndpointOption
 {
     /// <summary>Validates and normalises (trims one trailing slash); throws naming the rule only.</summary>
     public static string Normalize(string endpoint)

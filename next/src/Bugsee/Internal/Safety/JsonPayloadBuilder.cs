@@ -13,7 +13,7 @@ namespace Bugsee.Internal.Safety;
 /// numbers, string-keyed dictionaries, and non-string sequences. Anything else is refused naming only the type.
 /// Not public API; the facade will hide it.
 /// </summary>
-public static class JsonPayloadBuilder
+internal static class JsonPayloadBuilder
 {
     private const int MaxDepth = 32;
 

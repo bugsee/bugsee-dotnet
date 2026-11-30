@@ -98,7 +98,7 @@ int main(void) {
 
         // 1. registered by +load before main(), type is the single constant, channel stored
         CHECK(gSetWrapperCalls == 1, "setWrapper calls before main: %d", gSetWrapperCalls);
-        CHECK([[W() wrapperType] isEqualToString:@"DOTNET"], "type");
+        CHECK([[W() wrapperType] isEqualToString:@"dotnet"], "type");
         CHECK([[W() wrapperType] isEqualToString:BGSNetBridge.wrapperType], "bridge type");
         CHECK([W() wrapperBuild] == nil && [W() context] == nil, "no build/context yet");
         CHECK([BGSNetBridge channel] == gFakeChannel, "channel stored from onWrapperChannelAvailable");

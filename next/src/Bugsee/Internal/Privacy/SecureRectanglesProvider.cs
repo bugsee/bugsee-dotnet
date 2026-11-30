@@ -8,7 +8,7 @@ namespace Bugsee.Internal.Privacy;
 /// 6.4.2) cannot lose a rectangle: build a new provider over the same registry. Every call returns a fresh buffer.
 /// Not public API; the facade will hide it.
 /// </summary>
-public sealed class SecureRectanglesProvider
+internal sealed class SecureRectanglesProvider
 {
     private readonly SecureRegionRegistry _registry;
 

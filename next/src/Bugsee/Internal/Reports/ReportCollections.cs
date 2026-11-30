@@ -5,13 +5,13 @@ using System.Linq;
 namespace Bugsee.Internal.Reports;
 
 /// <summary>The only label operation the report proxy needs: an atomic replace (Android setLabels, iOS replaceLabels:).</summary>
-public interface IReportLabelWriter
+internal interface IReportLabelWriter
 {
     void ReplaceLabels(IReadOnlyList<string> labels);
 }
 
 /// <summary>Label and display-id value rules for the report proxy. Not public API; the facade will hide it.</summary>
-public static class ReportCollections
+internal static class ReportCollections
 {
     /// <summary>
     /// Sets the labels atomically (workbook 8.4.5): validates everything first, then makes exactly ONE replace call.

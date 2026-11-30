@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace Bugsee.Internal.Reports;
 
-public enum DeliveryOutcome
+internal enum DeliveryOutcome
 {
     /// <summary>The work ran and completed now.</summary>
     Applied = 0,
@@ -22,7 +22,7 @@ public enum DeliveryOutcome
 /// duplicates, lets a faulted attempt retry, and forgets the oldest applied keys beyond its capacity so it cannot
 /// grow without bound in a long-lived process. Not public API; the facade will hide it.
 /// </summary>
-public sealed class ReportDeliveryGuard
+internal sealed class ReportDeliveryGuard
 {
     private readonly object _gate = new();
     private readonly int _capacity;

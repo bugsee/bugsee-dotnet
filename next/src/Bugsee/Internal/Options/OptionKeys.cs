@@ -19,7 +19,7 @@ namespace Bugsee.Internal.Options;
 /// wrapper identity). Platform-only keys appear on purpose: they are what the per-platform gate exists for.
 /// Not public API; the facade will hide it.
 /// </summary>
-public static class OptionKeys
+internal static class OptionKeys
 {
     public const string Prefix = "com.bugsee.option.";
 

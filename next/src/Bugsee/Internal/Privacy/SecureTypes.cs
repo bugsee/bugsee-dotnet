@@ -8,7 +8,7 @@ namespace Bugsee.Internal.Privacy;
 /// pixels. Managed runtimes measure in density-independent units, which equal iOS points and are NOT Android pixels.
 /// Not public API; the facade will hide it.
 /// </summary>
-public enum NativeUnit
+internal enum NativeUnit
 {
     /// <summary>iOS: managed units are already points; the device scale must NOT be applied.</summary>
     Points = 0,
@@ -17,10 +17,10 @@ public enum NativeUnit
 }
 
 /// <summary>A rectangle in the managed runtime's (density-independent) units, relative to its surface. r and b are exclusive.</summary>
-public readonly record struct SecureRect(double Left, double Top, double Right, double Bottom);
+internal readonly record struct SecureRect(double Left, double Top, double Right, double Bottom);
 
 /// <summary>A rectangle in the native unit, integral. r and b are exclusive (workbook 6.1.1).</summary>
-public readonly record struct IntRect(int Left, int Top, int Right, int Bottom) : IComparable<IntRect>
+internal readonly record struct IntRect(int Left, int Top, int Right, int Bottom) : IComparable<IntRect>
 {
     public int CompareTo(IntRect other)
     {
@@ -37,12 +37,12 @@ public readonly record struct IntRect(int Left, int Top, int Right, int Bottom) 
 /// What the platform adapter reports about one display, read per call (6.3.2): its extent in the NATIVE unit and its
 /// device density (pixels per managed unit; on iOS the screen scale, which is deliberately not applied).
 /// </summary>
-public readonly record struct DisplayGeometry(double Width, double Height, double Density);
+internal readonly record struct DisplayGeometry(double Width, double Height, double Density);
 
 /// <summary>Implemented by the platform binding. Called on every snapshot computation, never cached by the core.
 /// The registry calls it OUTSIDE its lock, from whichever thread asks for a snapshot; it may block or hop threads
 /// but must not wait for a thread that is itself waiting on a registry call that has not returned.</summary>
-public interface IDisplayMetrics
+internal interface IDisplayMetrics
 {
     DisplayGeometry GetGeometry(int displayId);
 }
@@ -51,7 +51,7 @@ public interface IDisplayMetrics
 /// An immutable published set for one display (6.4.1): never mutated after construction, so the SDK can read it from
 /// another thread while the registry builds the next one.
 /// </summary>
-public sealed class SecureSnapshot
+internal sealed class SecureSnapshot
 {
     private readonly IntRect[] _rects;
 
@@ -75,7 +75,7 @@ public sealed class SecureSnapshot
 /// <summary>
 /// Identifies one claim on a surface (6.8.5). A write carrying a token that was released or superseded is ignored.
 /// </summary>
-public sealed class LaneToken
+internal sealed class LaneToken
 {
     internal LaneToken(string surface, long generation)
     {

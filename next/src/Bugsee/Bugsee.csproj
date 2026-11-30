@@ -15,4 +15,23 @@
   <PropertyGroup Condition="$(TargetFramework.EndsWith('-ios'))">
     <SupportedOSPlatformVersion>$(BugseeIosDeploymentTarget)</SupportedOSPlatformVersion>
   </PropertyGroup>
+
+  <!-- The platform bindings are referenced by their own target only; the plain net8.0 facade never sees native code. -->
+  <ItemGroup Condition="$(TargetFramework.EndsWith('-android'))">
+    <ProjectReference Include="..\Bugsee.Android.Bindings\Bugsee.Android.Bindings.csproj" />
+  </ItemGroup>
+  <ItemGroup Condition="$(TargetFramework.EndsWith('-ios'))">
+    <ProjectReference Include="..\Bugsee.iOS.Bindings\Bugsee.iOS.Bindings.csproj" />
+  </ItemGroup>
+
+  <!-- Platform code compiles only for its own target. Platform-neutral logic belongs under Internal/ so the host tests reach it. -->
+  <ItemGroup>
+    <Compile Remove="Platforms/Android/**" Condition="!$(TargetFramework.EndsWith('-android'))" />
+    <Compile Remove="Platforms/iOS/**" Condition="!$(TargetFramework.EndsWith('-ios'))" />
+  </ItemGroup>
+
+  <!-- The one place internals are shared. The platform bindings expose their own surface; they do not need Bugsee internals. -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="Bugsee.Tests" />
+  </ItemGroup>
 </Project>
