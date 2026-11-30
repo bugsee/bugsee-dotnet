@@ -12,9 +12,9 @@ namespace BugseePlugin.Platforms.Droid;
 /// <summary>
 /// THIN entry point of the Android adapter: builds the neutral <see cref="AndroidAdapterCore"/> over the binding and
 /// exposes the shared pieces the facade composes with (channel holder, lifecycle, secure-rectangle registry, identity).
-/// It owns no logic. <see cref="ReleaseStartupHold"/> is the contract and the facade calls it after launch (through the
-/// phase (b) <c>CreateLifecycleNative</c> seam, which does not exist yet: today nothing in src/ calls it, which is why the
-/// bindings manifest keeps the startup hold OFF). The wrapper itself was registered natively by the provider; this attaches to it.
+/// It owns no logic. <see cref="ReleaseStartupHold"/> is the contract and the facade calls it after launch through the
+/// <c>AndroidLifecycleNative</c> seam (Platforms/Android/Facade/Lifecycle); the bindings manifest asks for the hold, so that call must exist.
+/// The wrapper itself was registered natively by the provider; this attaches to it.
 /// </summary>
 internal sealed class AndroidPlatformHost
 {

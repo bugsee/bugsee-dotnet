@@ -1,8 +1,23 @@
-# P2 Lifecycle and options (phase a): managed core, public members, seams, fakes
+# P2 Lifecycle and options: managed core (phase a), native seams (phase b)
 
-Rows A1 to A14 and E1 of the facade plan. Phase (a) only: everything that runs on the host with fakes. The native
-implementations of the seam (phase b) wait for the P1 bindings; the exact members they need are listed below. Until phase (b)
-the seam is the neutral one, so on a device `LaunchAsync` returns `LaunchResult.Unsupported` (documented, honest).
+Rows A1 to A14 and E1 of the facade plan. Phase (a): everything that runs on the host with fakes. Phase (b) (this branch after merging
+`next-gen-facade-p1-bindings`): the Android and iOS implementations of the seam, written, compiled for both targets and unit tested on the host
+through their logic, **never run on a device or a simulator** (see "Not verified"). Plain `net8.0` keeps the neutral seam, so there
+`LaunchAsync` returns `LaunchResult.Unsupported`.
+
+## Phase (b) at a glance
+
+| Piece | Where | What it is |
+|---|---|---|
+| Android seam logic | `Internal/Facade/Lifecycle/AndroidLifecycleSeam.cs` | abstract `INativeLifecycle`: subscribe once (before the adapter starts, retried when it threw), status names, option conversion, at-most-once completions, never-throw callbacks. Host tested through `RecordingAndroidSeam`. |
+| Android option typing | `Internal/Facade/Lifecycle/AndroidLaunchOptionConverter.cs` | plan option map to typed records (bool/int/float/string/enum with the Android enum class); rejected keys are reported by name only. |
+| Android platform class | `Platforms/Android/Facade/Lifecycle/AndroidLifecycleNative.cs` (+ `AndroidOptionValues.cs`) | derives from the logic and overrides one native call or conversion per member. `IsAvailable => true` and `ReleaseStartupHold() => AndroidPlatformHost.Instance.ReleaseStartupHold()` are in this file because the hold guard reads them. |
+| iOS seam logic | `Internal/Facade/Lifecycle/IosLifecycleSeam.cs` | same shape; plus `IosNativeValues` (NSNumber type classification, framework version acceptance). |
+| iOS platform class | `Platforms/iOS/Facade/Lifecycle/IosLifecycleNative.cs` | calls `IosPlatformHost` (launch, stop, identity, delete through `IosAdapterCore`), reads the options with `BugseeNative.GetLaunchOptions/GetHostLaunchOptions`, and the framework bundle for the version. |
+| Delete forward | `IosAdapterCore.DeleteCollectedData` | the core did not expose the glue delete; added (completion once, never throws, native throw gives `false`). |
+| Manifest hold | `src/Bugsee.Android.Bindings/Native/AndroidManifest.xml` | `com.bugsee.wrapper-hold=true` is now declared (P1 file, change delegated to P2 by the plan). |
+
+Both platform classes are registered by `partial void CreateLifecycleNative` in their own file, so the runtime gets the real seam on a device.
 
 ## Public API (namespace `BugseePlugin`)
 
@@ -65,14 +80,17 @@ nullability of the compiler-generated delegate members) cannot be satisfied by a
 * Build-time opt-out (MSBuild property path): **not implemented here** (the manifest is P1's file); requested in `p2-lifecycle-requests.md`: property
   `BugseeAndroidStartupHold` (default `true`) feeding the `com.bugsee.wrapper-hold` meta-data; `false` removes the hold. An app can also override the meta-data
   in its own manifest with `tools:replace`.
-* The manifest entry is **OFF**. `AndroidWrapperNative.NotifyWrapperReady` really calls `DotNetWrapper.NotifyWrapperReady()` and the controller releases on every path
-  (a failing native `Start` included), but no production Android seam exists yet (`CreateLifecycleNative` has no Android implementation, so the runtime gets
-  `NeutralLifecycle`, `IsAvailable=false`, release a no-op), so the release is unreachable from an app. Turning the meta-data on now would black out every
-  recording forever. `HoldPairingTests.TheHoldIsNeverOnWhileNoAndroidSeamReleasesIt` fails if the meta-data appears without a seam that reports `IsAvailable => true`
-  and forwards `ReleaseStartupHold` to `AndroidPlatformHost`; `PhaseB_TheAndroidRuntimeSeamIsAvailableAndForwardsTheRelease` and `TheShippedManifestAsksForTheHold`
-  are skipped with a reason and are unskipped together with the meta-data in phase (b).
+* The manifest entry is **ON** (decision of P1 "ON by default", flipped in the same change as the seam, test first). `AndroidLifecycleNative` reports
+  `IsAvailable => true` and forwards `ReleaseStartupHold` to `AndroidPlatformHost.Instance.ReleaseStartupHold()` (publish the secure rectangles, then
+  `notifyWrapperReady`), so the controller's release on every path now reaches native.
+* The pairing is guarded in both directions by two independent guards: `HoldPairingTests` (host tests: `TheShippedManifestAsksForTheHold`,
+  `TheHoldIsNeverOnWhileNoAndroidSeamReleasesIt`, `PhaseB_TheAndroidRuntimeSeamIsAvailableAndForwardsTheRelease`, `TheManifestDeclaresTheHoldExactlyOnce`,
+  each seam-guard assertion proven able to fail by `TheSeamGuardCanFail`) and P1's `ProviderTests.HoldIsNeverOnWithoutAManagedCallerThatReleasesIt`
+  (the manifest hold against a managed `NotifyWrapperReady` caller). After the merge the P1 guard was RED (`hold declared on = False, managed caller ... exists = True`),
+  because phase (a) had put the caller in without the hold; the flip made it green and the manual mutations below break each half.
+* Opt-out: only the app-manifest override (`tools:replace="android:value"` with `false`) exists; the MSBuild property is still a request to P1.
 
-## Seam (phase b contract)
+## Seam contract (implemented in phase b)
 
 `Internal/Facade/Lifecycle/INativeLifecycle.cs`, neutral implementation `NeutralLifecycle`, fake `tests/Bugsee.Tests/Facade/Lifecycle/FakeNativeLifecycle.cs`.
 The factory hook is `partial void CreateLifecycleNative(ref INativeLifecycle? native)` in `FacadeRuntime.Lifecycle.cs`; phase (b) adds
@@ -89,11 +107,19 @@ The factory hook is `partial void CreateLifecycleNative(ref INativeLifecycle? na
 | `ReleaseStartupHold()` | `AndroidPlatformHost.Instance.ReleaseStartupHold()` | not used |
 | `RefineIdentity(version, build, context)` | `AndroidPlatformHost.RefineIdentity` (`DotNetWrapper.refineIdentity`) | `IosAdapterCore.RefineIdentity(build, context)` (the version stays the glue's) |
 | `DeleteCollectedData` | `Bugsee.deleteCollectedDataOnDevice(boolean, boolean, Callback1)` (bound, 3-arg form 7.4.0) | glue `deleteCollectedDataIncludingIntermediate:...` (bound) |
-| `ReadLaunchOptions(host)` | **ADD** `Bugsee.getLaunchOptions()` (OptionsContainer) and bound `getHostLaunchOptions()` | **ADD** `+[Bugsee getLaunchOptions]` and `+[Bugsee getHostLaunchOptions]` |
+| `ReadLaunchOptions(host)` | `Bugsee.HostLaunchOptions` / `Bugsee.LaunchOptions.ToMap()` (P1 added); values converted Java to managed for Boolean, Integer, Long, Float, Double, String and Enum (by name), anything else is null | `BugseeNative.GetHostLaunchOptions()` / `GetLaunchOptions()` (P1 added); NSString, NSNumber classified by `objCType`, anything else null |
 | `NativeSdkVersion`, `NativeSdkBuild` | `Bugsee.getSdkVersion()`, `getSdkBuild()` (bound, 7.5.1+) | framework `Info.plist` `CFBundleShortVersionString` (no API); build null |
 
-Native members still missing from the bindings that this module needs from P1: Android `getLaunchOptions`; iOS `getLaunchOptions`, `getHostLaunchOptions`; nothing else.
-Also needed in phase (b): a status source for iOS if the SDK ever offers one (`NoStatusSource` today), and the NDK-presence probe.
+Native members this module needed from P1 (`getLaunchOptions` on both platforms, `getHostLaunchOptions` on iOS) were added by P1 and are used. One binding gap remains:
+the Android enum classes `FrameRate` and `VideoQuality` (needed to build the values of `capture.video.frame-rate` and `capture.video.quality`) are not in the trimmed
+binding (`Metadata.xml` whitelist of the options package); phase (b) builds them by Java reflection (`Class.forName(...).getMethod("fromIntValue", int)`) in
+`AndroidOptionValues`, and `p2-lifecycle-requests.md` asks P1 to bind them. `IssueSeverity` and `LogLevel` are bound and used directly. iOS still has no status source
+(`NoStatusSource`). The NDK probe is `Class.forName("com.bugsee.library.BugseeNdk")` (the class exists in the pinned 7.6.1 NDK artifact; a missing class means absent).
+
+Behaviour decisions of the platform seams: the seam subscribes the managed observer once and starts the adapter on every `Start` (idempotent, retried when the first
+attempt threw); a launch whose option conversion rejects a value still launches with the remaining options (the rejected key NAMES are known to the converter, they are not logged
+because platform code logs nothing); a native throw on launch is reported as "not started" exactly once; every completion runs at most once and swallows exceptions of the app callback.
+iOS passes the option map and the crash mask unconverted to the glue (`IosLaunchCoordinator`), the glue converts; the iOS version of `RefineIdentity` ignores the version (the glue's own).
 
 ## Decisions taken here
 
@@ -148,18 +174,67 @@ Also needed in phase (b): a status source for iOS if the SDK ever offers one (`N
 
 * Mutation M2 of the options slice was first a gap (the mask key stayed on iOS and nothing noticed): the test `ARawCrashSignalsKey...` was added in the green commit of that slice.
 
-## Not verified (needs a device or the bindings)
+### Phase (b) evidence
 
-* The release never happens on a device today: there is no production Android lifecycle seam (phase b), `ReleaseHold` is a no-op under `NeutralLifecycle`, and the manifest
-  hold is OFF for that reason. The chain launch -> seam -> `AndroidPlatformHost.ReleaseStartupHold` -> `notifyWrapperReady` is only tested piecewise (controller with a fake, adapter core with fakes).
-* Everything native: the seam has no platform implementation yet. Real launch order, the meaning of the launch callback versus the Launched event (`Deferred` versus `Launched`),
-  the 30 s/10 s deadlines, and whether stop completion can precede the `Stopping` event (the late-event rule is a guess from the plan).
-* Enum option values as integers on iOS; whether Android accepts the plain integer after conversion; defaults per platform of every option.
-* `notifyWrapperReady` before launch is documented sticky/idempotent in the binding notes, not run here; recordings black before release (D-A).
+* TDD pairs: red `0e990db` (assertion failures against compiling stubs: `Failed: 59, Passed: 913, Total: 972`; also red since the merge: the P1 test
+  `ProviderTests.HoldIsNeverOnWithoutAManagedCallerThatReleasesIt`, `hold declared on = False, managed caller of notifyWrapperReady exists = True`), red
+  `986588a` (`AFailedSubscribeIsRetriedByTheNextStart`, `Failed: 2`; that commit also carries the seam logic that made most of the 59 earlier failures pass, so the red/green
+  split of the first group is not perfectly clean in the log), then the green commit with the platform classes, the manifest flip, the converter hardening and these docs.
+* One existing guard had to change: `IosLaunchAndPinsTests.TheWrapperLayerNeverUsesPublicSdkApisForItsOwnExchange` failed on the new `BugseeNative.GetLaunchOptions` call
+  (a customer-facing read, not a wrapper exchange); it now allows exactly `GetLaunchOptions` and `GetHostLaunchOptions` in `IosLifecycleNative.cs` only (mutation: a
+  `SetUserIdentifier` call in that file fails it).
+* Final run (Release, 0 warnings, 0 errors, `dotnet build -c Release` of `Bugsee.Next.sln` for `net8.0`, `net8.0-android`, `net8.0-ios`): `Bugsee.Tests` 976 passed, 0 skipped;
+  `Bugsee.ApiSurface.Tests` 139; `Bugsee.Android.Bindings.Tests` 65; `Bugsee.iOS.Bindings.Tests` 121 passed, 1 skipped (not ours); Maui and Logging tests 1 each.
+* Mutation checks of phase (b) ("Failed N" = failing tests; each mutation applied to the source, the project tested, the source restored):
+
+    Hold pairing and platform guards
+    P1 manifest meta-data removed: Failed 2 (host)
+    P2 Android `ReleaseStartupHold` not forwarded (`=> true`): Failed 2
+    P3 Android `IsAvailable => false`: Failed 2
+    P4 iOS `IsAvailable => false`: Failed 1
+    P5 Android platform posts work (`Task.Run`): Failed 1
+    P6 iOS platform writes to the console: Failed 2
+    P7 managed `NotifyWrapperReady` caller removed with the hold ON: Failed 1 (`Bugsee.Android.Bindings.Tests`, P1's guard)
+    Option converter
+    C1 LogLevel range unchecked: Failed 1
+    C2 long overflow cast instead of rejection: Failed 1
+    C3 rejected list carries the value: Failed 3
+    C4 frame rate mapped to the quality enum class: Failed 2
+    C5 NaN float accepted: first run Passed all (gap), `ANonFiniteFloatIsRejected` added, rerun Failed 2
+    Seam logic
+    A1 started callback not at-most-once: Failed 2
+    A2 launch throw does not report "not started": Failed 1
+    A3 Android subscribes on every Start: Failed 2
+    A4 status names not mapped: Failed 4
+    I1 framework version without the bundle check: Failed 2
+    I2 NSNumber bool classified as integer: Failed 2
+    I3 iOS release returns false: Failed 1
+    I4 iOS crash mask dropped: Failed 1
+    I5 iOS subscribes on every Start: Failed 1
+    D1 iOS core delete without the throw guard: Failed 1
+    D2 iOS core delete completion allowed to throw: Failed 1
+  (A mutation that only changed a warning into an error was redone in a form that compiles; the incremental build after a restore can use a stale output, so the final run touched the sources first.)
+
+## Not verified (nothing below was run on a device, an emulator or a simulator)
+
+* The whole chain launch -> `AndroidLifecycleNative` -> `Bugsee.Launch(Context, token, map, Callback1)` is compiled but never ran. Unverified in particular: that
+  `Application.Context` is a usable Context for the SDK at that point; that `Java.Lang.Boolean/Integer/Float/String` values are accepted by the SDK for the keys (the
+  option types come from tables extracted from the pinned SDK, not from a run); that the reflective `FrameRate.fromIntValue` and `VideoQuality.fromIntValue` calls return an
+  object that `JavaCast<ISerializable>` accepts; that `IssueSeverity.FromIntValue` and `LogLevel.FromRawValue` return the right constants for the integers the options carry; the NDK class probe; that the options map type crosses JNI as `Map<String, Serializable>`.
+* The hold is ON in the manifest and the release is wired, but never observed: that `notifyWrapperReady` before launch is sticky and idempotent (documented in the binding notes
+  only), that recordings are black before the release and not black after (D-A), that the release on `Launched` really lands before the 15 s SDK warning, and that a bindings-only app
+  that never calls the facade stays black (by design: it must release or opt out).
+* iOS: `IosLifecycleNative` compiled only. `NSBundle.FromClass(new Class("Bugsee"))` returning the framework bundle (and `com.bugsee.Bugsee.ios` as its id) is read from the pinned
+  xcframework `Info.plist`, not from a run; a statically linked build would return null (by the bundle id rule); `NSNumber.ObjCType` classification of values returned by
+  `getLaunchOptions`; whether iOS accepts an integer for an enum-valued key (unchanged open point); the glue's main-thread hops for launch, stop and delete.
+* Real launch order and meaning of the callback versus the `Launched` event (`Deferred` versus `Launched`), the 30 s/10 s/1.5 s deadlines, whether stop completion can precede the
+  `Stopping` event (the late-event rule is a guess from the plan), and the default values of every option per platform.
+* `AndroidNdkPresent` decides whether the crash-signals key is sent; a wrong answer silently drops it (the SDK drops unknown keys).
 * `MauiVersion` probe (assembly scan) and `DebuggableAttribute` on the entry assembly (null on Android where there is none) are unrun on devices.
 * The crash handler strategy has no effect by design.
+* No test runs the platform classes themselves (they only compile in the device targets): their thinness is guarded by source scans (`PlatformSeamGuardTests`), not by behaviour.
 
 ## Proposed README lines (G0 owns the README)
 
 * Crash signals row: "the launch plan now applies the default (or the embedder's `BugseeCrashSignals`); `CrashHandlerStrategy` is reserved and inert."
-* Android startup hold row: "OFF in the shipped manifest until phase (b) wires the Android lifecycle seam; the controller already releases on every launch path (fake-tested); option `AndroidLaunchOptions.StartupHoldRelease`; build opt-out requested (`BugseeAndroidStartupHold`). The meta-data is added together with the seam."
+* Android startup hold row: "ON in the shipped manifest; the Android lifecycle seam releases it on every launch path and on the Launched event (host-tested with fakes, never run on a device); option `AndroidLaunchOptions.StartupHoldRelease`; app-manifest opt-out with `tools:replace`; MSBuild opt-out (`BugseeAndroidStartupHold`) requested from P1; guarded in both directions by `HoldPairingTests` and `ProviderTests`."

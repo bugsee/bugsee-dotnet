@@ -30,13 +30,14 @@ namespace BugseePlugin.Internal.Facade.Lifecycle
         /// <summary>Subscribes once (before the adapter starts, so no event is missed), then starts the adapter (idempotent, retried on a later call).</summary>
         public void Start(Action<LifecycleEvent> events)
         {
-            bool subscribe;
             lock (_gate)
             {
-                subscribe = !_subscribed;
-                _subscribed = true;
+                if (!_subscribed)
+                {
+                    DoSubscribe(events);
+                    _subscribed = true;
+                }
             }
-            if (subscribe) DoSubscribe(events);
             DoEnsureStarted();
         }
 

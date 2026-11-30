@@ -49,6 +49,16 @@ public class AndroidLaunchOptionConverterTests
         Assert.Equal(1f, b.Value);
     }
 
+    [Theory]
+    [InlineData(double.NaN)]
+    [InlineData(double.PositiveInfinity)]
+    public void ANonFiniteFloatIsRejected(double value)
+    {
+        var r = Convert((OptionKeys.PerformanceSampleRate.Key, value));
+        Assert.Empty(r.Options);
+        Assert.Single(r.Rejected);
+    }
+
     [Fact]
     public void AStringOptionStaysAString()
     {

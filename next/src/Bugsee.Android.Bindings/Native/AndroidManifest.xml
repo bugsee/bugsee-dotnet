@@ -8,15 +8,19 @@
           above the core BugseeInitProvider (100). The class name deliberately does not match
           the Gradle plugin's Bugsee<X>InitProvider strip pattern.
 
-          Startup hold: decided ON by default, but currently OFF (entry deliberately absent). The managed call exists
-          (AndroidWrapperNative.NotifyWrapperReady) and the facade controller releases on every path, but no Android runtime seam
-          (CreateLifecycleNative, phase b) reaches it yet, so shipping
+          Startup hold: ON by default (the meta-data below). The SDK keeps recordings black until the managed side says it is ready:
+          the facade's Android lifecycle seam (AndroidLifecycleNative.ReleaseStartupHold) publishes the secure rectangles and calls
+          DotNetWrapper.notifyWrapperReady on every launch path (success, deferred, refused, throw, deadline) and on the Launched event.
+          An app that never uses the facade (bindings only) must release it itself or opt out. Opt-out: declare the same meta-data in
+          the app manifest with value false and tools:replace="android:value":
           <meta-data android:name="com.bugsee.wrapper-hold" android:value="true" />
-          would black out every recording forever, including sessions started through the bindings directly.
-          Add the meta-data in the same change as the Android seam (HoldPairingTests.TheHoldIsNeverOnWhileNoAndroidSeamReleasesIt
-          and ProviderTests enforce it). An app can opt in earlier by declaring the meta-data itself.
+          is the line this file ships. HoldPairingTests (tests/Bugsee.Tests) and ProviderTests (the bindings tests) fail when the
+          entry and the releasing seam are not changed together, in either direction.
           See docs/binding-surface.md ("Startup hold").
         -->
+        <meta-data
+            android:name="com.bugsee.wrapper-hold"
+            android:value="true" />
         <provider
             android:name="com.bugsee.dotnet.wrapper.DotNetWrapperInitProvider"
             android:authorities="${applicationId}.dotnetwrapperprovider"

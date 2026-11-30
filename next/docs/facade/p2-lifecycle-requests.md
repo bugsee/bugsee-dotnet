@@ -1,14 +1,17 @@
 # P2 lifecycle: requests to other modules
 
-Nothing here was changed by P2; these are files owned by others.
+Nothing here was changed by P2 except the one P1 file the plan delegates (the manifest hold line, flipped in phase b); these are files owned by others.
 
 ## To P1 (bindings)
 
-1. Bind \`getLaunchOptions\` on Android (\`Bugsee.getLaunchOptions()\`, \`OptionsContainer\`) and \`+[Bugsee getLaunchOptions]\` / \`+[Bugsee getHostLaunchOptions]\` on iOS (row A8).
+1. DONE by P1 (used in phase b): \`getLaunchOptions\` on Android and both option reads on iOS (row A8).
+1b. Bind the Android enum classes \`com.bugsee.library.contracts.options.FrameRate\` and \`VideoQuality\` (the \`Metadata.xml\` whitelist of the options package drops them). Phase (b) builds
+   them by Java reflection in \`Platforms/Android/Facade/Lifecycle/AndroidOptionValues.cs\` (\`fromIntValue(int)\`); a typed binding would replace the reflection and let the compiler check them.
 2. MSBuild property for the Android startup hold: \`BugseeAndroidStartupHold\` (default \`true\`). When \`false\`, the package must not add the \`com.bugsee.wrapper-hold\`
-   meta-data (or must set it to \`false\`). Mechanism suggestion: build the manifest entry from the property in the bindings package. The entry is OFF today and is turned ON in
-   \`src/Bugsee.Android.Bindings/Native/AndroidManifest.xml\` together with the phase (b) Android lifecycle seam (the plan makes P2 open that change and P1 review the manifest line); the property then replaces the literal.
-3. Update \`src/Bugsee.Android.Bindings/docs/binding-surface.md\` "Startup hold" (state stays OFF until the phase (b) Android seam exists; the managed release option exists).
+   meta-data (or must set it to \`false\`). The entry is now ON as a literal in \`src/Bugsee.Android.Bindings/Native/AndroidManifest.xml\` (P2 flipped it with the seam, as the plan delegates; P1 to review the line);
+   the property would replace the literal. Without it the only opt-out is the app manifest override.
+3. Update \`src/Bugsee.Android.Bindings/docs/binding-surface.md\` "Startup hold": it still says "Current state: OFF, until the facade lands" and that nothing in \`next/src/Bugsee\` calls \`notifyWrapperReady\`.
+   Both are now false (the caller exists and the hold is ON). P2 did not edit that P1 document.
 
 ## To G0
 

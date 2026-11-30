@@ -78,13 +78,14 @@ namespace BugseePlugin.Internal.Facade.Lifecycle
 
         public void Start(Action<LifecycleEvent> events)
         {
-            bool subscribe;
             lock (_gate)
             {
-                subscribe = !_subscribed;
-                _subscribed = true;
+                if (!_subscribed)
+                {
+                    DoSubscribe(events);
+                    _subscribed = true;
+                }
             }
-            if (subscribe) DoSubscribe(events);
             DoEnsureStarted();
         }
 

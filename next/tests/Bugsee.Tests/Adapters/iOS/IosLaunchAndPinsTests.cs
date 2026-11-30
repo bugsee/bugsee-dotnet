@@ -240,7 +240,8 @@ public class IosLaunchAndPinsTests
     public void TheWrapperLayerNeverUsesPublicSdkApisForItsOwnExchange()
     {
         // Design rule: the wrapper's own exchange goes through the channel / glue only. The one public-API use allowed in the
-        // platform layer is building a breadcrumb object with the exchange factory (construction, not an exchange).
+        // platform layer is building a breadcrumb object with the exchange factory (construction, not an exchange), and the lifecycle seam
+        // reading the launch options for the customer-facing GetLaunchOptions (a read of the SDK's state, not an exchange).
         var dirs = new[]
         {
             Path.Combine(RepoPaths.NextRoot, "src", "Bugsee", "Platforms", "iOS"),
@@ -251,7 +252,10 @@ public class IosLaunchAndPinsTests
             var text = File.ReadAllText(file);
             foreach (Match m in Regex.Matches(text, @"BugseeNative\.(\w+)"))
             {
-                Assert.True(m.Groups[1].Value == "GetExchangeFactory", Path.GetFileName(file) + " calls BugseeNative." + m.Groups[1].Value);
+                var name = m.Groups[1].Value;
+                var allowed = name == "GetExchangeFactory"
+                    || (Path.GetFileName(file) == "IosLifecycleNative.cs" && (name == "GetLaunchOptions" || name == "GetHostLaunchOptions"));
+                Assert.True(allowed, Path.GetFileName(file) + " calls BugseeNative." + name);
             }
         }
     }
