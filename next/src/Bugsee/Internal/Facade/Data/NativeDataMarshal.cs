@@ -11,6 +11,14 @@ namespace BugseePlugin.Internal.Facade.Data
         Urgent,
     }
 
+    internal enum NativeNumberKind
+    {
+        Unknown,
+        Boolean,
+        Integer,
+        Floating,
+    }
+
     internal readonly struct NotifyCall
     {
         public NotifyCall(NotifyShape shape, string title, string? body, int severity, IReadOnlyDictionary<string, string>? fields, bool urgent)
@@ -48,6 +56,10 @@ namespace BugseePlugin.Internal.Facade.Data
         /// default for the shorter overloads, so Medium (2) is an assumption listed as unverified in docs/facade/p3-data.md.
         /// </summary>
         public const int DefaultNotifySeverity = 2;
+
+        public const string CustomerBreadcrumbType = "";
+
+        public static NativeNumberKind NumberKindForObjCType(string? code) => NativeNumberKind.Unknown;
 
         /// <summary>A validated leaf or container as string, bool, long, double, a dictionary or a list; anything else becomes null.</summary>
         public static object? Normalize(object? value)

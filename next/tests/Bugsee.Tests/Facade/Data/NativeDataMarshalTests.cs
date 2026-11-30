@@ -163,4 +163,28 @@ public class NativeDataMarshalTests
         Assert.Null(NativeDataMarshal.AndroidBreadcrumbLevel(name));
         Assert.Null(NativeDataMarshal.IosBreadcrumbLevel(name));
     }
+
+    [Theory]
+    [InlineData("c", "Boolean")]
+    [InlineData("B", "Boolean")]
+    [InlineData("q", "Integer")]
+    [InlineData("i", "Integer")]
+    [InlineData("l", "Integer")]
+    [InlineData("s", "Integer")]
+    [InlineData("Q", "Integer")]
+    [InlineData("d", "Floating")]
+    [InlineData("f", "Floating")]
+    [InlineData("@", "Unknown")]
+    [InlineData("", "Unknown")]
+    [InlineData(null, "Unknown")]
+    public void AnNsNumberIsReadBackByItsObjCTypeCode(string? code, string expected)
+    {
+        Assert.Equal(expected, NativeDataMarshal.NumberKindForObjCType(code).ToString());
+    }
+
+    [Fact]
+    public void ACustomerBreadcrumbIsTypedManual()
+    {
+        Assert.Equal("manual", NativeDataMarshal.CustomerBreadcrumbType);
+    }
 }
