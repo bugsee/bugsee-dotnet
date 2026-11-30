@@ -64,6 +64,62 @@ internal readonly record struct CrashGatePlan(
 /// <summary>Strategy selection by runtime, platform, API level and version (docs/facade/p7-crashgate.md section 5). Pure.</summary>
 internal static class CrashGatePlanner
 {
-    public static CrashGatePlan Plan(in CrashGateInputs inputs) =>
-        new(false, CrashGateReason.StrategyDefault, CrashSignals.None, CrashGateBlockMode.None, 0);
+    private const CrashSignals Gateable = CrashSignals.Segv | CrashSignals.Bus | CrashSignals.Fpe;
+
+    /// <summary>First .NET 10 servicing release whose Mono survives the async stack walk of a native crash (dotnet/runtime#123346).</summary>
+    private static readonly Version FirstFixedMono10 = new(10, 0, 4);
+
+    private static readonly Version FirstBrokenMono10 = new(10, 0, 0);
+
+    public static CrashGatePlan Plan(in CrashGateInputs inputs)
+    {
+        if (inputs.RequestedStrategy == CrashGateStrategy.Preload)
+        {
+            return Off(CrashGateReason.PreloadUnsupported);
+        }
+        if (inputs.RequestedStrategy != CrashGateStrategy.ChainAtStart && inputs.RequestedStrategy != CrashGateStrategy.Auto)
+        {
+            return Off(CrashGateReason.StrategyDefault);
+        }
+        if (inputs.Platform != CrashGatePlatform.Android && inputs.Platform != CrashGatePlatform.Apple)
+        {
+            return Off(CrashGateReason.UnsupportedPlatform);
+        }
+        if (inputs.Runtime == CrashRuntime.Unknown)
+        {
+            return Off(CrashGateReason.UnknownRuntime);
+        }
+        if (inputs.Runtime != CrashRuntime.Mono)
+        {
+            return Off(CrashGateReason.RuntimeNotSupported);
+        }
+        var version = inputs.RuntimeVersion;
+        if (version != null && version >= FirstBrokenMono10 && version < FirstFixedMono10)
+        {
+            return Off(CrashGateReason.RuntimeVersionBroken);
+        }
+        if (inputs.Platform == CrashGatePlatform.Android && inputs.ApiLevel < 26)
+        {
+            return Off(CrashGateReason.ApiLevelTooLow);
+        }
+        if (inputs.Platform == CrashGatePlatform.Apple && !inputs.AppleGateEnabled)
+        {
+            return Off(CrashGateReason.AppleUnverified);
+        }
+
+        var gated = inputs.SdkMask & Gateable;
+        if (inputs.Architecture != Architecture.X86 && inputs.Architecture != Architecture.X64)
+        {
+            gated &= ~CrashSignals.Fpe;
+        }
+        if (gated == CrashSignals.None)
+        {
+            return Off(CrashGateReason.NoGatedSignals);
+        }
+        var block = inputs.Platform == CrashGatePlatform.Android ? CrashGateBlockMode.RawSyscall : CrashGateBlockMode.None;
+        return new CrashGatePlan(true, CrashGateReason.Active, gated, block, ForwardFirstPredicate.DefaultNullAreaLimit);
+    }
+
+    private static CrashGatePlan Off(CrashGateReason reason) =>
+        new(false, reason, CrashSignals.None, CrashGateBlockMode.None, 0);
 }

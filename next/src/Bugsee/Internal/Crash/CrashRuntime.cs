@@ -19,7 +19,18 @@ internal static class CrashRuntimeClassifier
     /// <paramref name="hasMonoRuntimeStructs"/> is null when the probe itself failed (the answer is then Unknown: never guess).
     /// CoreCLR and NativeAOT differ by whether dynamic code is supported.
     /// </summary>
-    public static CrashRuntime Classify(bool? hasMonoRuntimeStructs, bool dynamicCodeSupported) => CrashRuntime.Unknown;
+    public static CrashRuntime Classify(bool? hasMonoRuntimeStructs, bool dynamicCodeSupported)
+    {
+        if (hasMonoRuntimeStructs is null)
+        {
+            return CrashRuntime.Unknown;
+        }
+        if (hasMonoRuntimeStructs.Value)
+        {
+            return CrashRuntime.Mono;
+        }
+        return dynamicCodeSupported ? CrashRuntime.CoreClr : CrashRuntime.NativeAot;
+    }
 }
 
 /// <summary>Thin, untestable-on-a-device wrapper: reads the two facts and classifies. Never throws.</summary>
