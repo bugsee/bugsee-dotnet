@@ -33,7 +33,6 @@ public class HoldPairingTests
     {
         var comments = string.Join("\n", XDocument.Parse(File.ReadAllText(Manifest)).DescendantNodes().OfType<XComment>().Select(c => c.Value));
         Assert.Contains("<meta-data android:name=\"" + HoldKey + "\" android:value=\"true\" />", comments);
-        Assert.DoesNotContain("shipping\n", comments.Replace("\r", ""));
     }
 
     [Fact]

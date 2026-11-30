@@ -11,7 +11,8 @@
           Startup hold: decided ON by default, but currently OFF (entry deliberately absent). The managed call exists
           (AndroidWrapperNative.NotifyWrapperReady) and the facade controller releases on every path, but no Android runtime seam
           (CreateLifecycleNative, phase b) reaches it yet, so shipping
-                would black out every recording forever, including sessions started through the bindings directly.
+          <meta-data android:name="com.bugsee.wrapper-hold" android:value="true" />
+          would black out every recording forever, including sessions started through the bindings directly.
           Add the meta-data in the same change as the Android seam (HoldPairingTests.TheHoldIsNeverOnWhileNoAndroidSeamReleasesIt
           and ProviderTests enforce it). An app can opt in earlier by declaring the meta-data itself.
           See docs/binding-surface.md ("Startup hold").

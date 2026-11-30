@@ -45,7 +45,7 @@ internal sealed class AndroidWrapperNative : IAndroidWrapperNative
         instance.PublishSecureRectangles(display, buffer);
     }
 
-    // The startup hold is ON in the bindings manifest, so this is the real call (ProviderTests and HoldPairingTests need both halves).
+    // The startup hold is OFF in the bindings manifest until the phase (b) Android CreateLifecycleNative seam exists, so this is the real call that seam will use (ProviderTests and HoldPairingTests need both halves).
     // The facade releases the hold on every launch path; see Internal/Facade/Lifecycle/LifecycleController.cs.
     public void NotifyWrapperReady() => DotNetWrapper.NotifyWrapperReady();
 
