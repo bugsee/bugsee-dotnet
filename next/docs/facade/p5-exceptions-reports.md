@@ -138,7 +138,7 @@ uses the full budget, does not seal, does not cancel the token; handler not regi
 
 Red/green pairs: `red: shared exceptions seam adapter ...` / `green: ...`, `red: shared reports seam adapter ...` / `green: ...`, `red: report call shapes ...` / `green: ...` (8 failing for NotImplementedException, then 8 passing).
 Review fixes: the iOS proxy reads and clear that an earlier review fix added in P2-owned files were reverted (`red:`/`green:` pair after d423a8c and 237791d; 1 failing by `Assert.Throws` for `ClearAttachments`, then 900 passing); the reads are deferred to P2 (p5-requests).
-The platform files have no host red test (they need the Android and iOS runtimes); they are checked by building `net8.0-android` and `net8.0-ios` (0 warnings, 0 errors), by the shared guards (no `.Message`, no logging, facade seams never touch the wrapper channel) and by thinness: every decision lives in a tested Internal file.
+The platform files have no host red test (they need the Android and iOS runtimes); they are checked by building `net8.0-android` and `net8.0-ios` (0 warnings, 0 errors), by the shared guards (no `.Message`, no logging) and by thinness: every decision lives in a tested Internal file.
 Mutation checks for `ReportNativeRules`: label threshold, text flag, severity gate, ulong accepted as integer or floating point, sbyte as number (the last survived once, the test was strengthened); the reports adapter's once-only delivery guard was disabled and failed its test.
 Final run (Release): `dotnet test tests/Bugsee.Tests` 900 passed, ApiSurface 139, Android bindings 65, iOS bindings 121 (1 skipped, not P5); `dotnet build Bugsee.Next.sln -c Release` 0 warnings, 0 errors.
 
