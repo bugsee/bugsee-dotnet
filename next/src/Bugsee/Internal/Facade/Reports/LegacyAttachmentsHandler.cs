@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -5,15 +7,15 @@ using System.Threading.Tasks;
 namespace BugseePlugin.Internal.Facade.Reports
 {
     /// <summary>
-    /// The previous SDK's <see cref="BugseeAttachmentsHandler"/> as a report handler: after creation it asks the old handler
+    /// The previous SDK's <c>SetAttachmentsHandler</c> as a report handler: after creation it asks the old handler
     /// for attachments and adds each through the proxy (so the 5 x 3 MiB limits apply). The attachment's file name is used
     /// as the native name when it has one, else its name. A throwing handler propagates and the runner completes the report.
     /// </summary>
     internal sealed class LegacyAttachmentsHandler : IBugseeReportHandler
     {
-        private readonly BugseeAttachmentsHandler _handler;
+        private readonly Func<IBugseeReport, IList<IBugseeAttachment>> _handler;
 
-        public LegacyAttachmentsHandler(BugseeAttachmentsHandler handler) => _handler = handler;
+        public LegacyAttachmentsHandler(Func<IBugseeReport, IList<IBugseeAttachment>> handler) => _handler = handler;
 
         public ValueTask OnBeforeReportCreatedAsync(IBugseeReportProxy report, CancellationToken cancellationToken) => default;
 

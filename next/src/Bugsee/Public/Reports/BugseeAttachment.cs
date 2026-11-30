@@ -3,6 +3,11 @@ namespace BugseePlugin
     /// <summary>Default implementation of <see cref="IBugseeAttachment"/>.</summary>
     public class BugseeAttachment : IBugseeAttachment
     {
+        /// <summary>Creates an empty attachment.</summary>
+        public BugseeAttachment()
+        {
+        }
+
         /// <inheritdoc />
         public string Name { get; set; } = "";
 

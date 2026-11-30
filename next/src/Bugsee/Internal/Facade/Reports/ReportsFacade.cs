@@ -41,7 +41,7 @@ namespace BugseePlugin.Internal.Facade.Reports
             }
         }
 
-        public static void Create(FacadeRuntime runtime, BugseeExtendedReportCreationHandler? handler)
+        public static void Create(FacadeRuntime runtime, Action<IBugseeExtendedReport?>? handler)
         {
             if (handler == null)
             {
@@ -111,7 +111,7 @@ namespace BugseePlugin.Internal.Facade.Reports
 
         public static void SetHandler(FacadeRuntime runtime, IBugseeReportHandler? handler) => runtime.ReportService.SetHandler(handler);
 
-        public static void SetAttachmentsHandler(FacadeRuntime runtime, BugseeAttachmentsHandler? handler) =>
+        public static void SetAttachmentsHandler(FacadeRuntime runtime, Func<IBugseeReport, IList<IBugseeAttachment>>? handler) =>
             runtime.ReportService.SetHandler(handler == null ? null : new LegacyAttachmentsHandler(handler));
     }
 }

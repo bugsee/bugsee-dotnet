@@ -1,6 +1,6 @@
 namespace BugseePlugin
 {
-    /// <summary>Short representation of a report, handed to a <see cref="BugseeAttachmentsHandler"/>.</summary>
+    /// <summary>Short representation of a report, handed to a <c>SetAttachmentsHandler</c>.</summary>
     public interface IBugseeReport
     {
         /// <summary>The severity of the issue (Medium when the SDK had none).</summary>
