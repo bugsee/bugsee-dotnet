@@ -83,16 +83,16 @@ namespace BugseePlugin.Platforms.Ios
         }
 
         // By NAME, so a renamed or removed member is a compile error; the values are the binding's, checked against the headers.
-        private static BugseeLogLevel Map(BugseePlugin.Internal.Channel.LogLevel level)
+        private static Bindings.iOS.BugseeLogLevel Map(BugseePlugin.Internal.Channel.LogLevel level)
         {
             switch (level)
             {
-                case BugseePlugin.Internal.Channel.LogLevel.Error: return BugseeLogLevel.Error;
-                case BugseePlugin.Internal.Channel.LogLevel.Warning: return BugseeLogLevel.Warning;
-                case BugseePlugin.Internal.Channel.LogLevel.Info: return BugseeLogLevel.Info;
-                case BugseePlugin.Internal.Channel.LogLevel.Debug: return BugseeLogLevel.Debug;
-                case BugseePlugin.Internal.Channel.LogLevel.Verbose: return BugseeLogLevel.Verbose;
-                default: return BugseeLogLevel.Info;
+                case BugseePlugin.Internal.Channel.LogLevel.Error: return Bindings.iOS.BugseeLogLevel.Error;
+                case BugseePlugin.Internal.Channel.LogLevel.Warning: return Bindings.iOS.BugseeLogLevel.Warning;
+                case BugseePlugin.Internal.Channel.LogLevel.Info: return Bindings.iOS.BugseeLogLevel.Info;
+                case BugseePlugin.Internal.Channel.LogLevel.Debug: return Bindings.iOS.BugseeLogLevel.Debug;
+                case BugseePlugin.Internal.Channel.LogLevel.Verbose: return Bindings.iOS.BugseeLogLevel.Verbose;
+                default: return Bindings.iOS.BugseeLogLevel.Info;
             }
         }
 

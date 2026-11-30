@@ -58,7 +58,7 @@ namespace BugseePlugin.Platforms.Ios
                 array = new string[labels.Count];
                 for (var i = 0; i < array.Length; i++) array[i] = labels[i];
             }
-            BGSNetBridge.ShowReportDialog(summary, description, (BugseeSeverityLevel)(ulong)severity, array);
+            BGSNetBridge.ShowReportDialog(summary, description, (Bindings.iOS.BugseeSeverityLevel)(ulong)severity, array);
         }
 
         public void DeleteCollectedData(bool includingIntermediate, bool includingBundles, Action<bool>? completion)

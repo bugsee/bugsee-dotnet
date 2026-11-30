@@ -26,7 +26,7 @@ namespace BugseePlugin.Platforms.Ios
         public int Severity
         {
             get => (int)(ulong)_report.Severity;
-            set => _report.Severity = (BugseeSeverityLevel)(ulong)value;
+            set => _report.Severity = (Bindings.iOS.BugseeSeverityLevel)(ulong)value;
         }
 
         public int AttachmentCount => (int)_report.Attachments.Count;
