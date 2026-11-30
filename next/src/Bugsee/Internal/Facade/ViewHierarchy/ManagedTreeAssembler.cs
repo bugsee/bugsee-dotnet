@@ -1,13 +1,23 @@
 using System;
+using System.Buffers;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace BugseePlugin.Internal.Facade.ViewHierarchy
 {
     /// <summary>
     /// The neutral core of the managed view tree (design 5): collect, probe, assemble. Pure managed code over the
     /// <see cref="IBugseeViewNode"/> interface and the probe seam, so it is tested on the host with fakes.
+    /// Phase 1 (collect) walks the provider's nodes iteratively and prunes by managed flags; phase 2 (probe) makes ONE
+    /// native call for every handle; phase 3 (assemble) decides what is emitted, with what, and writes the JSON.
     /// </summary>
     internal sealed class ManagedTreeAssembler
     {
+        private static readonly Regex ClassNameShape = new Regex("^[A-Za-z_][A-Za-z0-9_.+]*$", RegexOptions.Compiled | RegexOptions.CultureInvariant);
+        private const double HiddenOpacity = 0.001;
+
         private readonly IGeometryProbe _probe;
         private readonly ISecureRegions _secure;
         private readonly IWalkClock _clock;
@@ -22,6 +32,311 @@ namespace BugseePlugin.Internal.Facade.ViewHierarchy
         }
 
         /// <summary>The payload JSON, or null when there is nothing to report. Lets a probe exception escape (the source answers null).</summary>
-        public string? Build(IBugseeViewHierarchyProvider provider) => null;
+        public string? Build(IBugseeViewHierarchyProvider provider)
+        {
+            var started = _clock.NowMs;
+            var roots = provider.GetRoots();
+            if (roots == null || roots.Count == 0)
+            {
+                return null;
+            }
+
+            // Phase 1: collect.
+            var top = new Collected(null, null);
+            var handles = new List<object>();
+            var stack = new Stack<(IBugseeViewNode Node, Collected Parent)>();
+            for (var i = roots.Count - 1; i >= 0; i--)
+            {
+                stack.Push((roots[i], top));
+            }
+            while (stack.Count > 0)
+            {
+                var (node, parent) = stack.Pop();
+                if (!node.IsVisible || node.Opacity <= HiddenOpacity)
+                {
+                    continue;
+                }
+                var kind = node.Kind;
+                var handle = node.PlatformHandle;
+                if (handle == null && kind != BugseeViewNodeKind.Composite)
+                {
+                    continue;
+                }
+
+                var c = new Collected(node, parent) { Kind = kind };
+                parent.Kids.Add(c);
+                if (handle != null)
+                {
+                    c.HandleIndex = handles.Count;
+                    handles.Add(handle);
+                }
+
+                var content = node.Content;
+                if (content != BugseeViewContentKind.None && content != BugseeViewContentKind.Image)
+                {
+                    continue; // content that is not made of views is a leaf: its inside is never walked
+                }
+                var children = node.Children.Select((n, index) => (n, index, z: n.ZIndex)).OrderBy(t => t.z).ThenBy(t => t.index).ToList();
+                for (var i = children.Count - 1; i >= 0; i--)
+                {
+                    stack.Push((children[i].n, c));
+                }
+            }
+
+            // Phase 2: probe, one crossing.
+            var results = handles.Count == 0 ? Array.Empty<ProbeResult>() : _probe.Probe(handles);
+
+            // Phase 3: assemble.
+            var windows = new List<Emitted>();
+            foreach (var c in top.Kids)
+            {
+                var e = Assemble(c, results);
+                if (e != null)
+                {
+                    windows.Add(e);
+                }
+            }
+            if (windows.Count == 0)
+            {
+                return null;
+            }
+
+            var root = new Emitted
+            {
+                ClassName = ClassNameOf(provider.RootTypeName, null),
+                Rect = Union(windows),
+            };
+            root.Options.Add(("kind", "root"));
+            root.Options.Add(("framework", provider.Framework));
+            if (provider.FrameworkVersion != null)
+            {
+                root.Options.Add(("framework_version", provider.FrameworkVersion));
+            }
+            root.Options.Add(("walk_ms", Math.Round(_clock.NowMs - started, 1)));
+            root.Kids.AddRange(windows);
+            return Write(root, _probe.Rounding);
+        }
+
+        private Emitted? Assemble(Collected c, ProbeResult[] results)
+        {
+            var node = c.Node!;
+            var e = new Emitted();
+            if (c.HandleIndex >= 0)
+            {
+                var r = results[c.HandleIndex];
+                if (IsFinite(r.X) && IsFinite(r.Y) && IsFinite(r.Width) && IsFinite(r.Height))
+                {
+                    e.Rect = new Rect(r.X, r.Y, r.Width, r.Height);
+                }
+                if (r.NativeClass != null)
+                {
+                    e.Options.Add(("native_class", r.NativeClass));
+                }
+            }
+
+            foreach (var k in c.Kids)
+            {
+                var child = Assemble(k, results);
+                if (child != null)
+                {
+                    e.Kids.Add(child);
+                }
+            }
+
+            if (c.Kind == BugseeViewNodeKind.Composite)
+            {
+                if (e.Kids.Count == 0)
+                {
+                    return null;
+                }
+                e.Rect = Union(e.Kids);
+                e.Options.Insert(0, ("kind", "composite"));
+            }
+            if (c.Kind == BugseeViewNodeKind.Window)
+            {
+                e.Options.Insert(0, ("kind", "window"));
+            }
+
+            var typeName = node.TypeName;
+            var baseName = node.BaseTypeName;
+            e.ClassName = ClassNameOf(typeName, baseName);
+            if (baseName != null && ClassNameShape.IsMatch(baseName) && baseName.Length <= 120 && !string.Equals(baseName, e.ClassName, StringComparison.Ordinal))
+            {
+                e.BaseClassName = baseName;
+            }
+
+            var opacity = node.Opacity;
+            if (opacity < 1)
+            {
+                e.Options.Add(("alpha", Math.Round(opacity, 3)));
+            }
+            if (!node.IsEnabled)
+            {
+                e.Options.Add(("enabled", false));
+            }
+            if (node.InputTransparent)
+            {
+                e.Options.Add(("input_transparent", true));
+            }
+            var z = node.ZIndex;
+            if (z != 0)
+            {
+                e.Options.Add(("z_index", z));
+            }
+            var content = ContentKindName(node.Content);
+            if (content != null)
+            {
+                e.Options.Add(("content_kind", content));
+            }
+            var automation = node.AutomationId;
+            if (automation != null)
+            {
+                e.Options.Add(("automation_id", automation));
+            }
+            var name = node.StyleId;
+            if (name != null)
+            {
+                e.Options.Add(("name", name));
+            }
+            return e;
+        }
+
+        private static string? ContentKindName(BugseeViewContentKind kind) => kind switch
+        {
+            BugseeViewContentKind.Image => "image",
+            BugseeViewContentKind.Web => "web",
+            BugseeViewContentKind.Map => "map",
+            BugseeViewContentKind.Media => "media",
+            BugseeViewContentKind.Drawing => "drawing",
+            BugseeViewContentKind.NativeHost => "native_host",
+            _ => null,
+        };
+
+        private static string ClassNameOf(string? typeName, string? baseName)
+        {
+            if (typeName != null && typeName.Length <= 120 && ClassNameShape.IsMatch(typeName))
+            {
+                return typeName;
+            }
+            if (baseName != null && baseName.Length <= 120 && ClassNameShape.IsMatch(baseName))
+            {
+                return baseName;
+            }
+            return "Unknown";
+        }
+
+        private static bool IsFinite(double v) => !double.IsNaN(v) && !double.IsInfinity(v);
+
+        private static Rect? Union(List<Emitted> items)
+        {
+            double l = double.MaxValue, t = double.MaxValue, r = double.MinValue, b = double.MinValue;
+            var any = false;
+            foreach (var i in items)
+            {
+                if (i.Rect is Rect q)
+                {
+                    any = true;
+                    l = Math.Min(l, q.X);
+                    t = Math.Min(t, q.Y);
+                    r = Math.Max(r, q.X + q.W);
+                    b = Math.Max(b, q.Y + q.H);
+                }
+            }
+            return any ? new Rect(l, t, r - l, b - t) : null;
+        }
+
+        private static string Write(Emitted root, BoundsRounding rounding)
+        {
+            var buffer = new ArrayBufferWriter<byte>();
+            using (var w = new Utf8JsonWriter(buffer))
+            {
+                var counter = 0;
+                WriteNode(w, root, rounding, ref counter);
+            }
+            return System.Text.Encoding.UTF8.GetString(buffer.WrittenSpan);
+        }
+
+        private static void WriteNode(Utf8JsonWriter w, Emitted n, BoundsRounding rounding, ref int counter)
+        {
+            w.WriteStartObject();
+            w.WriteString("id", (counter++).ToString(System.Globalization.CultureInfo.InvariantCulture));
+            w.WriteString("class_name", n.ClassName);
+            if (n.BaseClassName != null)
+            {
+                w.WriteString("base_class_name", n.BaseClassName);
+            }
+            if (n.Rect is Rect r)
+            {
+                w.WriteStartArray("bounds");
+                WriteBound(w, r.X, rounding);
+                WriteBound(w, r.Y, rounding);
+                WriteBound(w, r.W, rounding);
+                WriteBound(w, r.H, rounding);
+                w.WriteEndArray();
+            }
+            if (n.Options.Count > 0)
+            {
+                w.WriteStartObject("options");
+                foreach (var (key, value) in n.Options)
+                {
+                    switch (value)
+                    {
+                        case string s: w.WriteString(key, s); break;
+                        case bool b: w.WriteBoolean(key, b); break;
+                        case int i: w.WriteNumber(key, i); break;
+                        case double d: w.WriteNumber(key, d); break;
+                    }
+                }
+                w.WriteEndObject();
+            }
+            if (n.Kids.Count > 0)
+            {
+                w.WriteStartArray("subitems");
+                foreach (var k in n.Kids)
+                {
+                    WriteNode(w, k, rounding, ref counter);
+                }
+                w.WriteEndArray();
+            }
+            w.WriteEndObject();
+        }
+
+        private static void WriteBound(Utf8JsonWriter w, double v, BoundsRounding rounding)
+        {
+            if (rounding == BoundsRounding.Integer)
+            {
+                w.WriteNumberValue((long)Math.Round(v, MidpointRounding.AwayFromZero));
+            }
+            else
+            {
+                w.WriteNumberValue(Math.Round(v, 2, MidpointRounding.AwayFromZero));
+            }
+        }
+
+        private readonly record struct Rect(double X, double Y, double W, double H);
+
+        private sealed class Collected
+        {
+            public Collected(IBugseeViewNode? node, Collected? parent)
+            {
+                Node = node;
+                Parent = parent;
+            }
+
+            public IBugseeViewNode? Node { get; }
+            public Collected? Parent { get; }
+            public BugseeViewNodeKind Kind { get; set; }
+            public int HandleIndex { get; set; } = -1;
+            public List<Collected> Kids { get; } = new List<Collected>();
+        }
+
+        private sealed class Emitted
+        {
+            public string ClassName { get; set; } = "Unknown";
+            public string? BaseClassName { get; set; }
+            public Rect? Rect { get; set; }
+            public List<(string Key, object Value)> Options { get; } = new List<(string, object)>();
+            public List<Emitted> Kids { get; } = new List<Emitted>();
+        }
     }
 }
