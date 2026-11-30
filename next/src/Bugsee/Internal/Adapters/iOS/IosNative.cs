@@ -174,6 +174,12 @@ namespace BugseePlugin.Internal.Adapters.Ios
 
         void ClearLabels();
 
+        /// <summary>The labels the report holds now, a snapshot.</summary>
+        IReadOnlyList<string> Labels { get; }
+
+        /// <summary>The attributes the report holds now, a snapshot; values are text, boolean, integer or double.</summary>
+        IReadOnlyDictionary<string, object> Attributes { get; }
+
         /// <summary>How many attachments the report holds now (<c>attachments.count</c>), so the 5-per-report limit counts them.</summary>
         int AttachmentCount { get; }
 

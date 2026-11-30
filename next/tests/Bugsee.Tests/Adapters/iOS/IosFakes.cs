@@ -143,6 +143,9 @@ internal sealed class FakeIosReport : IIosReportNative
     public string? Email { get; set; }
     public int Severity { get; set; }
     public int AttachmentCount { get; set; }
+    public IReadOnlyList<string> Labels { get; set; } = new List<string>();
+    public IReadOnlyDictionary<string, object> Attributes { get; set; } = new Dictionary<string, object>();
+    public int ClearAttachmentCalls;
     public readonly List<IReadOnlyList<string>> LabelSets = new();
     public readonly List<string> Attachments = new();
     public bool Refuse { get; set; }
@@ -151,7 +154,7 @@ internal sealed class FakeIosReport : IIosReportNative
     public void ClearLabels() { }
     public bool AddAttachmentFromFile(string path, string name, string? mimeType, bool move) { if (Refuse) return false; Attachments.Add(name); return true; }
     public bool AddAttachmentFromBytes(byte[] data, string name, string? mimeType) { if (Refuse) return false; Attachments.Add(name); return true; }
-    public void ClearAttachments() => Attachments.Clear();
+    public void ClearAttachments() { ClearAttachmentCalls++; Attachments.Clear(); AttachmentCount = 0; }
 }
 
 internal sealed class FakeHook : IIosReportHook

@@ -167,12 +167,43 @@ public class IosReportProxyAdapterTests
     }
 
     [Fact]
-    public void WhatTheWrapperProxyDoesNotExposeReadsEmptyAndClearIsRefused()
+    public void LabelsReadTheReportsExistingLabels()
     {
-        var (adapter, _) = Make();
-        Assert.Empty(adapter.Labels);
-        Assert.Empty(adapter.Attributes);
+        var (adapter, _) = Make(n => n.Labels = new[] { "a", "b" });
+        Assert.Equal(new[] { "a", "b" }, adapter.Labels);
+    }
+
+    [Fact]
+    public void AppendingToTheReadLabelsKeepsTheExistingOnes()
+    {
+        var (adapter, native) = Make(n => n.Labels = new[] { "a" });
+        adapter.ReplaceLabels(System.Linq.Enumerable.ToList(System.Linq.Enumerable.Append(adapter.Labels, "x")));
+        Assert.Equal(new[] { "a", "x" }, Assert.Single(native.LabelSets));
+    }
+
+    [Fact]
+    public void AttributesReadTheReportsExistingAttributes()
+    {
+        var (adapter, _) = Make(n => n.Attributes = new Dictionary<string, object> { ["k"] = "v", ["n"] = 3L });
+        Assert.Equal("v", adapter.Attributes["k"]);
+        Assert.Equal(3L, adapter.Attributes["n"]);
+    }
+
+    [Fact]
+    public void AttachmentCountReadsTheReportsCount()
+    {
+        var (adapter, _) = Make(n => n.AttachmentCount = 3);
+        Assert.Equal(3, adapter.AttachmentCount);
+    }
+
+    [Fact]
+    public void ClearAttachmentsClearsNativelyAndFreesTheSlots()
+    {
+        var (adapter, native) = Make(n => n.AttachmentCount = 5);
+        Assert.False(adapter.AddAttachmentBytes(new byte[] { 1 }, "full", null));
+        adapter.ClearAttachments();
+        Assert.Equal(1, native.ClearAttachmentCalls);
         Assert.Equal(0, adapter.AttachmentCount);
-        Assert.Throws<NotSupportedException>(() => adapter.ClearAttachments());
+        Assert.True(adapter.AddAttachmentBytes(new byte[] { 1 }, "again", null));
     }
 }
