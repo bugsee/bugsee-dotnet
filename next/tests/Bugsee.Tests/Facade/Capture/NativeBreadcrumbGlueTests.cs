@@ -109,6 +109,17 @@ public class NativeBreadcrumbGlueTests
     }
 
     [Fact]
+    public void AReplyAfterTheDecisionHasFinishedNeverWritesTheCrumb()
+    {
+        var e = new Entry();
+        var o = new Outcome();
+        NativeBreadcrumbGlue.Run(e, (r, d) => { d(null); d(new BreadcrumbRecord("late", r.Type, r.Message, r.Level, r.Data, 0)); }, () => o.Kept++, () => o.Dropped++);
+        Assert.Empty(e.Calls);
+        Assert.Equal(1, o.Dropped);
+        Assert.Equal(0, o.Kept);
+    }
+
+    [Fact]
     public void AThrowingKeepIsContained()
     {
         NativeBreadcrumbGlue.Run(new Entry(), (r, d) => d(r), () => throw new InvalidOperationException("x"), () => { });

@@ -160,6 +160,34 @@ public class NativeNetworkGlueTests
     }
 
     [Fact]
+    public void AReplyAfterTheDecisionHasFinishedNeverWritesTheEvent()
+    {
+        var e = new Entry();
+        var o = new Outcome();
+        NativeNetworkGlue.Run(e, (r, d) => { d(null); d(new NetworkEventRecord(r.Id, r.Method, "https://example.invalid/late", r.Stage, r.ResponseCode, r.StatusText, r.Headers, r.Body, r.Size, r.ShortError, r.NoBodyReason)); }, null, () => o.Kept++, () => o.Dropped++);
+        Assert.Empty(e.Calls);
+        Assert.Equal(1, o.Dropped);
+        Assert.Equal(0, o.Kept);
+    }
+
+    [Fact]
+    public void AHeaderTheFilterAddsIsWrittenBack()
+    {
+        var e = new Entry();
+        Run(e, (r, d) => d(new NetworkEventRecord(r.Id, r.Method, r.Url, r.Stage, r.ResponseCode, r.StatusText, new Dictionary<string, string> { ["a"] = "1", ["added"] = "2" }, r.Body, r.Size, r.ShortError, r.NoBodyReason)));
+        Assert.Equal(new[] { "headers:a,added" }, e.Calls);
+    }
+
+    [Fact]
+    public void TheFilterGetsACopyOfTheHeadersNotTheNativeMap()
+    {
+        var native = new Dictionary<string, string> { ["a"] = "1" };
+        var e = new Entry { Headers = native };
+        Run(e, (r, d) => { ((Dictionary<string, string>)r.Headers!)["added"] = "2"; d(null); });
+        Assert.Single(native);
+    }
+
+    [Fact]
     public void AThrowingKeepIsContained()
     {
         NativeNetworkGlue.Run(new Entry(), (r, d) => d(r), null, () => throw new InvalidOperationException("x"), () => { });

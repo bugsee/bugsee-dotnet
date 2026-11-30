@@ -142,6 +142,17 @@ public class NativeLogGlueTests
     }
 
     [Fact]
+    public void AReplyAfterTheDecisionHasFinishedNeverWritesTheEntry()
+    {
+        var e = new Entry();
+        var o = new Outcome();
+        NativeLogGlue.Run(e, (line, p, w, d) => { d(null); d(new LogEvent("t", "late", LogLevel.Info, LogSource.StdOut, -1)); }, () => o.Kept++, () => o.Dropped++);
+        Assert.Empty(e.Writes);
+        Assert.Equal(1, o.Dropped);
+        Assert.Equal(0, o.Kept);
+    }
+
+    [Fact]
     public void ALineSubmittedInsideTheScopeIsFromTheWrapper()
     {
         bool? wrapper = null;
