@@ -1,0 +1,14 @@
+{
+  "_comment": "Pin of the native Bugsee iOS binary this binding consumes. sdkVersion must equal BugseeIosSdkVersion in build/Versions.props (guarded by a test). zipSha256 is the checksum in github.com/bugsee/spm Package.swift at packageSwiftTag (guarded by a test against tests/Bugsee.iOS.Bindings.Tests/Fixtures/spm-Package.swift.7.1.0, whose git blob id is packageSwiftBlob). Do not edit next/versions.json from here.",
+  "sdkVersion": "7.1.0",
+  "spmRepository": "https://github.com/bugsee/spm",
+  "packageSwiftTag": "7.1.0",
+  "packageSwiftTagCommit": "465ec10d05313bca91254a0c8b7adf266d456c93",
+  "packageSwiftBlob": "f322887308f60c15849751f9885f35180ec81f01",
+  "zipUrl": "https://download.bugsee.com/sdk/ios/spm/Bugsee-7.1.0.zip",
+  "zipSha256": "ab519c2448cace511456bcdef2b5b3ad5abc02d1336b4c9c59d8b404ea1731ff",
+  "xcframework": "Bugsee.xcframework",
+  "slicesUsed": ["ios-arm64", "ios-arm64_x86_64-simulator"],
+  "sdkSourceCommit": "b65bdca0",
+  "sdkSourceNote": "bugsee-cocoa release merge for 7.1.0 (ios-sync-report 1.2); used only to extract keys that are in no public header"
+}
