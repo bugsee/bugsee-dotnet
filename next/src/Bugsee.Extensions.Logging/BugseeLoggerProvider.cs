@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Concurrent;
+using System.Threading;
 using Microsoft.Extensions.Logging;
 
 namespace BugseePlugin.Extensions.Logging
@@ -15,6 +17,11 @@ namespace BugseePlugin.Extensions.Logging
     /// </remarks>
     public sealed class BugseeLoggerProvider : ILoggerProvider
     {
+        private readonly BugseeLoggerOptions _options;
+        private readonly IBugsee _target;
+        private readonly ConcurrentDictionary<string, BugseeLogger> _loggers = new ConcurrentDictionary<string, BugseeLogger>(StringComparer.Ordinal);
+        private int _disposed;
+
         /// <summary>Creates a provider with default options.</summary>
         public BugseeLoggerProvider()
             : this(null)
@@ -30,14 +37,24 @@ namespace BugseePlugin.Extensions.Logging
 
         internal BugseeLoggerProvider(BugseeLoggerOptions? options, IBugsee? target)
         {
+            _options = options ?? new BugseeLoggerOptions();
+            _target = target ?? Bugsee.GetInstance();
         }
 
+        internal bool IsDisposed => Volatile.Read(ref _disposed) != 0;
+
         /// <inheritdoc />
-        public ILogger CreateLogger(string categoryName) => throw new NotImplementedException();
+        public ILogger CreateLogger(string categoryName)
+        {
+            var key = categoryName ?? string.Empty;
+            return _loggers.GetOrAdd(key, _ => new BugseeLogger(this, categoryName, _options, _target));
+        }
 
         /// <inheritdoc />
         public void Dispose()
         {
+            Interlocked.Exchange(ref _disposed, 1);
+            _loggers.Clear();
         }
     }
 }

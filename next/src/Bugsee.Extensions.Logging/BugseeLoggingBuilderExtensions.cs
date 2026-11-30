@@ -1,4 +1,6 @@
 using System;
+using System.Linq;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace BugseePlugin.Extensions.Logging
@@ -10,6 +12,37 @@ namespace BugseePlugin.Extensions.Logging
         /// <param name="builder">The logging builder.</param>
         /// <param name="configure">Optional options callback. If it throws, the default options are used.</param>
         /// <returns>The same builder.</returns>
-        public static ILoggingBuilder AddBugsee(this ILoggingBuilder builder, Action<BugseeLoggerOptions>? configure = null) => throw new NotImplementedException();
+        public static ILoggingBuilder AddBugsee(this ILoggingBuilder builder, Action<BugseeLoggerOptions>? configure = null)
+        {
+            try
+            {
+                if (builder == null || builder.Services.Any(d => d.ServiceType == typeof(BugseeLoggerMarker)))
+                {
+                    return builder!;
+                }
+
+                var options = new BugseeLoggerOptions();
+                try
+                {
+                    configure?.Invoke(options);
+                }
+                catch (Exception)
+                {
+                    options = new BugseeLoggerOptions();
+                }
+
+                builder.Services.AddSingleton(new BugseeLoggerMarker());
+                builder.Services.AddSingleton<ILoggerProvider>(_ => new BugseeLoggerProvider(options));
+            }
+            catch (Exception)
+            {
+                // Registration problems are not the app's startup crash.
+            }
+            return builder!;
+        }
+
+        private sealed class BugseeLoggerMarker
+        {
+        }
     }
 }
