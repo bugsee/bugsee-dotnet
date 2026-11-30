@@ -43,7 +43,8 @@ int main(void) {
         [gCalls removeAllObjects];
         [BGSNetFeedback setGreeting:@"hello"];
         [BGSNetFeedback setGreeting:nil];
-        CHECK([gCalls isEqualToArray:@[@"greeting:hello", @"greeting:(nil)"]], "greeting: %s", gCalls.description.UTF8String);
+        NSArray *wantGreeting = @[@"greeting:hello", @"greeting:(nil)"];
+        CHECK([gCalls isEqualToArray:wantGreeting], "greeting: %s", gCalls.description.UTF8String);
 
         // 3. show: inline on main, otherwise an asynchronous hop that never blocks the caller
         [gCalls removeAllObjects];
