@@ -49,35 +49,53 @@ internal sealed class ShippedAssembly : IDisposable
     }
 }
 
-/// <summary>Locates the built shipped assemblies (src/Bugsee for all three TFMs, the bindings, the add-on packages).</summary>
-internal static class ShippedAssemblies
+/// <summary>A package the solution ships: its project name, target frameworks and the namespaces its PUBLIC types may use.</summary>
+internal sealed record ShippedPackage(string Name, string[] Tfms, string[] AllowedNamespaces)
 {
-    public static readonly string[] Tfms = { "net8.0", "net8.0-android", "net8.0-ios" };
-
     private static string Meta(string key) =>
-        typeof(ShippedAssemblies).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().First(a => a.Key == key).Value!;
+        typeof(ShippedPackage).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().First(a => a.Key == key).Value!;
 
-    public static string NextRoot { get; } = Meta("NextRoot");
-    private static string LibraryBin { get; } = Meta("ShippedLibraryDir");
-
-    /// <summary>Every dll the Bugsee package would ship for a TFM: the library and the bindings it carries.</summary>
-    public static IReadOnlyList<ShippedAssembly> ForTfm(string tfm)
+    /// <summary>The dll the package ships for a TFM. Throws when it was not built (a missing package fails the test, loudly).</summary>
+    public string DllPath(string tfm)
     {
-        var dir = System.IO.Path.Combine(LibraryBin, tfm);
-        var main = System.IO.Path.Combine(dir, "Bugsee.dll");
-        if (!File.Exists(main))
+        var path = System.IO.Path.Combine(Meta("SrcBinRoot"), Name, "bin", Meta("Configuration"), tfm, Name + ".dll");
+        if (!File.Exists(path))
         {
-            throw new FileNotFoundException("not built: " + main);
+            throw new FileNotFoundException("package not built: " + path);
         }
-        var result = new List<ShippedAssembly> { new(tfm, main) };
+        return path;
+    }
+
+    public ShippedAssembly Open(string tfm) => new(tfm, DllPath(tfm));
+
+    /// <summary>The package's own dll plus the binding dlls it carries for that TFM (all of them ship).</summary>
+    public IReadOnlyList<ShippedAssembly> OpenWithBindings(string tfm)
+    {
+        var main = DllPath(tfm);
+        var list = new List<ShippedAssembly> { new(tfm, main) };
         foreach (var name in new[] { "Bugsee.Android.Bindings.dll", "Bugsee.iOS.Bindings.dll" })
         {
-            var p = System.IO.Path.Combine(dir, name);
+            var p = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(main)!, name);
             if (File.Exists(p))
             {
-                result.Add(new ShippedAssembly(tfm, p));
+                list.Add(new ShippedAssembly(tfm, p));
             }
         }
-        return result;
+        return list;
     }
+}
+
+internal static class ShippedPackages
+{
+    private static readonly string[] AllTfms = { "net8.0", "net8.0-android", "net8.0-ios" };
+
+    public static readonly ShippedPackage Library = new(
+        "Bugsee", AllTfms, new[] { "BugseePlugin", "BugseePlugin.Platforms" });
+
+    public static readonly IReadOnlyList<ShippedPackage> All = new[] { Library };
+
+    public static ShippedPackage Get(string name) => All.First(p => p.Name == name);
+
+    public static string NextRoot { get; } =
+        typeof(ShippedPackages).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().First(a => a.Key == "NextRoot").Value!;
 }

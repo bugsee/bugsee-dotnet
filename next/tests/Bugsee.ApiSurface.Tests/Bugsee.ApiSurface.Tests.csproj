@@ -25,7 +25,7 @@
   </ItemGroup>
 
   <PropertyGroup>
-    <ShippedLibraryDir>$(MSBuildThisFileDirectory)../../src/Bugsee/bin/$(Configuration)/</ShippedLibraryDir>
+    <SrcBinRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../src/'))</SrcBinRoot>
   </PropertyGroup>
 
   <Target Name="BuildShippedAssemblies" AfterTargets="ResolveProjectReferences">
@@ -35,8 +35,12 @@
 
   <ItemGroup>
     <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
-      <_Parameter1>ShippedLibraryDir</_Parameter1>
-      <_Parameter2>$([System.IO.Path]::GetFullPath('$(ShippedLibraryDir)'))</_Parameter2>
+      <_Parameter1>SrcBinRoot</_Parameter1>
+      <_Parameter2>$(SrcBinRoot)</_Parameter2>
+    </AssemblyAttribute>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>Configuration</_Parameter1>
+      <_Parameter2>$(Configuration)</_Parameter2>
     </AssemblyAttribute>
     <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
       <_Parameter1>NextRoot</_Parameter1>

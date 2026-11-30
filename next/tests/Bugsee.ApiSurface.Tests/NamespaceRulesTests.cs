@@ -12,13 +12,13 @@ namespace BugseePlugin.ApiSurface.Tests;
 /// </summary>
 public class NamespaceRulesTests
 {
-    public static TheoryData<string> Tfms() => new(ShippedAssemblies.Tfms);
+    public static TheoryData<string> Tfms() => new(ShippedPackages.Library.Tfms);
 
     [Theory]
     [MemberData(nameof(Tfms))]
     public void NoTypeSitsUnderATopLevelBugseeNamespace(string tfm)
     {
-        var offenders = ShippedAssemblies.ForTfm(tfm)
+        var offenders = ShippedPackages.Library.OpenWithBindings(tfm)
             .SelectMany(a => a.Assembly.GetTypes().Select(t => (Assembly: a.Name, Type: t)))
             .Where(x => x.Type.Namespace is { } ns && (ns == "Bugsee" || ns.StartsWith("Bugsee.", StringComparison.Ordinal)))
             .Select(x => $"{x.Assembly}: {x.Type.Namespace}")
