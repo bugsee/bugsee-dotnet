@@ -154,6 +154,7 @@ public class GlueSourceTests
     [InlineData(@"\+\s*\(void\)stop:", @"\[Bugsee stop:")]
     [InlineData(@"\+\s*\(void\)showReportDialogWithSummary:", @"\[Bugsee showReportDialog")]
     [InlineData(@"\+\s*\(void\)deleteCollectedDataIncludingIntermediate:", @"\[Bugsee deleteCollectedDataOnDevice:")]
+    [InlineData(@"\+\s*\(void\)relaunchWithOptions:", @"\[Bugsee relaunchWithOptions:")]
     public void EveryEntryPointThatStartsTheSdkOrTouchesUiKitGoesThroughTheHop(string method, string sdkCall)
     {
         Assert.True(SdkCallIsInsideTheHopBlock(Method(method), sdkCall), "the SDK call must be inside the main-thread hop block");

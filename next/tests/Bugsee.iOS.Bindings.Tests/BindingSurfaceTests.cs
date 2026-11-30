@@ -231,9 +231,10 @@ public class BindingSurfaceTests
         {
             Assert.DoesNotContain(exports, e => e == selector);
         }
-        // Public-layer data calls are not bound on the Bugsee class (the channel carries them).
+        // The wrapper's own submit paths on the Bugsee class stay unbound (the channel carries them). The customer-facing
+        // log:level: and addBreadcrumb: forwards are bound for the facade (FacadeAdditionsTests).
         var bugsee = types.Single(t => t.ObjcName == "Bugsee");
-        Assert.DoesNotContain(bugsee.Members, m => m.Selector.StartsWith("addNetworkEvent") || m.Selector.StartsWith("addBreadcrumb") || m.Selector.StartsWith("log"));
+        Assert.DoesNotContain(bugsee.Members, m => m.Selector.StartsWith("addNetworkEvent") || m.Selector.EndsWith("requiresFiltering:"));
         Assert.DoesNotContain(types.Single(t => t.ObjcName == "BGSBugseeExchangeFactory").Members, m => m.Selector.StartsWith("createNetworkEvent"));
     }
 

@@ -18,6 +18,7 @@ static id<BugseeWrapper> gWrapper;
 static NSMutableArray<NSString *> *gSdkCalls;
 static NSDictionary *gLaunchOptions;
 static BOOL gLaunchOnMain;
+static NSDictionary *gRelaunchOptions;
 static int gSetWrapperCallsAtLaunch = -1;
 static NSObject<BGSWrapperChannel> *gFakeChannel;
 
@@ -38,6 +39,11 @@ static NSObject<BGSWrapperChannel> *gFakeChannel;
     gSetWrapperCallsAtLaunch = gSetWrapperCalls;
     if (started) started(YES);
     return nil;
+}
++ (void)relaunchWithOptions:(BugseeOptions *)o started:(void (^)(BOOL))started {
+    [gSdkCalls addObject:[NSThread isMainThread] ? @"relaunch-main" : @"relaunch-bg"];
+    gRelaunchOptions = o.dictionary;
+    if (started) started(YES);
 }
 + (void)stop:(void (^)(void))c { [gSdkCalls addObject:[NSThread isMainThread] ? @"stop-main" : @"stop-bg"]; if (c) c(); }
 + (void)showReportDialog { [gSdkCalls addObject:[NSThread isMainThread] ? @"dialog-main" : @"dialog-bg"]; }
@@ -215,6 +221,7 @@ int main(void) {
             [BGSNetBridge showReportDialogWithSummary:nil description:nil severity:BugseeSeverityLow labels:nil];
             [BGSNetBridge showReportDialogWithSummary:@"s" description:nil severity:BugseeSeverityLow labels:nil];
             [BGSNetBridge deleteCollectedDataIncludingIntermediate:NO includingBundles:NO completion:nil];
+            [BGSNetBridge relaunchWithOptions:@{@"keep": @2} crashSignals:@(5) started:nil];
             callsAtReturn = gSdkCalls.count;  // main has not run anything yet (it is blocked right here)
             returnedWhileMainBusy = YES;
             dispatch_semaphore_signal(finished);
@@ -225,19 +232,31 @@ int main(void) {
         CHECK(callsAtReturn == 0, "SDK was not entered synchronously from the bridge thread (%lu)", (unsigned long)callsAtReturn);
         CHECK(gSdkCalls.count == 0, "nothing ran on main yet");
         // Now let main run its queue.
-        for (int i = 0; i < 50 && gSdkCalls.count < 5; i++) {
+        for (int i = 0; i < 50 && gSdkCalls.count < 6; i++) {
             [[NSRunLoop mainRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.02]];
         }
-        NSArray *wantCalls = @[@"launch", @"stop-main", @"dialog-main", @"dialog2-main", @"delete-main"];
+        NSArray *wantCalls = @[@"launch", @"stop-main", @"dialog-main", @"dialog2-main", @"delete-main", @"relaunch-main"];
         CHECK([gSdkCalls isEqualToArray:wantCalls], "calls in order, all on main: %s", gSdkCalls.description.UTF8String);
         CHECK(gLaunchOnMain, "launch on main");
         CHECK(gSetWrapperCallsAtLaunch >= 1, "registered before launch");
         CHECK([gLaunchOptions[@"wrapper_info"][@"type"] isEqualToString:@"DOTNET"], "SDK got wrapper_info");
 
+        // relaunch: the same option assembly as launch (wrapper_info, explicit crash signals, caller options), on main
+        CHECK([gRelaunchOptions[@"wrapper_info"][@"type"] isEqualToString:@"DOTNET"], "relaunch carries wrapper_info");
+        CHECK([gRelaunchOptions[@"keep"] isEqual:@2] && [gRelaunchOptions[BugseeOptionCaptureCrashSignals] isEqual:@5], "relaunch keeps caller options and the explicit mask");
+
         // already on main: inline (the SDK call has run before the bridge call returns)
         [gSdkCalls removeAllObjects];
         [BGSNetBridge stop:nil];
         CHECK([gSdkCalls isEqualToArray:@[@"stop-main"]], "inline on main: %s", gSdkCalls.description.UTF8String);
+
+        {
+            [gSdkCalls removeAllObjects];
+            __block int relaunched = -1;
+            [BGSNetBridge relaunchWithOptions:nil crashSignals:nil started:^(BOOL ok) { relaunched = ok; }];
+            CHECK([gSdkCalls isEqualToArray:@[@"relaunch-main"]] && relaunched == 1, "relaunch inline on main, started delivered: %s", gSdkCalls.description.UTF8String);
+            CHECK(gRelaunchOptions[BugseeOptionCaptureCrashSignals] == nil, "relaunch invents no crash mask");
+        }
 
         // empty token never reaches the SDK
         [gSdkCalls removeAllObjects];

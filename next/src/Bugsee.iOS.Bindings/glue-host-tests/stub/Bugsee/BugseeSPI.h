@@ -38,6 +38,7 @@ extern NSString *const BugseeOptionCaptureCrashSignals;
 @interface Bugsee : NSObject
 + (void)setWrapper:(nullable id<BugseeWrapper>)wrapper;
 + (nullable Bugsee *)launchWithToken:(NSString *)appToken options:(nullable BugseeOptions *)options started:(nullable void (^)(BOOL))started;
++ (void)relaunchWithOptions:(nullable BugseeOptions *)options started:(nullable void (^)(BOOL))started;
 + (void)stop:(nullable void (^)(void))completion;
 + (void)showReportDialog;
 + (void)showReportDialogWithSummary:(NSString *)summ description:(NSString *)descr severity:(BugseeSeverityLevel)level labels:(nullable NSArray<NSString *> *)labels;
