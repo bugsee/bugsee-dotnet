@@ -26,8 +26,10 @@ NS_ASSUME_NONNULL_BEGIN
 /// time. Must not block and must not call back into Bugsee and wait for the result.
 - (void)lifecycleEvent:(NSString *)name data:(nullable id)data;
 
-/// A data request (the only type today is "vh"). Called on the main thread. `reply` may be called
-/// from any thread, once; further calls are ignored. Do NOT block the main thread waiting for the
+/// A data request (the only type today is "vh"). Called on the main thread (the glue hops there
+/// asynchronously when the SDK asks from another thread). `reply` may be called from any thread,
+/// once; further calls are ignored. If it is not called (and the method does not throw) within
+/// 450 ms the glue replies nil itself; the SDK's own budget is 500 ms. Do NOT block the main thread waiting for the
 /// managed runtime.
 - (void)requestDataWithType:(NSString *)dataType reply:(void (^)(NSString *_Nullable data))reply;
 

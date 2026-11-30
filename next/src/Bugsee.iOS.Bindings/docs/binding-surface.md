@@ -46,7 +46,7 @@ glue), because the SDK's `BGSLifecycleEvent*` are `static` constants in a header
 | `BGSNetStartedHandler` | `started` of the launch helper |
 | `BGSNetCompletionHandler` | `stop` and `uploadReport` completions |
 | `BGSNetDeleteHandler` | `deleteCollectedData` completion |
-| `BGSNetDataReplyHandler` | reply of a `vh` data request (the glue guarantees once-only) |
+| `BGSNetDataReplyHandler` | reply of a `vh` data request (the glue guarantees once-only; the request reaches the delegate on the main thread and is answered nil after 450 ms if the delegate stays silent) |
 | `BGSNetReportDoneHandler` | completion of a report hook (the glue guarantees once-only) |
 | `BugseeLogFilter` | the user log filter |
 | `BugseeLogFilterDecision` | its decision block |

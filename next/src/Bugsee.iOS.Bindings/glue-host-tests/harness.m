@@ -58,13 +58,18 @@ static NSObject<BGSWrapperChannel> *gFakeChannel;
 @property(nonatomic) BOOL throwInRequest;
 @property(nonatomic) BOOL throwInSecure;
 @property(nonatomic) BOOL replyTwice;
+@property(nonatomic) BOOL neverReply;
+@property(nonatomic) NSMutableArray *requestOnMain;
+@property(nonatomic, copy) void (^lateReply)(NSString *);
 @property(nonatomic, strong) id secureAnswer;
 @end
 @implementation Delegate
-- (instancetype)init { if ((self = [super init])) _events = [NSMutableArray array]; return self; }
+- (instancetype)init { if ((self = [super init])) _events = [NSMutableArray array]; _requestOnMain = [NSMutableArray array]; return self; }
 - (void)lifecycleEvent:(NSString *)name data:(id)data { [self.events addObject:name]; }
 - (void)requestDataWithType:(NSString *)t reply:(void (^)(NSString *))reply {
+    @synchronized (self) { [self.requestOnMain addObject:@([NSThread isMainThread])]; }
     if (self.throwInRequest) @throw [NSException exceptionWithName:@"X" reason:@"secret" userInfo:nil];
+    if (self.neverReply) { self.lateReply = reply; return; }
     reply(@"first"); if (self.replyTwice) reply(@"second");
 }
 - (NSData *)secureRectanglesForDisplay:(NSInteger)d {
@@ -123,6 +128,46 @@ int main(void) {
         [W() requestDataWithType:@"vh" callback:cb];
         CHECK(cb.results.count == 1 && cb.results[0] == [NSNull null], "no delegate -> nil once");
         d.throwInRequest = NO; d.replyTwice = NO; [BGSNetBridge setDelegate:d];
+
+        // 3b. the delegate runs on MAIN even when the SDK asks from another thread, without blocking that thread
+        {
+            d.neverReply = NO; [d.requestOnMain removeAllObjects];
+            Callback *bg = [Callback new];
+            dispatch_semaphore_t asked = dispatch_semaphore_create(0);
+            __block NSUInteger delegateRunsAtReturn = 99;
+            dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+                [W() requestDataWithType:@"vh" callback:bg];
+                @synchronized (d) { delegateRunsAtReturn = d.requestOnMain.count; }
+                dispatch_semaphore_signal(asked);
+            });
+            // main is blocked here, not servicing its queue: a synchronous hop would deadlock
+            CHECK(dispatch_semaphore_wait(asked, dispatch_time(DISPATCH_TIME_NOW, 5 * NSEC_PER_SEC)) == 0, "bg request returned without main");
+            CHECK(delegateRunsAtReturn == 0, "delegate not run on the asking thread (%lu)", (unsigned long)delegateRunsAtReturn);
+            for (int i = 0; i < 50 && bg.results.count < 1; i++) {
+                [[NSRunLoop mainRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.02]];
+            }
+            CHECK(d.requestOnMain.count == 1 && [d.requestOnMain[0] boolValue], "delegate ran on main: %s", d.requestOnMain.description.UTF8String);
+            CHECK(bg.results.count == 1 && [bg.results[0] isEqual:@"first"], "reply delivered once");
+        }
+
+        // 3c. watchdog: a delegate that neither replies nor throws gets nil within the bound; a late reply is ignored
+        {
+            d.neverReply = YES;
+            Callback *wd = [Callback new];
+            NSDate *t0 = [NSDate date];
+            [W() requestDataWithType:@"vh" callback:wd];
+            CHECK(wd.results.count == 0, "not answered immediately");
+            while (wd.results.count < 1 && [[NSDate date] timeIntervalSinceDate:t0] < 3) {
+                [[NSRunLoop mainRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.02]];
+            }
+            NSTimeInterval took = [[NSDate date] timeIntervalSinceDate:t0];
+            CHECK(wd.results.count == 1 && wd.results[0] == [NSNull null], "watchdog replied nil once");
+            CHECK(took >= 0.4 && took < 0.5, "watchdog bound ~450ms, took %.3f", took);
+            if (d.lateReply) d.lateReply(@"late");
+            [[NSRunLoop mainRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.1]];
+            CHECK(wd.results.count == 1, "late reply ignored");
+            d.neverReply = NO;
+        }
 
         // 4. report hooks: completion exactly once; terminating is not forwarded; throwing still completes
         __block int done = 0;

@@ -31,6 +31,13 @@ static void BGSNetRunOnMain(dispatch_block_t block) {
     }
 }
 
+#pragma mark - Data request budget
+
+// How long the glue waits for the managed side before answering nil. Below the SDK's own 500 ms
+// budget for the request (BGSManagedHierarchyTimeoutMs, BGSCaptureDataProviderViewHierarchy.m),
+// which starts when -requestDataWithType:callback: returns. Pinned by a binding test.
+static const int64_t kBGSNetDataRequestWatchdogMs = 450;
+
 #pragma mark - Call-once guard
 
 @interface BGSNetOnce : NSObject {
@@ -125,11 +132,23 @@ static BGSCallback BGSNetOnceCallback(BGSCallback callback) {
         reply(nil);
         return;
     }
-    @try {
-        [delegate requestDataWithType:dataType reply:reply];
-    } @catch (NSException *exception) {
+    // Watchdog: if the delegate neither replies nor throws, answer nil. The SDK gives the request
+    // 500 ms from when this method returns (BGSManagedHierarchyTimeoutMs) and settles it itself,
+    // so this only releases the glue's side of the exchange a little earlier than the SDK's own
+    // timer; the once-guard makes whichever comes second a no-op. Not blocking: a timer on a
+    // global queue, never the main queue (a hung main thread must not hold it).
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, kBGSNetDataRequestWatchdogMs * (int64_t)NSEC_PER_MSEC),
+                   dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
         reply(nil);
-    }
+    });
+    // Delivered on the main thread, as the header promises: the only request ("vh") walks UIKit.
+    BGSNetRunOnMain(^{
+        @try {
+            [delegate requestDataWithType:dataType reply:reply];
+        } @catch (NSException *exception) {
+            reply(nil);
+        }
+    });
 }
 
 #pragma mark Secure rectangles

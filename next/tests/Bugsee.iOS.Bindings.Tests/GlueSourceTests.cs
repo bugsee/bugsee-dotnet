@@ -152,11 +152,27 @@ public class GlueSourceTests
     [InlineData(@"\+\s*\(void\)deleteCollectedDataIncludingIntermediate:", @"\[Bugsee deleteCollectedDataOnDevice:")]
     public void EveryEntryPointThatStartsTheSdkOrTouchesUiKitGoesThroughTheHop(string method, string sdkCall)
     {
-        var body = Method(method);
-        var hop = body.IndexOf("BGSNetRunOnMain(^{", StringComparison.Ordinal);
-        var call = Regex.Match(body, sdkCall);
-        Assert.True(hop >= 0, "no main-thread hop");
-        Assert.True(call.Success && call.Index > hop, "the SDK call must be inside the hop");
+        Assert.True(SdkCallIsInsideTheHopBlock(Method(method), sdkCall), "the SDK call must be inside the main-thread hop block");
+    }
+
+    /// <summary>True when the first BGSNetRunOnMain(^{ ... }) block of <paramref name="body"/> contains the call.</summary>
+    private static bool SdkCallIsInsideTheHopBlock(string body, string sdkCall)
+    {
+        if (!Regex.IsMatch(body, @"BGSNetRunOnMain\(\^"))
+        {
+            return false;
+        }
+        return Regex.IsMatch(ObjcSource.Body(body, @"BGSNetRunOnMain\(\^"), sdkCall);
+    }
+
+    [Fact]
+    public void TheHopBlockCheckRejectsACallThatFollowsTheBlock()
+    {
+        const string good = "BGSNetRunOnMain(^{ [Bugsee stop:c]; });";
+        const string after = "BGSNetRunOnMain(^{ prepare(); });\n[Bugsee stop:c];";
+        Assert.True(SdkCallIsInsideTheHopBlock(good, @"\[Bugsee stop:"));
+        Assert.False(SdkCallIsInsideTheHopBlock(after, @"\[Bugsee stop:"));
+        Assert.False(SdkCallIsInsideTheHopBlock("[Bugsee stop:c];", @"\[Bugsee stop:"));
     }
 
     [Fact]
@@ -194,7 +210,8 @@ public class GlueSourceTests
         Assert.Contains("BGSNetOnceCallback(completion)", forward);
         Assert.Matches(@"if \(terminating \|\| !\[delegate respondsToSelector:selector\]\) \{\s*done\(\);\s*return;", forward);
         Assert.Matches(@"@catch \(NSException \*exception\) \{\s*done\(\);", forward);
-        Assert.Contains("atomic_exchange", ObjcSource.Body(Bridge(), @"static BOOL BGSNetClaim\(BGSNetOnce \*once\)").Replace("(&once->_fired, 1)", "atomic_exchange"));
+        // The claim is one atomic exchange of the flag to 1, true only if it was 0 (the original body, unmodified).
+        Assert.Matches(@"^\s*return atomic_exchange\(&once->_fired, 1\) == 0;\s*$", ObjcSource.Body(Bridge(), @"static BOOL BGSNetClaim\(BGSNetOnce \*once\)"));
     }
 
     [Fact]
@@ -204,6 +221,18 @@ public class GlueSourceTests
         Assert.Contains("BGSNetClaim(once)", body);
         Assert.Matches(@"if \(!\[delegate respondsToSelector:@selector\(requestDataWithType:reply:\)\]\) \{\s*reply\(nil\);", body);
         Assert.Matches(@"@catch \(NSException \*exception\) \{\s*reply\(nil\);", body);
+    }
+
+    [Fact]
+    public void DataRequestsReachTheDelegateOnMainAndAreBoundedByAWatchdogBelowTheSdkBudget()
+    {
+        var body = Method(@"-\s*\(void\)requestDataWithType:");
+        Assert.True(SdkCallIsInsideTheHopBlock(body, @"\[delegate requestDataWithType:dataType reply:reply\]"), "delegate call outside the main hop");
+        Assert.Matches(@"dispatch_after\([^;]*dispatch_get_global_queue\([^;]*\^\{\s*reply\(nil\);", body);
+        var watchdog = int.Parse(Regex.Match(Bridge(), @"kBGSNetDataRequestWatchdogMs = (\d+);").Groups[1].Value);
+        using var fixture = ApiModel.Fixture();
+        var sdkBudget = fixture.RootElement.GetProperty("dataRequestTimeoutMs").GetInt32();
+        Assert.InRange(watchdog, 1, sdkBudget - 1);
     }
 
     [Fact]
