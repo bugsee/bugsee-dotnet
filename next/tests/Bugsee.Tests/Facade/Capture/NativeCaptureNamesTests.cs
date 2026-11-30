@@ -50,6 +50,36 @@ public class NativeCaptureNamesTests
         => Assert.Equal(expected, NativeCaptureNames.ToAndroidBodyReason(managed));
 
     [Theory]
+    [InlineData("size_too_large", "SizeTooLarge")]
+    [InlineData("unsupported_content_type", "UnsupportedContentType")]
+    [InlineData("no_content_type", "NoContentType")]
+    [InlineData("cant_read_data", "CantReadData")]
+    [InlineData("SizeTooLarge", null)]
+    [InlineData("none", null)]
+    [InlineData("", null)]
+    [InlineData(null, null)]
+    public void IosBodyReasonsBecomeManagedNamesAndUnknownOnesAreNotInvented(string? native, string? expected)
+        => Assert.Equal(expected, NativeCaptureNames.IosBodyReason(native));
+
+    [Theory]
+    [InlineData("SizeTooLarge", "size_too_large")]
+    [InlineData("UnsupportedContentType", "unsupported_content_type")]
+    [InlineData("NoContentType", "no_content_type")]
+    [InlineData("CantReadData", "cant_read_data")]
+    [InlineData("Nonsense", null)]
+    [InlineData(null, null)]
+    public void ManagedBodyReasonsBecomeIosSpelling(string? managed, string? expected)
+        => Assert.Equal(expected, NativeCaptureNames.ToIosBodyReason(managed));
+
+    [Theory]
+    [InlineData("size_too_large")]
+    [InlineData("unsupported_content_type")]
+    [InlineData("no_content_type")]
+    [InlineData("cant_read_data")]
+    public void IosBodyReasonRoundTrips(string native)
+        => Assert.Equal(native, NativeCaptureNames.ToIosBodyReason(NativeCaptureNames.IosBodyReason(native)));
+
+    [Theory]
     [InlineData(null, 102400)]
     [InlineData(0, 0)]
     [InlineData(4096, 4096)]

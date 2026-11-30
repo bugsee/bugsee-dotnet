@@ -51,6 +51,18 @@ public class NativeNetworkGlueTests
         return o;
     }
 
+    [Theory]
+    [InlineData("size_too_large")]
+    [InlineData("unsupported_content_type")]
+    [InlineData("no_content_type")]
+    [InlineData("cant_read_data")]
+    public void AnIdentityFilterWritesNothingBackForAnIosNoBodyReason(string native)
+    {
+        var e = new Entry { NoBodyReasonName = NativeCaptureNames.IosBodyReason(native) };
+        Run(e, (r, d) => d(r));
+        Assert.Empty(e.Calls);
+    }
+
     [Fact]
     public void TheFilterSeesEveryFieldOfTheNativeEvent()
     {
