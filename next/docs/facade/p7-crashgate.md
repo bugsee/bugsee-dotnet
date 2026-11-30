@@ -1,0 +1,212 @@
+# P7: the native crash gate
+
+Owner: P7. Scope: stop a managed `NullReferenceException` / `DivideByZeroException` (the runtime's own handling of a
+SIGSEGV / SIGBUS / SIGFPE) from being reported as a **native crash** while real native crashes are still reported,
+**without changing the native Bugsee SDKs**. Evidence: `research/crash-competitors.md` and `research/crash-dotnet-repos.md`
+(read in full; every claim below cites them as [C] and [R] with their own V/I/U marks). Nothing here has run on a device or an
+emulator: see "Verification status" for exactly what ran where.
+
+## 1. The problem in one paragraph
+
+Mono and CoreCLR generate code that faults on a null dereference and rely on their own signal handler to turn the fault into a
+managed exception [R 1, 2]. The Bugsee native SDK installs its handler when it launches, which is after the runtime started,
+so it is **on top**: it sees the fault first, reports a "native crash" and then chains to the runtime, which turns it into a
+managed exception the app handles. One caught NRE becomes one false crash report. The SDK's mask for the .NET wrapper
+therefore leaves SEGV and BUS out today (`CrashSignalMask.DefaultForDotNet`), which also loses every genuine native
+SEGV/BUS (JNI, P/Invoke, GC or runtime bugs; [R 10.2.5]).
+
+## 2. What the evidence says, and the decision
+
+| Option | Who | Verdict for Bugsee |
+|---|---|---|
+| Do nothing and document | Bugsnag, Firebase, Embrace [C 2] | Rejected: false crashes. |
+| Drop SEGV from the mask / suppress in a filter | Raygun `hijackSignals`, Sentry `SuppressSegfaults` [C 3.3] | Rejected as the answer; it is our **current default** and the gap this module closes. Hides real native SEGV. |
+| Install before the runtime (preload) | Sentry on CoreCLR and iOS [C 3.2, 3.4] | Needs the native SDK to expose "install early, no-op until init". We may not change the SDKs. Rejected for now (`Preload` maps to Off, section 5). |
+| Remove and reinstall runtime handlers | App Center, Mono < 4.8 [C 7] | The API is gone in .NET 6+ [R 3.3]. |
+| **Gate on top of the SDK: forward to the runtime first, recovery check, then the SDK** | Datadog (predicate) + Sentry `CHAIN_AT_START` (recovery check, raw mask) [C 3.2, 4] | **Chosen.** Needs no SDK change: the gate is one more handler installed after the SDK launched. |
+
+The gate takes Datadog's *predicate* (forward first only when the fault could be a managed null reference or division, so
+every other fault, and every SIGABRT, goes straight to the SDK exactly as today) and Sentry's *recovery check* (compare PC and
+SP before and after the runtime handler; a change means the runtime converted the fault) [C 3.2, 4]. Datadog's `dlsym` on
+`mono_jit_info_table_find` is not used: it needs Mono symbols exported from the handler's library [C 4 caveats, U] and does not
+exist on CoreCLR. Our predicate is cheaper and runtime independent (below); a false positive of the predicate only costs one
+extra call into the runtime, never a wrong report, because the recovery check still decides.
+
+## 3. Can the bindings carry native code? Android: yes, but we do not use JNI
+
+Checked in this worktree:
+
+* The NDK is installed on the build machine (`~/Library/Android/sdk/ndk/{26.1,27.0,27.1,28.2}`); `clang` targets all four
+  Android ABIs, so native code in the bindings is possible.
+* `Bugsee.Android.Bindings.csproj` builds its Java glue with `javac` into an AAR (`_BugseeBuildWrapperAar`) and has **no** native
+  step. P1 owns that file and it is not edited here (request 1 in `p7-crashgate-requests.md`).
+
+Decision, the smallest design that works: **a plain C shared library `libbugseecrashgate.so` with a C ABI (no JNI, no Java)**,
+called from managed code by P/Invoke (`Internal/Crash/CrashGateInterop.cs`). Reasons: the library needs nothing from the JVM
+(it calls `sigaction`), so there is no Java class to bind, no `Metadata.xml` change and no ProGuard rule; the same C file builds
+on a Mac host for the child-process harness; managed code decides everything else. The library is shipped per ABI as
+`AndroidNativeLibrary` items (request 1). **If the library is absent** (not packaged, wrong ABI) the P/Invoke throws
+`DllNotFoundException`, the controller catches it and the gate is simply not installed: behaviour is exactly the old one
+(SEGV/BUS stay out of the mask because the mask policy only adds them when the gate reports Active, section 7).
+The managed/Java-visible fallback, with no native code at all, is the mask the SDK already honours
+(`capture.crash-signals`); that is the status quo and is the documented fallback when the gate is Off.
+
+iOS: `src/Bugsee.iOS.Bindings/crashgate/` holds an Objective-C class `BGSCrashGate` over the same C core, compiled like the
+existing glue (`xcrun clang`, `-fobjc-arc`); the core file is shared, not copied (the iOS build script includes it by relative
+path, a test keeps both in step). It is compile-checked and harness-run on the Mac host only; see section 8 for why the plan
+keeps it Off.
+
+## 3a. Algorithm (native core, `bgcg_core.c`)
+
+Two entry points that managed code calls around SDK launch:
+
+1. `bgcg_snapshot()` **before** the native SDK launches: records the current `sigaction` of SIGSEGV, SIGBUS, SIGFPE. At that
+   point the handler is the runtime's (Mono or CoreCLR registered at process start; on Android behind ART's libsigchain, which
+   is why we only ever use `sigaction`, never raw `rt_sigaction`). Returns the mask of signals that have a real handler
+   (`SIG_DFL`/`SIG_IGN` leave nothing to forward to, so those signals are not gated).
+2. `bgcg_install(signals, blockMode, nullAreaLimit)` **after** launch: records the current action as the SDK's, installs the
+   gate handler for each requested signal whose current action differs from the snapshot (equal means the SDK did not take the
+   signal, so there is nothing to gate). Flags `SA_SIGINFO | SA_ONSTACK`; **no `sigaltstack` call at all** (we respect the
+   thread's existing alternate stack and never allocate or free one; [C 3.1, 9.5]).
+
+The gate handler `gate(sig, info, ucontext)`:
+
+```
+if !may_recover(sig, info, ip): call SDK handler; return            # SIGABRT is never gated: not in the mask
+record ip0, sp0
+if blockMode == RawSyscall: block sig with raw rt_sigprocmask       # Android only
+call runtime handler(sig, info, ucontext)                            # may return (Mono) or not (CoreCLR) 
+if ip != ip0 or sp != sp0: [restore mask] return                    # runtime converted it to a managed exception
+else (not recovered): if RawSyscall: reinstall gate, consume the pending signal with rt_sigtimedwait, restore mask
+call SDK handler (it reports, then chains to the runtime again as it always did); a second entry restores SIG_DFL and returns
+```
+
+Why each element (all from the evidence):
+
+* **Predicate** `may_recover`: SIGSEGV/SIGBUS only when the fault address is inside the null area (`< nullAreaLimit`, default
+  64 KiB: Mono's implicit null check is the first page, CoreCLR and NativeAOT may use more) and not equal to the PC (a jump to
+  address 0 is not a null read) [C 4 step 2, R 2.1, 5]; SIGFPE only on x86/x64 and only for `FPE_INTDIV`/`FPE_INTOVF`, because
+  arm64 divides by zero without a signal and the JIT emits an explicit check [R 6]. Everything else, including a raised
+  SIGFPE (`SI_USER`), goes to the SDK unchanged.
+* **Never chain SIGABRT first** (Sentry [C 3.2]): chaining to `SIG_DFL` re-raises and loops, and SIGABRT carries unhandled
+  managed exceptions and runtime asserts [R 3.5]. The C core rejects any bit other than SEGV/BUS/FPE.
+* **Raw `rt_sigprocmask` on Android** (API >= 26): libsigchain silently drops `sigprocmask` requests made outside its own
+  handlers [C 3.1, R 3.1]; Sentry uses the raw syscall for exactly this. The block makes debuggerd's re-send of the signal
+  (which Mono's chaining triggers on a non-recoverable fault) stay pending instead of killing the process before we report.
+* **API < 26: no gate** (old debuggerd SIGKILLs the process after the chained handler runs) [C 3.2]; the plan is Off and the
+  order is the old default.
+* **Recovery check by PC/SP** [C 3.2, 4]; the runtime handler may not return at all (CoreCLR restores the context itself), which
+  is equivalent to the old flow because we call it with the same arguments the kernel would have.
+* **Loop guard**: after the gate handed a fault to the SDK once, a second entry for the same signal restores `SIG_DFL` and
+  returns (the fault re-executes into the default action) instead of cycling.
+* **Not gated** and why: see the strategy table.
+
+## 4. Runtime detection (managed, `CrashRuntimeDetector`)
+
+Mono: `Type.GetType("Mono.RuntimeStructs") != null` (the probe Sentry uses [C 3.3]). CoreCLR and NativeAOT: not Mono and
+`RuntimeFeature.IsDynamicCodeSupported` (CoreCLR true, NativeAOT false); anything uncertain is `Unknown`, which is Off. The version
+used for the Mono version gate is `Environment.Version` (the runtime version, 8.0.x / 9.0.x / 10.0.x).
+
+## 5. Strategy selection (pure code: `CrashGatePlanner`)
+
+Input is the `CrashHandlerStrategy` value P2 stores (`Default=0, ChainAtStart=1, Preload=2, Auto=3`, the names Sentry uses;
+P2's enum `BugseeCrashHandlerStrategy`, inert today) plus platform, runtime, runtime version, API level, architecture, the
+SDK's mask. First matching row wins:
+
+| # | Condition | Plan | Reason | Evidence |
+|---|---|---|---|---|
+| 1 | strategy `Default` | Off | `StrategyDefault` | today's order; the inert default of P2 |
+| 2 | strategy `Preload` | Off | `PreloadUnsupported` | needs the native SDK to install before the runtime [C 10.1]; we may not change it |
+| 3 | platform neither Android nor Apple | Off | `UnsupportedPlatform` | |
+| 4 | runtime `Unknown` | Off | `UnknownRuntime` | never guess |
+| 5 | runtime CoreCLR or NativeAOT | Off | `RuntimeNotSupported` | Sentry never applies chain-at-start to CoreCLR (it preloads) [C 3.3, 10.3]; NativeAOT does not install SIGBUS [R 5]; unverified |
+| 6 | Mono and runtime version in 10.0.0 to 10.0.3 | Off | `RuntimeVersionBroken` | `dotnet/runtime#123346`: async stack walk assertion when Mono handles a native crash [C 3.3, R 2.6] |
+| 7 | Android and API level < 26 | Off | `ApiLevelTooLow` | debuggerd SIGKILL [C 3.2] |
+| 8 | Apple and not `AppleGateEnabled` (evidence constant, false) | Off | `AppleUnverified` | section 8 |
+| 9 | SDK mask has none of SEGV, BUS, FPE | Off | `NoGatedSignals` | nothing to gate |
+| 10 | otherwise (`ChainAtStart` or `Auto`) | **Active**: gated = (SDK mask AND {SEGV, BUS, FPE}), FPE dropped off x86/x64; block mode `RawSyscall` on Android, `None` on Apple | `Active` | |
+
+`ChainAtStart` and `Auto` currently behave the same (Auto reserved for "pick the best as evidence grows").
+
+## 6. The hook P2 consumes (exact names; no P2 file is edited)
+
+All in `namespace BugseePlugin.Internal.Crash`, under `src/Bugsee/Internal/Crash/`:
+
+```csharp
+// 1. When P2 assembles the launch options (before the native launch):
+CrashGatePlan plan = CrashGateHook.Resolve(
+    int requestedStrategy,          // (int)options.CrashHandlerStrategy: Default=0 ChainAtStart=1 Preload=2 Auto=3
+    CrashGatePlatform platform,     // Android | Apple
+    int apiLevel,                   // Android SdkInt, 0 on Apple
+    CrashSignals? explicitMask);    // the embedder's mask, or null = use the policy default
+// plan.EffectiveMask  -> pass as capture.crash-signals (policy default unless explicitMask was given)
+
+// 2. Immediately BEFORE the native SDK launches:
+CrashGateController controller = CrashGateController.Create(plan);     // uses the P/Invoke seam
+controller.BeforeLaunch();           // bgcg_snapshot; never throws
+// 3. Immediately AFTER the native launch call returned:
+controller.AfterLaunch();            // bgcg_install; never throws; controller.Installed tells the result
+```
+
+`CrashGateHook.Resolve` reads the runtime, version and architecture itself (`CrashRuntimeDetector`, `Environment.Version`,
+`RuntimeInformation.ProcessArchitecture`); the overload taking explicit values is what the tests use. A controller whose
+`BeforeLaunch` was not called installs nothing. Both calls are synchronous and inline (design rule S3: nothing is posted).
+P2 stays inert until it wires these three lines; the request is in `p7-crashgate-requests.md`.
+
+## 7. Recommended `CrashSignalMask` default as a function of strategy (pure code: `CrashGateMaskPolicy`)
+
+`CrashSignalMask.DefaultForDotNet(arch)` (P2 file, unchanged) is the **gate-off** default: SIGABRT | SIGILL | SIGTRAP, plus
+SIGFPE on arm (P2's pinned decision: arm64 division by zero never signals, [R 6]). The policy adds to it only when the plan is
+Active **and** the gate is device verified:
+
+| Plan | Device-verified gate | x86 / x64 | arm / arm64 |
+|---|---|---|---|
+| not Active (any reason) | any | ABRT\|ILL\|TRAP | ABRT\|ILL\|TRAP\|FPE |
+| Active | no (`CrashGateEvidence.DeviceVerified` is `false`) | ABRT\|ILL\|TRAP | ABRT\|ILL\|TRAP\|FPE |
+| Active | yes | ABRT\|ILL\|TRAP\|SEGV\|BUS\|FPE | ABRT\|ILL\|TRAP\|SEGV\|BUS\|FPE |
+
+So the shipped default stays what it is until someone flips `CrashGateEvidence.DeviceVerified` after the device matrix in
+section 9 passed. An explicit embedder mask always wins and is validated by `CrashSignalMask.ToOptionValue`; an explicit mask
+containing SEGV/BUS with the gate Off is the embedder's informed choice (documented trade-off, unchanged).
+
+## 8. Apple notes (not verified, plan Off)
+
+* Mono on iOS (net8/net9) installs BSD handlers and also takes `EXC_MASK_BAD_ACCESS | EXC_MASK_ARITHMETIC` at task level
+  (`mini-darwin.c:68-93`) [R 2.6, 7]; CoreCLR and NativeAOT on Apple use Mach exceptions, so a managed NRE never becomes a
+  SIGSEGV there and a BSD-signal gate has nothing to do [R 4]. A Bugsee **Mach** handler would see `EXC_BAD_ACCESS` for every
+  managed NRE before any BSD gate could act; Sentry disables the Mach bad-access/arithmetic monitors for exactly this
+  [C 3.4]. The recommendation for the iOS option `CrashHandlerType` under a managed runtime is therefore BSD only (the SDK's own
+  DOTNET default leaves SEGV/BUS out too). This is documentation, not code, because the Mach monitor lives in the SDK.
+* Mono's non-recoverable chaining on Apple ends in `SIG_DFL` plus `raise`; macOS has no `sigtimedwait`, so the Android
+  "consume the pending signal" step does not exist there. A gate that forwards first on Apple could therefore kill the process
+  before the SDK reported a genuine native null dereference. Datadog avoids this with a managed-PC check through Mono symbols
+  [C 4], which is not available to us on iOS. Until that is solved and device verified (sentry-dotnet#5493 shows physical
+  devices on iOS 26.3+ behaving differently from the simulator [C 3.5]) the planner refuses Apple (row 8).
+* `sigaltstack`: untouched on Apple too. Unhandled managed exception on iOS ends in the host's `abort()`; that duplicate
+  (`xamarin_unhandled_exception_handler`) is P5's, not a SEGV problem [C 9.4].
+
+## 9. Verification status (honest)
+
+Ran on this Mac (host): the managed unit tests; the C harness (`scripts/test-crashgate-host.sh`) compiled with Apple clang
+and run with **real signals in forked child processes** (a fake "runtime" handler recovers by moving the PC; a fake that does
+not; a native-looking fault; real altstack kept; the raw-syscall path is Linux only and is covered in the Linux container
+run recorded below, if Docker was available); NDK cross-compile of the C core for the four ABIs (compile and link only);
+`xcrun clang` compile of the iOS glue. **Not verified on any device or emulator**: Mono's real handler returning with a changed
+context on arm64/x86_64 Android; libsigchain interaction; debuggerd re-send while blocked; API 26 to 35 behaviour; the
+`AndroidNativeLibrary` packaging; MAUI app with caught NRE producing no crash report and a real `kill -11`/native null
+dereference still producing one (plan 5.5 device scenarios D-A, "NRE handled", "NRE unhandled", "native SEGV from P/Invoke",
+"divide by zero"); everything on iOS. `CrashGateEvidence.DeviceVerified` therefore stays `false`.
+
+Device matrix that flips it (for V): android-arm64 and x86_64 emulator x Debug/Release x Mono (net8, net9) x API 26, 33, 35:
+caught NRE -> no crash on relaunch; native `*(int*)0 = 1` from a P/Invoke -> one crash; native `*(int*)0x100000 = 1` -> one
+crash; `abort()` -> one crash; x86_64 divide by zero -> no crash.
+
+## 10. Files
+
+| Path | What |
+|---|---|
+| `src/Bugsee/Internal/Crash/**` | pure decision code, the seam, the controller, the interop, the evidence constants |
+| `src/Bugsee.Android.Bindings/crashgate/native/` | `bgcg.h`, `bgcg_core.c` (the only signal code), `tests/harness.c`, `scripts/*.sh` |
+| `src/Bugsee.iOS.Bindings/crashgate/` | `BGSCrashGate.{h,m}`, `scripts/build-crashgate.sh` (compile check) |
+| `tests/Bugsee.Tests/Crash/**` | host unit tests, docs test, the test that runs the C harness |
+| `docs/facade/p7-crashgate-requests.md` | everything that needs another module's file |
