@@ -149,35 +149,38 @@ Pins: core 7.1.0 (SPM binary, SHA-256 pinned in `native.json`), feedback 7.1.0 (
 | P2 | A5 relaunch | `BGSNetBridge` | `relaunchWithOptions:crashSignals:started:` | `BGSNetBridge.Relaunch(options, crashSignals, started)` (optional: plan default is managed stop + launch) | 1 |
 | P3 | C1 event | `Bugsee` | `event:params:` | `BugseeNative.Event(string, NSDictionary?)` | 1 |
 | P3 | C2 trace | `Bugsee` | `trace:value:` | `BugseeNative.Trace(string, NSObject)` | 1 |
-| P3 | C5 notify | `Bugsee` | `notifyWithTitle:` | `BugseeNative.`Notify(title)` | 1 |
-| P3 | C5 notify | `Bugsee` | `notifyWithTitle:body:` | `BugseeNative.`Notify(title, body)` | 1 |
-| P3 | C5 notify | `Bugsee` | `notifyWithTitle:body:severity:` | `BugseeNative.`Notify(title, body, severity)` | 1 |
-| P3 | C5 notify | `Bugsee` | `notifyWithTitle:body:severity:fields:` | `BugseeNative.`Notify(title, body, severity, fields)` | 1 |
-| P3 | C5 notify | `Bugsee` | `notifyWithTitle:body:severity:fields:urgent:` | `BugseeNative.`Notify(title, body, severity, fields, urgent)` | 1 |
+| P3 | C5 notify | `Bugsee` | `notifyWithTitle:` | `BugseeNative.Notify(title)` | 1 |
+| P3 | C5 notify | `Bugsee` | `notifyWithTitle:body:` | `BugseeNative.Notify(title, body)` | 1 |
+| P3 | C5 notify | `Bugsee` | `notifyWithTitle:body:severity:` | `BugseeNative.Notify(title, body, severity)` | 1 |
+| P3 | C5 notify | `Bugsee` | `notifyWithTitle:body:severity:fields:` | `BugseeNative.Notify(title, body, severity, fields)` | 1 |
+| P3 | C5 notify | `Bugsee` | `notifyWithTitle:body:severity:fields:urgent:` | `BugseeNative.Notify(title, body, severity, fields, urgent)` | 1 |
 | P3 | C3 app log | `Bugsee` | `log:level:` | `BugseeNative.Log(string, BugseeLogLevel)` (the app's own line; not `log:level:requiresFiltering:`) | 1 |
-| P3 | C4 breadcrumb | `Bugsee` | `addBreadcrumb:` | `BugseeNative.AddBreadcrumb(BGSBreadcrumb?)` (build with `GetExchangeFactory()`) | 1 |
+| P3 | C4 breadcrumb | `Bugsee` | `addBreadcrumb:` | `BugseeNative.AddBreadcrumb(IBGSBreadcrumb?)` (build with `GetExchangeFactory()` then `CreateBreadcrumb(...)`, both below; the types are the protocol interfaces) | 1 |
+| P3 | C4 breadcrumb | `Bugsee` | `getExchangeFactory` | `BugseeNative.GetExchangeFactory()` (`IBGSBugseeExchangeFactory`) | 1 |
+| P3 | C4 breadcrumb | `BGSBugseeExchangeFactory` | `createBreadcrumb` | `IBGSBugseeExchangeFactory.CreateBreadcrumb()` (`IBGSBreadcrumb`; the SDK stamps it) | 1 |
+| P3 | C4 breadcrumb | `BGSBugseeExchangeFactory` | `createBreadcrumbWithTimestamp:category:level:message:type:data:` | `IBGSBugseeExchangeFactory.CreateBreadcrumb(double, string, nint, string, string, NSDictionary<NSString, NSObject>?)` (`IBGSBreadcrumb`) | 1 |
 | P3 | K1 blackout | `Bugsee` | `startBlackout` | `BugseeNative.StartBlackout()` | 1 |
 | P3 | K1 blackout | `Bugsee` | `endBlackout` | `BugseeNative.EndBlackout()` | 1 |
 | P3 | K1 blackout | `Bugsee` | `isBlackout` | `BugseeNative.IsBlackout()` | 1 |
-| P3 | J1 spans | `Bugsee` | `startTransactionWithName:operation:` | `BugseeNative.StartTransaction(name, operation)` (`BGSTransaction`) | 2 |
-| P3 | J1 spans | `Bugsee` | `startTransactionWithName:operation:attributes:` | `BugseeNative.StartTransaction(name, operation, attributes)` | 2 |
-| P3 | J1 spans | `Bugsee` | `startSpanWithOperation:description:` | `BugseeNative.StartSpan(operation, description)` (`BGSSpan`) | 2 |
-| P3 | J1 spans | `Bugsee` | `getActiveSpan` | `BugseeNative.GetActiveSpan()` (`BGSSpan?`; thread-local in the SDK) | 2 |
-| P3 | J1 spans | `BGSSpan` | `setName:` | `IBGSSpan.`SetName(string)` | 2 |
-| P3 | J1 spans | `BGSSpan` | `setSpanDescription:` | `IBGSSpan.`SetDescription(string?)` | 2 |
-| P3 | J1 spans | `BGSSpan` | `setAttribute:value:` | `IBGSSpan.`SetAttribute(string, NSObject)` | 2 |
-| P3 | J1 spans | `BGSSpan` | `setStatus:` | `IBGSSpan.`SetStatus(BGSSpanStatus)` | 2 |
-| P3 | J1 spans | `BGSSpan` | `startChildSpanWithOperation:` | `IBGSSpan.`StartChildSpan(operation)` | 2 |
-| P3 | J1 spans | `BGSSpan` | `startChildSpanWithOperation:description:` | `IBGSSpan.`StartChildSpan(operation, description)` | 2 |
-| P3 | J1 spans | `BGSSpan` | `spanId` | `IBGSSpan.`SpanId` | 2 |
-| P3 | J1 spans | `BGSSpan` | `traceId` | `IBGSSpan.`TraceId` | 2 |
-| P3 | J1 spans | `BGSSpan` | `status` | `IBGSSpan.`Status` | 2 |
-| P3 | J1 spans | `BGSSpan` | `operation` | `IBGSSpan.`Operation` | 2 |
-| P3 | J1 spans | `BGSSpan` | `spanDescription` | `IBGSSpan.`SpanDescription` | 2 |
-| P3 | J1 spans | `BGSSpan` | `attributes` | `IBGSSpan.`Attributes` | 2 |
-| P3 | J1 spans | `BGSSpan` | `isFinished` | `IBGSSpan.`IsFinished()` | 2 |
-| P3 | J1 spans | `BGSSpan` | `finish` | `IBGSSpan.`Finish()` | 2 |
-| P3 | J1 spans | `BGSSpan` | `finishWithStatus:` | `IBGSSpan.`Finish(BGSSpanStatus)` | 2 |
+| P3 | J1 spans | `Bugsee` | `startTransactionWithName:operation:` | `BugseeNative.StartTransaction(name, operation)` (`IBGSTransaction`) | 2 |
+| P3 | J1 spans | `Bugsee` | `startTransactionWithName:operation:attributes:` | `BugseeNative.StartTransaction(name, operation, attributes)` (`IBGSTransaction`) | 2 |
+| P3 | J1 spans | `Bugsee` | `startSpanWithOperation:description:` | `BugseeNative.StartSpan(operation, description)` (`IBGSSpan`) | 2 |
+| P3 | J1 spans | `Bugsee` | `getActiveSpan` | `BugseeNative.GetActiveSpan()` (`IBGSSpan?`; thread-local in the SDK) | 2 |
+| P3 | J1 spans | `BGSSpan` | `setName:` | `IBGSSpan.SetName(string)` (`IBGSSpan`) | 2 |
+| P3 | J1 spans | `BGSSpan` | `setSpanDescription:` | `IBGSSpan.SetDescription(string?)` (`IBGSSpan`) | 2 |
+| P3 | J1 spans | `BGSSpan` | `setAttribute:value:` | `IBGSSpan.SetAttribute(string, NSObject)` (`IBGSSpan`) | 2 |
+| P3 | J1 spans | `BGSSpan` | `setStatus:` | `IBGSSpan.SetStatus(BGSSpanStatus)` (`IBGSSpan`) | 2 |
+| P3 | J1 spans | `BGSSpan` | `startChildSpanWithOperation:` | `IBGSSpan.StartChildSpan(operation)` (`IBGSSpan`) | 2 |
+| P3 | J1 spans | `BGSSpan` | `startChildSpanWithOperation:description:` | `IBGSSpan.StartChildSpan(operation, description)` (`IBGSSpan`) | 2 |
+| P3 | J1 spans | `BGSSpan` | `spanId` | `IBGSSpan.SpanId` | 2 |
+| P3 | J1 spans | `BGSSpan` | `traceId` | `IBGSSpan.TraceId` | 2 |
+| P3 | J1 spans | `BGSSpan` | `status` | `IBGSSpan.Status` | 2 |
+| P3 | J1 spans | `BGSSpan` | `operation` | `IBGSSpan.Operation` | 2 |
+| P3 | J1 spans | `BGSSpan` | `spanDescription` | `IBGSSpan.SpanDescription` | 2 |
+| P3 | J1 spans | `BGSSpan` | `attributes` | `IBGSSpan.Attributes` | 2 |
+| P3 | J1 spans | `BGSSpan` | `isFinished` | `IBGSSpan.IsFinished()` | 2 |
+| P3 | J1 spans | `BGSSpan` | `finish` | `IBGSSpan.Finish()` | 2 |
+| P3 | J1 spans | `BGSSpan` | `finishWithStatus:` | `IBGSSpan.Finish(BGSSpanStatus)` | 2 |
 | P3 | J1 spans | `BGSTransaction` | `name` | `IBGSTransaction.Name` | 2 |
 | P3 | J1 spans | `BGSTransaction` | `isSampled` | `IBGSTransaction.IsSampled()` | 2 |
 | P3 | K4 native secure APIs | `BGSNetBridge` | `addSecureView:` | `BGSNetBridge.AddSecureView(UIView)` (main hop) | 2 |
@@ -205,6 +208,7 @@ single source for the facade's name table; each entry has `type`, `readonly`, `d
 Notes for phase (b):
 
 - Everything that touches UIKit is inline on the main thread and an asynchronous hop otherwise (`show`, `captureViewHierarchy`, secure views, `relaunch`). Appearance is the only synchronous hop and it is **bounded** (`MainSyncTimeoutSeconds`, default 2 s): `SetAppearanceValue` returns `false` when the main thread did not run it in time (a queued set still lands later) or when the name is rejected.
+- **Use the protocol interfaces, never the classes.** `BGSSpan`, `BGSTransaction`, `BGSBreadcrumb` and `BGSBugseeExchangeFactory` also exist as generated classes whose members all throw `You_Should_Not_Call_base_In_This_Method`; the runtime hands out the working proxy only for a declared `I...` type, so every signature in the binding uses `IBGSSpan`, `IBGSTransaction`, `IBGSBreadcrumb`, `IBGSBugseeExchangeFactory` and so must you (a test rejects a protocol class in any signature). Still typed as the class and therefore **known-broken, pre-existing, outside P1**: `BGSWrapperChannel`, `BGSReportContract`, `BGSAttachmentContract` (listed in `ProtocolTypeUsageTests.KnownBrokenPreExisting`).
 - Span handles are protocol proxies (`IBGSSpan`): the SDK returns a shared no-op singleton when APM is off, so every call is safe; the SDK's active span is per thread, so pass parents explicitly (plan J1 design).
 - Exceptions: the completion is called on simulators too (nothing is filed there). The carrier is the name `DotnetManagedException` with the JSON document as the reason.
 - Feedback: call `EnsureRegistered()` **before** launch; the glue holds the listener (the add-on holds it weakly). The managed callbacks you pass stay alive as long as the glue holds the listener.
