@@ -68,4 +68,17 @@ public class ProtocolTypeUsageTests
             Assert.True(Regex.IsMatch(sigs, @"(?<![\w.])" + name + @"(?!\w)"), name + " is no longer used as a class: remove it from KnownBrokenPreExisting");
         }
     }
+
+    /// <summary>bgen emits the I-interface itself, but the definitions file must still compile, so every used
+    /// I&lt;Protocol&gt; needs a forward declaration (<c>interface IBGSSpan {}</c>) in ApiDefinition.cs. Text tests passed
+    /// while the binding did not compile (CS0246), so this checks declared-vs-used.</summary>
+    [Fact]
+    public void EveryUsedProtocolInterfaceIsForwardDeclared()
+    {
+        var protocols = ProtocolClassNames();
+        var used = Regex.Matches(Source(), @"(?<![\w.])I(?<n>\w+)(?!\w)").Select(m => m.Groups["n"].Value).Where(protocols.Contains).ToHashSet();
+        Assert.NotEmpty(used);
+        var missing = used.Where(n => !Regex.IsMatch(Source(), @"\binterface\s+I" + n + @"\s*\{")).Select(n => "I" + n).ToList();
+        Assert.True(missing.Count == 0, "used but not forward-declared in ApiDefinition.cs (CS0246 in bgen): " + string.Join(", ", missing));
+    }
 }
