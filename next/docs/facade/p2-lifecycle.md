@@ -94,7 +94,7 @@ nullability of the compiler-generated delegate members) cannot be satisfied by a
 
 `Internal/Facade/Lifecycle/INativeLifecycle.cs`, neutral implementation `NeutralLifecycle`, fake `tests/Bugsee.Tests/Facade/Lifecycle/FakeNativeLifecycle.cs`.
 The factory hook is `partial void CreateLifecycleNative(ref INativeLifecycle? native)` in `FacadeRuntime.Lifecycle.cs`; phase (b) adds
-`Platforms/Android/Facade/Lifecycle/FacadeRuntime.Lifecycle.Android.cs` and the iOS twin (not created now).
+the platform classes `AndroidLifecycleNative.cs` and `IosLifecycleNative.cs` (under `Platforms/Android/Facade/Lifecycle/` and `Platforms/iOS/Facade/Lifecycle/`), each registering the partial; there are no separate `FacadeRuntime.Lifecycle.<Platform>.cs` files.
 
 | Seam member | Android (phase b) | iOS (phase b) |
 |---|---|---|
@@ -178,12 +178,15 @@ iOS passes the option map and the crash mask unconverted to the glue (`IosLaunch
 
 * TDD pairs: red `0e990db` (assertion failures against compiling stubs: `Failed: 59, Passed: 913, Total: 972`; also red since the merge: the P1 test
   `ProviderTests.HoldIsNeverOnWithoutAManagedCallerThatReleasesIt`, `hold declared on = False, managed caller of notifyWrapperReady exists = True`), red
-  `986588a` (`AFailedSubscribeIsRetriedByTheNextStart`, `Failed: 2`; that commit also carries the seam logic that made most of the 59 earlier failures pass, so the red/green
-  split of the first group is not perfectly clean in the log), then the green commit with the platform classes, the manifest flip, the converter hardening and these docs.
+  `0e990db` is followed by a green commit with the seam logic, the option converter body and the iOS delete forward (`6b57818`: the 59 failures drop to `Failed: 5, Passed: 967, Total: 972`; the 5 left are the
+  ones that need the platform files and the manifest), then red `8a76163` (`AFailedSubscribeIsRetriedByTheNextStart`, `Failed: 2`, `Expected ["subscribe", "ensure"], Actual ["ensure"]`), then the green commit
+  with the platform classes, the manifest flip, the converter hardening and these docs. (The seam logic and the red tests of that second group were first one commit; it was split afterwards, the final tree is unchanged.)
+* Never-throw guard for the stop completion: `AThrowingStopCompletionNeverReachesTheNativeThread` (Android and iOS). Mutation S1 below had survived all 225 lifecycle tests; the red commit
+  carries the mutation itself (`Failed: 2, Passed: 976, Total: 978`, `Expected: null, Actual: System.InvalidOperationException: boom`) and the next commit restores the code (`Passed: 978`).
 * One existing guard had to change: `IosLaunchAndPinsTests.TheWrapperLayerNeverUsesPublicSdkApisForItsOwnExchange` failed on the new `BugseeNative.GetLaunchOptions` call
   (a customer-facing read, not a wrapper exchange); it now allows exactly `GetLaunchOptions` and `GetHostLaunchOptions` in `IosLifecycleNative.cs` only (mutation: a
   `SetUserIdentifier` call in that file fails it).
-* Final run (Release, 0 warnings, 0 errors, `dotnet build -c Release` of `Bugsee.Next.sln` for `net8.0`, `net8.0-android`, `net8.0-ios`): `Bugsee.Tests` 976 passed, 0 skipped;
+* Final run (Release, 0 warnings, 0 errors, `dotnet build -c Release` of `Bugsee.Next.sln` for `net8.0`, `net8.0-android`, `net8.0-ios`): `Bugsee.Tests` 978 passed, 0 skipped;
   `Bugsee.ApiSurface.Tests` 139; `Bugsee.Android.Bindings.Tests` 65; `Bugsee.iOS.Bindings.Tests` 121 passed, 1 skipped (not ours); Maui and Logging tests 1 each.
 * Mutation checks of phase (b) ("Failed N" = failing tests; each mutation applied to the source, the project tested, the source restored):
 
@@ -213,6 +216,8 @@ iOS passes the option map and the crash mask unconverted to the glue (`IosLaunch
     I5 iOS subscribes on every Start: Failed 1
     D1 iOS core delete without the throw guard: Failed 1
     D2 iOS core delete completion allowed to throw: Failed 1
+    S1 `Once.Of(Action)` (the stop completion wrapper, Android and iOS) without its try/catch: first run Passed all (gap), `AThrowingStopCompletionNeverReachesTheNativeThread` added, rerun Failed 2
+    (`Once.Of(Action<bool>)` without its try/catch was already caught: Failed 1)
   (A mutation that only changed a warning into an error was redone in a form that compiles; the incremental build after a restore can use a stale output, so the final run touched the sources first.)
 
 ## Not verified (nothing below was run on a device, an emulator or a simulator)
