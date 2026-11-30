@@ -17,7 +17,7 @@ public class StartupHoldTests
 {
     public static TheoryData<string> Outcomes() => new()
     {
-        "Accepted", "Deferred", "Refused", "NativeThrows", "InvalidToken", "InvalidEndpoint", "AlreadyRunning", "StopInProgress", "DeadlinePasses",
+        "Accepted", "Deferred", "Refused", "NativeThrows", "NativeStartThrows", "InvalidToken", "InvalidEndpoint", "AlreadyRunning", "StopInProgress", "DeadlinePasses",
     };
 
     private static async Task<LaunchResult> Run(Rig rig, string outcome)
@@ -35,6 +35,9 @@ public class StartupHoldTests
                 return await rig.Controller.LaunchAsync("TOKEN", android);
             case "NativeThrows":
                 rig.Native.Launch = LaunchMode.Throw;
+                return await rig.Controller.LaunchAsync("TOKEN", android);
+            case "NativeStartThrows":
+                rig.Native.ThrowOnStart = true;
                 return await rig.Controller.LaunchAsync("TOKEN", android);
             case "InvalidToken":
                 return await rig.Controller.LaunchAsync(" ", android);
