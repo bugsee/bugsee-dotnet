@@ -1,6 +1,6 @@
 # P5 requests to other modules
 
-P5 changed only its own files plus `PublicAPI.Unshipped.txt` additions and `tests/Bugsee.Consumer.Compile/Probe.{Exceptions,Reports}.cs`.
+P5 changed its own files plus `PublicAPI.Unshipped.txt` additions and `tests/Bugsee.Consumer.Compile/Probe.{Exceptions,Reports}.cs`. It briefly edited the G0-owned `RawMessageScanner*` (commits ac115ea, dd063fa); that is reverted.
 These need someone else.
 
 ## To G0 (foundation guards)
@@ -16,7 +16,10 @@ These need someone else.
    delegate, so P5 replaced `BugseeAttachmentsHandler` and `BugseeExtendedReportCreationHandler` with `Func`/`Action` (P2 declares delegates too and will hit this). When the guards skip delegate
    members: re-add `public delegate IList<IBugseeAttachment> BugseeAttachmentsHandler(IBugseeReport report);` and `public delegate void BugseeExtendedReportCreationHandler(IBugseeExtendedReport? report);`
    in `Public/Reports/ReportDelegates.cs`, and change the three signatures (`Bugsee.CreateReport`, `Bugsee.SetAttachmentsHandler`, and the `IBugsee` mirrors).
-4. A shared status read: both seams carry their own `IsRunning`. If P2 exposes the lifecycle status through `INativeCore`, the two can read it from there.
+4. **Scanner exemption for `Internal/Facade/Exceptions/ReportReason.cs` (blocking).** Plan F1 sends `Exception.Message` as the report's `reason`; `ReportReason.Of` is the only
+   place that reads it and its result never reaches a log or an SDK exception. Until G0 adds an exemption for exactly that path (same relative path only, tested so a same-named
+   file elsewhere is still scanned) or signs off another way, `RawMessageScannerTests.LibrarySourceTreeHasNoRawMessageUse` fails with `ReportReason.cs:15 R1`. P5 does not edit the scanner.
+5. A shared status read: both seams carry their own `IsRunning`. If P2 exposes the lifecycle status through `INativeCore`, the two can read it from there.
 
 ## To P2 (lifecycle)
 

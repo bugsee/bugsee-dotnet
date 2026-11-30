@@ -64,7 +64,7 @@ stamp, 8 hex digits; read from the module file with `PEReader`, null when the mo
 + `method_token` + `il_offset`. `signature` is SHA-256 over type name and `mvid-token-trace` per frame; with an inner exception
 it is hashed with the inner signature; an aggregate hashes its inner signatures.
 
-`reason` is the exception's `Message` per plan F1, as in the old serializer, for every node of the chain; it is read in one audited file (`ReportReason.cs`, the only file the scanner exempts) and never reaches a log or an SDK exception. Differences from the old serializer, for the privacy rule: no
+`reason` is the exception's `Message` per plan F1, as in the old serializer, for every node of the chain; it is read in one audited file (`ReportReason.cs`; the scanner exemption is a request to G0, see `p5-requests.md`, and P5 does not edit the G0-owned scanner) and never reaches a log or an SDK exception. Differences from the old serializer, for the privacy rule: no
 `Exception.Data` (`user_info`), no `original_stack_trace` text, no Ben.Demystifier alternative frames. Depth is capped at 16 and
 the document at 64 exceptions, frames at 256. A hidden flag marks leading frames of the library's own assembly.
 

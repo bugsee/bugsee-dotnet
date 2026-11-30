@@ -15,12 +15,13 @@ namespace BugseePlugin
         /// <summary>
         /// Reports a handled exception (an error report with its stack, inner and aggregate exceptions). Completes when the
         /// SDK has taken the report or after a deadline, never faulted. The report carries the exception type, stack frames
-        /// and symbolication ids; it does not carry the exception message or <c>Exception.Data</c>.
+        /// and symbolication ids, and the exception message (<c>Exception.Message</c>) as the reason of every exception in the chain
+        /// (inner and aggregate included); it does not carry <c>Exception.Data</c>.
         /// </summary>
         /// <param name="exception">The exception to report. Null is ignored.</param>
         /// <param name="domain">Optional grouping domain; blank uses the default.</param>
         /// <returns>True when the SDK took the report; false before launch, for a null exception or on any failure.</returns>
-        /// <remarks>Without a native SDK: returns false and records nothing. Never throws. The completion is not marshalled to your synchronization context.</remarks>
+        /// <remarks>Without a native SDK: returns false and records nothing. Never throws. The completion is not marshalled to your synchronization context. Exception messages are sent to Bugsee, so do not put secrets or personal data in them.</remarks>
         public static Task<bool> LogException(CaughtError exception, string? domain = null) =>
             Guard.RunAsync(() => ExceptionsFacade.ReportHandledAsync(FacadeRuntime.Current, exception, domain), false);
 
