@@ -166,9 +166,11 @@ Decisions taken in phase (b):
 
 Phase (b) test evidence: red `daba6bc` (28 of 39 new tests failed against default-returning stubs), `red: NSNumber read-back...` (10 of 44), `red: phase (b) docs...` (15 of 927 failed); green 913 then 927 tests. Mutation run on the host-testable files (scripted, 21 mutations: defaults, every notify branch, level tables, each number case,
 tree and list normalisation, breadcrumb level mapping, session event, null check, `Interlocked`): all 21 killed. The platform classes are not covered by any test beyond compilation.
-The concurrent first-access regression (`LazySeamConcurrencyTests`: 8 threads behind a `Barrier`, many rounds; red in `286e327`, fixed with `LazyInitializer` in `09173df`) covers `Data`, `Privacy`, `Performance` and the manual regions; no other `FacadeRuntime.<Area>.cs` of this module exists.
+The concurrent first-access regression (`LazySeamConcurrencyTests`: 8 threads behind a `Barrier`, many rounds; red in `286e327`, `LazyInitializer` in `09173df` still ran the factory several times under a race, so the second red `b0a4520` (factory calls: expected 1, actual 8) was fixed in `8c89ec5` by building each seam once under a gate; mutation of the gate or the fast path turns the test red) covers `Data`, `Privacy`, `Performance` and the manual regions; no other `FacadeRuntime.<Area>.cs` of this module exists.
 
 ## Not verified
+
+The full test run has one known failure that P3 may not fix: the G0-owned guard `IosLaunchAndPinsTests.TheWrapperLayerNeverUsesPublicSdkApisForItsOwnExchange` rejects the iOS seams' public API forwards (request 0 in `p3-data-requests.md`). Every other test passes (Release, 0 warnings).
 
 Nothing in phase (b) has been run on a device or an emulator, and no Android or iOS unit test exercises the platform classes: they are compiled (Release, 0 warnings, both TFMs) and reviewed against the generated binding signatures only.
 What the host tests cover is the logic in `Internal/**`.
