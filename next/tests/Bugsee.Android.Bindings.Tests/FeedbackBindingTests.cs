@@ -59,7 +59,7 @@ public class FeedbackBindingTests
         Assert.Contains("$(BugseeAndroidFeedbackSdkVersion)", text);
         Assert.DoesNotContain(FeedbackVersion(), text);
         Assert.Contains("BugseeVerifyAar", text);
-        var hosts = Regex.Matches(text, @"https?://([A-Za-z0-9.\-]+)").Select(m => m.Groups[1].Value).Distinct().Where(h => h != "schemas.microsoft.com").ToArray();
+        var hosts = Regex.Matches(text, @"https?://([A-Za-z0-9.\-]+)").Select(m => m.Groups[1].Value).Distinct().Where(h => h is not ("schemas.microsoft.com" or "schemas.android.com")).ToArray();   // XML namespace URIs, not hosts
         Assert.Equal(new[] { "repo1.maven.org" }, hosts);
         var pins = JsonDocument.Parse(File.ReadAllText(Path.Combine(Dir, "maven-pins.json"))).RootElement;
         Assert.Matches("^[0-9a-f]{64}$", pins.GetProperty(FeedbackVersion()).GetProperty("bugsee-android-feedback").GetString()!);

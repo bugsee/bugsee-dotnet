@@ -3,6 +3,7 @@
   "checkedOn": "2026-11-30",
   "android": {
     "sdk": "7.6.1",
+    "feedbackSdk": "7.6.1",
     "minimumSdk": "7.5.0",
     "gradlePlugin": "4.1.1",
     "minimumGradlePlugin": "4.0.7",
@@ -17,6 +18,14 @@
   },
   "ios": {
     "sdk": "7.1.0",
+    "feedbackSdk": "7.1.0",
+    "feedbackSource": {
+      "repository": "https://github.com/bugsee/feedback-spm",
+      "tag": "7.1.0",
+      "tagCommit": "879875ed3b02e6e20f03cb1336868472ea3cbe95",
+      "tarballSha256": "de453cfa130493958af67873d5b2b1a70b962fce29de63ec0d4a55d33f4cb820",
+      "note": "Swift source package: built by src/Bugsee.Feedback.iOS.Bindings/scripts/build-feedback.sh into our own xcframework against the pinned core (its Package.swift pins the core exactly)"
+    },
     "minimumSdk": "7.0.0",
     "deploymentTarget": "15.0",
     "distribution": "SPM github.com/bugsee/spm (feedback: github.com/bugsee/feedback-spm)",

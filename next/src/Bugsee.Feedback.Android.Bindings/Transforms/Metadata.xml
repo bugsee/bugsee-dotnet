@@ -1,0 +1,18 @@
+<!--
+  Remove everything, then keep ONLY what docs/binding-surface.md lists. The feedback add-on is reached through the
+  hand-written FeedbackAccess helper (no generic Bugsee.ext in C#), so what is bound is the helper, the listener the
+  managed side implements, and the SDK's own appearance and lifecycle names (constants, so no name is typed in C#).
+-->
+<metadata>
+  <!-- 1. Packages -->
+  <remove-node path="/api/package[not(@name='com.bugsee.dotnet.feedback' or @name='com.bugsee.library.contracts.appearance' or @name='com.bugsee.library.contracts.feedback' or @name='com.bugsee.library.contracts.lifecycle')]" />
+
+  <!-- 2. Types inside each kept package -->
+  <remove-node path="/api/package[@name='com.bugsee.dotnet.feedback']/*[not(@name='FeedbackAccess')]" />
+  <remove-node path="/api/package[@name='com.bugsee.library.contracts.appearance']/*[not(@name='FeedbackAppearance')]" />
+  <remove-node path="/api/package[@name='com.bugsee.library.contracts.feedback']/*[not(@name='FeedbackListener')]" />
+  <remove-node path="/api/package[@name='com.bugsee.library.contracts.lifecycle']/*[not(@name='FeedbackLifecycleEvents')]" />
+
+  <!-- 3. Kotlin companions: the constants are the whole point, the Companion field is not -->
+  <remove-node path="//field[@name='Companion']" />
+</metadata>
