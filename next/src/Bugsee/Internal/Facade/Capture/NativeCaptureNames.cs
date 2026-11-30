@@ -81,6 +81,22 @@ namespace BugseePlugin.Internal.Facade.Capture
             return value >= int.MaxValue ? int.MaxValue : (int)value;
         }
 
+        /// <summary>
+        /// <see cref="BodyLimit(object)"/> over a native read that may throw (the SDK is not launched, the option container is gone):
+        /// any failure is the default, and nothing about it is kept.
+        /// </summary>
+        public static int BodyLimitFrom(Func<object?> read)
+        {
+            try
+            {
+                return BodyLimit(read());
+            }
+            catch (Exception)
+            {
+                return NeutralCapture.DefaultMaxNetworkBodyBytes;
+            }
+        }
+
         private static bool Is(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
     }
 }
