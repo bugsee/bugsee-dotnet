@@ -45,7 +45,7 @@ namespace BugseePlugin.Internal.Facade.ViewHierarchy
     /// <summary>The production clock: a monotonic stopwatch.</summary>
     internal sealed class StopwatchWalkClock : IWalkClock
     {
-        public double NowMs => 0; // stub
+        public double NowMs => System.Diagnostics.Stopwatch.GetTimestamp() * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
     }
 
     /// <summary>A registered secure rectangle in the native unit and the same space as the probe. Right and bottom are exclusive.</summary>

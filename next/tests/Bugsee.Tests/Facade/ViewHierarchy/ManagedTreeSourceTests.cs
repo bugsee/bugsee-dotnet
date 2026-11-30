@@ -69,8 +69,10 @@ public class ManagedTreeSourceTests
     [Fact]
     public void NoProviderOrAProviderLookupThatThrowsAnswersNull()
     {
+        using var log = FacadeDiagnostics.Capture();
         var none = new Rig { Provider = null };
         Assert.Equal(new string?[] { null }, none.Capture());
+        Assert.Empty(log.Messages); // no provider is the normal state, not a fault
         var broken = new Rig { ProviderFactory = () => throw new InvalidOperationException("SECRET") };
         Assert.Equal(new string?[] { null }, broken.Capture());
     }

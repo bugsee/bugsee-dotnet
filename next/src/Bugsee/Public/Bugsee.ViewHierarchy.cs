@@ -9,9 +9,16 @@ namespace BugseePlugin
         /// installed <see cref="IBugseeViewHierarchyProvider"/>, if any, for the app's own UI tree.
         /// </summary>
         /// <remarks>Without a native SDK: does nothing (one debug warning per process). Never throws.</remarks>
-        public static void CaptureViewHierarchy()
+        public static void CaptureViewHierarchy() => Guard.Run(() =>
         {
-        }
+            var runtime = FacadeRuntime.Current;
+            if (!runtime.IsSupported)
+            {
+                runtime.NoteDropped(nameof(CaptureViewHierarchy));
+                return;
+            }
+            runtime.ViewHierarchyHub.CaptureNow();
+        });
 
         /// <summary>
         /// Installs (or, with null, removes) the provider of the app's own UI tree. The SDK's request for the view hierarchy is
@@ -20,8 +27,14 @@ namespace BugseePlugin
         /// </summary>
         /// <param name="provider">The provider, or null to remove the current one.</param>
         /// <remarks>Without a native SDK: stored and never invoked (one debug warning per process). Never throws.</remarks>
-        public static void SetViewHierarchyProvider(IBugseeViewHierarchyProvider? provider)
+        public static void SetViewHierarchyProvider(IBugseeViewHierarchyProvider? provider) => Guard.Run(() =>
         {
-        }
+            var runtime = FacadeRuntime.Current;
+            runtime.ViewHierarchyHub.SetProvider(provider, wire: runtime.IsSupported);
+            if (!runtime.IsSupported)
+            {
+                runtime.NoteDropped(nameof(SetViewHierarchyProvider));
+            }
+        });
     }
 }
