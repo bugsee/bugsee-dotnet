@@ -40,7 +40,7 @@ namespace Bugsee.Internal.Adapters.Ios
         public IReadOnlyList<string> DroppedForPlatform { get; }
         public IReadOnlyList<string> Unknown { get; }
 
-        /// <summary>False when the launch was refused here (empty token) and the SDK was not touched.</summary>
+        /// <summary>False when the launch was refused here (empty token) or the native hand-over threw, so the SDK did not start it.</summary>
         public bool Submitted { get; }
     }
 
@@ -76,7 +76,17 @@ namespace Bugsee.Internal.Adapters.Ios
             }
 
             try { _beforeLaunch?.Invoke(); } catch (Exception) { }
-            _bridge.Launch(request.Token, gated.Accepted, crash, accepted => Invoke(started, accepted));
+            try
+            {
+                _bridge.Launch(request.Token, gated.Accepted, crash, accepted => Invoke(started, accepted));
+            }
+            catch (Exception)
+            {
+                // The native conversion (an unsupported option value type) or the call itself threw before the SDK saw the
+                // launch. Reported as "did not start"; nothing about the exception or the values is kept (privacy rule).
+                Invoke(started, false);
+                return new IosLaunchReport(gated.DroppedForPlatform, gated.Unknown, false);
+            }
             return new IosLaunchReport(gated.DroppedForPlatform, gated.Unknown, true);
         }
 

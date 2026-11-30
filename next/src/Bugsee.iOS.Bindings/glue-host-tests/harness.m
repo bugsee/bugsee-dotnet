@@ -72,7 +72,7 @@ static NSObject<BGSWrapperChannel> *gFakeChannel;
     if (self.neverReply) { self.lateReply = reply; return; }
     reply(@"first"); if (self.replyTwice) reply(@"second");
 }
-- (NSData *)secureRectanglesForDisplay:(NSInteger)d {
+- (id)secureRectanglesForDisplay:(NSInteger)d {
     if (self.throwInSecure) @throw [NSException exceptionWithName:@"X" reason:@"secret" userInfo:nil];
     return self.secureAnswer;
 }

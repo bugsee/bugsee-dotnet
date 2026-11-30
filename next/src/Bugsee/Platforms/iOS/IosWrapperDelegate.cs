@@ -1,5 +1,4 @@
 using System;
-using System.Runtime.CompilerServices;
 using Bugsee.Internal.Adapters.Ios;
 using Bugsee.iOS.Bindings;
 using Foundation;
@@ -47,7 +46,7 @@ namespace Bugsee.Platforms.Ios
             }
         }
 
-        public override NSData SecureRectangles(nint display)
+        public override NSObject SecureRectangles(nint display)
         {
             try
             {
@@ -66,12 +65,9 @@ namespace Bugsee.Platforms.Ios
 
         /// <summary>
         /// The glue's "keep the previous set" signal is a NON-NSData object ([NSNull null]); nil would CLEAR every secure
-        /// area. The binding declares the return type as NSData, so the NSNull instance is handed back as one without a
-        /// cast the runtime would refuse (its handle is what the trampoline returns). UNVERIFIED on a device; the clean fix
-        /// is a binding change to <c>NSObject</c> (see the report, sharedFileRequests). Backstop: if the runtime ever refuses the
-        /// punned return, the exception reaches the glue's @catch, which also answers [NSNull null] (BGSNetBridge.m), so the path stays fail-closed.
+        /// area. The binding returns NSObject, so the NSNull instance is returned as is, with no cast.
         /// </summary>
-        private static NSData KeepPrevious() => Unsafe.As<NSData>(NSNull.Null);
+        private static NSObject KeepPrevious() => NSNull.Null;
 
         public override void BeforeReportCreated(BGSReportContract report, BGSNetReportDoneHandler completion)
         {

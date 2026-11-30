@@ -26,6 +26,17 @@ public class IosLaunchAndPinsTests
     }
 
     [Fact]
+    public void ANativeConversionThatThrowsReportsNotStartedWithoutLeakingTheMessage()
+    {
+        var bridge = new FakeIosBridge { ThrowOnLaunch = new System.ArgumentException("secret-user-value") };
+        var core = IosT.Core(bridge);
+        bool? result = null;
+        var report = core.Launcher.Launch(new IosLaunchRequest("tok", null, null), ok => result = ok);
+        Assert.False(result);
+        Assert.False(report.Submitted);
+    }
+
+    [Fact]
     public void NoCrashMaskIsChosenHereWhenNoneIsSupplied()
     {
         var (core, bridge) = Started();

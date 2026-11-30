@@ -24,6 +24,21 @@ public class IosLifecycleAndChannelTests
     }
 
     [Fact]
+    public void AFailedRegistrationLeavesTheAdapterNotStartedSoARetryWorks()
+    {
+        var bridge = new FakeIosBridge { ThrowOnEnsure = new System.InvalidOperationException("boom") };
+        var core = IosT.Core(bridge);
+        Assert.Throws<System.InvalidOperationException>(() => core.Start());
+        Assert.False(core.IsStarted);
+        Assert.Null(bridge.Callbacks);
+
+        bridge.ThrowOnEnsure = null;
+        core.Start();
+        Assert.True(core.IsStarted);
+        Assert.NotNull(bridge.Callbacks);
+    }
+
+    [Fact]
     public void LifecycleEventsDriveTheStatusAndUnknownNamesAreStillForwarded()
     {
         var bridge = new FakeIosBridge();

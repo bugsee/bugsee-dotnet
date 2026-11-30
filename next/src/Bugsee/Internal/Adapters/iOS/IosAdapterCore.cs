@@ -34,14 +34,15 @@ namespace Bugsee.Internal.Adapters.Ios
             IIosMainThread main,
             IIosScreenProbe screen,
             IIosStatusSource? statusSource = null,
-            IDeadlineScheduler? scheduler = null)
+            IDeadlineScheduler? scheduler = null,
+            IBacklogScheduler? backlogScheduler = null)
         {
             _bridge = bridge ?? throw new ArgumentNullException(nameof(bridge));
             if (main == null) throw new ArgumentNullException(nameof(main));
             if (screen == null) throw new ArgumentNullException(nameof(screen));
             _status = statusSource;
 
-            Channel = new ChannelHolder();
+            Channel = new ChannelHolder(scheduler: backlogScheduler);
             Lifecycle = new LifecycleDispatcher { Observer = e => { TryAttachChannel(); Channel.OnLifecycle(e); } };
             Identity = new IdentityHolder(WrapperIdentity.Bootstrap(bridge.WrapperVersion));
             _metrics = new IosDisplayMetrics(screen, main);
@@ -83,7 +84,6 @@ namespace Bugsee.Internal.Adapters.Ios
             lock (_gate)
             {
                 if (_started) return;
-                _started = true;
 
                 WrapperTypeMismatch = !WrapperIdentity.IsSameTypeSpelling(_bridge.WrapperType);
 
@@ -94,6 +94,10 @@ namespace Bugsee.Internal.Adapters.Ios
                 }
 
                 _bridge.SetCallbacks(Callbacks);
+
+                // Native registration and the callbacks are in place: only now is the adapter started. A throw above leaves
+                // _started false, so a later Start retries (the steps are idempotent).
+                _started = true;
 
                 var seeded = _status?.Read();
                 if (seeded.HasValue && seeded.Value != SdkStatus.NotLaunched)

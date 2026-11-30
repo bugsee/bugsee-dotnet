@@ -48,7 +48,10 @@ internal sealed class FakeIosBridge : IIosBridgeNative
     public Action? StopCompletion;
     public int StopCalls;
 
-    public void EnsureRegistered() { EnsureRegisteredCalls++; Order.Add("ensure"); }
+    public Exception? ThrowOnEnsure;
+    public Exception? ThrowOnLaunch;
+
+    public void EnsureRegistered() { EnsureRegisteredCalls++; Order.Add("ensure"); if (ThrowOnEnsure != null) throw ThrowOnEnsure; }
 
     public void SetCallbacks(IIosWrapperCallbacks? callbacks) { Callbacks = callbacks; Order.Add("callbacks"); }
 
@@ -58,6 +61,7 @@ internal sealed class FakeIosBridge : IIosBridgeNative
 
     public void Launch(string token, IReadOnlyDictionary<string, object?>? options, int? crashSignals, Action<bool>? started)
     {
+        if (ThrowOnLaunch != null) throw ThrowOnLaunch;
         Order.Add("launch");
         Launched = (token, options, crashSignals);
         LaunchStarted = started;
@@ -171,5 +175,5 @@ internal static class IosT
 
     public static IosAdapterCore Core(FakeIosBridge? bridge = null, FakeMain? main = null, FakeScreen? screen = null,
         FakeStatusSource? status = null, ManualDeadlines? deadlines = null)
-        => new IosAdapterCore(bridge ?? new FakeIosBridge(), main ?? new FakeMain(), screen ?? new FakeScreen(), status, deadlines ?? new ManualDeadlines());
+        => new IosAdapterCore(bridge ?? new FakeIosBridge(), main ?? new FakeMain(), screen ?? new FakeScreen(), status, deadlines ?? new ManualDeadlines(), new Bugsee.Tests.Channel.InlineScheduler());
 }
