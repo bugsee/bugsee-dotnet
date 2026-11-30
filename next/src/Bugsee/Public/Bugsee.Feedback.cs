@@ -1,3 +1,4 @@
+using System;
 using BugseePlugin.Internal.Facade.Core;
 
 namespace BugseePlugin
@@ -36,10 +37,14 @@ namespace BugseePlugin
             runtime.NoteDropped(nameof(SetFeedbackGreetingMessage));
         });
 
-        /// <summary>Registers the handler called when new messages arrive in the feedback chat. Null removes it.</summary>
-        /// <param name="handler">The handler, or null.</param>
+        /// <summary>
+        /// Registers the handler called when new messages from the Bugsee team arrive in the feedback chat. Null removes it.
+        /// (The old SDK named this delegate <c>BugseeNewFeedbackMessagesHandler</c>; the lambda or method you pass converts unchanged.)
+        /// </summary>
+        /// <param name="handler">Receives the new messages' text, oldest first, never null or empty. Called on a thread the SDK chooses,
+        /// never from inside a Bugsee call of yours; if it throws, the exception is contained and one debug warning (class name only) is written.</param>
         /// <remarks>Kept and applied when the feedback package registers, if that happens later. Without a native SDK: kept, never invoked. Never throws.</remarks>
-        public static void SetNewFeedbackMessagesHandler(BugseeNewFeedbackMessagesHandler? handler) => Guard.Run(() =>
+        public static void SetNewFeedbackMessagesHandler(Action<string[]>? handler) => Guard.Run(() =>
         {
             var runtime = FacadeRuntime.Current;
             runtime.Feedback.SetHandler(handler);

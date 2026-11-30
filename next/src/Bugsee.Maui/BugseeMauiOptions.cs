@@ -6,6 +6,11 @@ namespace BugseePlugin.Maui
     /// </summary>
     public sealed class BugseeMauiOptions
     {
+        /// <summary>Creates the options with their defaults (everything on).</summary>
+        public BugseeMauiOptions()
+        {
+        }
+
         /// <summary>Whether a report carries the MAUI element tree next to the native view hierarchy. Default true.</summary>
         public bool CaptureManagedViewTree { get; set; } = true;
 

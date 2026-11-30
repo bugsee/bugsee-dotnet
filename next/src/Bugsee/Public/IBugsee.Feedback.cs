@@ -1,3 +1,4 @@
+using System;
 namespace BugseePlugin
 {
     public partial interface IBugsee
@@ -9,7 +10,7 @@ namespace BugseePlugin
         void SetFeedbackGreetingMessage(string? message);
 
         /// <summary>See <see cref="Bugsee.SetNewFeedbackMessagesHandler"/>.</summary>
-        void SetNewFeedbackMessagesHandler(BugseeNewFeedbackMessagesHandler? handler);
+        void SetNewFeedbackMessagesHandler(Action<string[]>? handler);
     }
 }
 
@@ -21,6 +22,6 @@ namespace BugseePlugin.Internal.Facade.Core
 
         public void SetFeedbackGreetingMessage(string? message) => Bugsee.SetFeedbackGreetingMessage(message);
 
-        public void SetNewFeedbackMessagesHandler(BugseeNewFeedbackMessagesHandler? handler) => Bugsee.SetNewFeedbackMessagesHandler(handler);
+        public void SetNewFeedbackMessagesHandler(Action<string[]>? handler) => Bugsee.SetNewFeedbackMessagesHandler(handler);
     }
 }

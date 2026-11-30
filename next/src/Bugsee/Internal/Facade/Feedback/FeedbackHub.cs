@@ -16,7 +16,7 @@ namespace BugseePlugin.Internal.Facade.Feedback
         private IFeedbackExtension? _extension;
         private string? _greeting;
         private bool _greetingSet;
-        private BugseeNewFeedbackMessagesHandler? _handler;
+        private Action<string[]>? _handler;
 
         public IFeedbackExtension? Extension
         {
@@ -87,7 +87,7 @@ namespace BugseePlugin.Internal.Facade.Feedback
             }
         }
 
-        public void SetHandler(BugseeNewFeedbackMessagesHandler? handler)
+        public void SetHandler(Action<string[]>? handler)
         {
             lock (_gate)
             {
@@ -101,7 +101,7 @@ namespace BugseePlugin.Internal.Facade.Feedback
             {
                 return;
             }
-            BugseeNewFeedbackMessagesHandler? handler;
+            Action<string[]>? handler;
             lock (_gate)
             {
                 handler = _handler;
