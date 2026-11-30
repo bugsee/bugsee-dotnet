@@ -1,0 +1,216 @@
+using System;
+using System.Linq;
+using System.Text;
+using System.Text.Json;
+using BugseePlugin.Internal.Facade.ViewHierarchy;
+using Xunit;
+using static BugseePlugin.Tests.Facade.ViewHierarchy.WalkHarness;
+
+namespace BugseePlugin.Tests.Facade.ViewHierarchy;
+
+/// <summary>Design 6.1 and 8.1: every limit stops the walk and marks it the same way; the walk is iterative and cycle-safe.</summary>
+public class ManagedTreeCapsTests
+{
+    private static bool Truncated(JsonElement n) => n.TryGetProperty("truncated", out var t) && t.GetBoolean();
+
+    private static bool RootTruncated(JsonElement root) => Opt(root, "truncated") == "True";
+
+    private static int Depth(JsonElement n) => 1 + Subitems(n).Select(Depth).DefaultIfEmpty(0).Max();
+
+    /// <summary>window -> 10 pages -> 10 views each.</summary>
+    private static FakeNode Grid()
+    {
+        var w = WalkHarness.Window();
+        for (var i = 0; i < 10; i++)
+        {
+            var p = new FakeNode("P" + i, BugseeViewNodeKind.Page);
+            for (var j = 0; j < 10; j++) p.Add(new FakeNode("V" + i + "_" + j));
+            w.Add(p);
+        }
+        return w;
+    }
+
+    private static FakeNode Chain(int length)
+    {
+        var w = WalkHarness.Window();
+        var tip = w;
+        for (var i = 0; i < length; i++)
+        {
+            var n = new FakeNode("C" + i);
+            tip.Add(n);
+            tip = n;
+        }
+        return w;
+    }
+
+    [Fact]
+    public void AWalkThatHitsNoLimitCarriesNoTruncationMarker()
+    {
+        var h = new WalkHarness();
+        var root = Parse(h.Run(Grid()));
+        Assert.False(RootTruncated(root));
+        Assert.DoesNotContain(All(root), Truncated);
+    }
+
+    public static TheoryData<string> Causes => new() { "time", "emitted", "visited", "depth" };
+
+    private static ViewTreeLimits LimitsFor(string cause) => cause switch
+    {
+        "time" => new ViewTreeLimits { TimeBudgetMs = 3 },
+        "emitted" => new ViewTreeLimits { MaxEmitted = 6 },
+        "visited" => new ViewTreeLimits { MaxVisited = 8 },
+        _ => new ViewTreeLimits { MaxDepth = 2 },
+    };
+
+    [Theory]
+    [MemberData(nameof(Causes))]
+    public void EveryLimitMarksTheWalkTheSameWay(string cause)
+    {
+        var h = new WalkHarness { Limits = LimitsFor(cause) };
+        h.Clock.StepMs = 1;
+        var root = Parse(h.Run(Grid()));
+        Assert.True(RootTruncated(root), cause);
+        var window = Subitems(root).Single();
+        Assert.True(Truncated(window), cause);
+
+        // the marked nodes form an upward-closed set: a marked node's parent is marked too
+        void Check(JsonElement n, bool parentMarked)
+        {
+            if (Truncated(n)) Assert.True(parentMarked, cause);
+            foreach (var k in Subitems(n)) Check(k, Truncated(n));
+        }
+        foreach (var k in Subitems(window)) Check(k, true);
+        Assert.Equal(1, h.Probe.Calls);
+    }
+
+    [Fact]
+    public void TheEmittedNodeCapCutsInPreOrderAndMarksTheOpenAncestors()
+    {
+        var h = new WalkHarness { Limits = new ViewTreeLimits { MaxEmitted = 5 } };
+        var root = Parse(h.Run(Grid()));
+        var all = All(root).Skip(1).ToList(); // without the application root
+        Assert.Equal(5, all.Count);
+        Assert.Equal(new[] { "MyApp.MainWindow", "P0", "V0_0", "V0_1", "V0_2" }, all.Select(n => n.GetProperty("class_name").GetString()).ToArray());
+        Assert.True(Truncated(all[0]));
+        Assert.True(Truncated(all[1]));
+        Assert.False(Truncated(all[2]));
+    }
+
+    [Fact]
+    public void TheVisitCapTripsBeforeTheEmitCapOnAWideFanOutOfHiddenNodes()
+    {
+        var h = new WalkHarness { Limits = new ViewTreeLimits { MaxVisited = 50, MaxEmitted = 2000 } };
+        var w = WalkHarness.Window(new FakeNode("Shown"));
+        for (var i = 0; i < 500; i++) w.Add(new FakeNode("H" + i) { Visible = false });
+        var root = Parse(h.Run(w));
+        Assert.True(RootTruncated(root));
+        Assert.True(Truncated(Subitems(root).Single()));
+    }
+
+    [Fact]
+    public void ADefaultWalkOverTwentyThousandHiddenSiblingsStopsAtTheVisitCap()
+    {
+        var h = new WalkHarness();
+        var w = WalkHarness.Window(new FakeNode("Shown"));
+        var hidden = Enumerable.Range(0, 20_000).Select(i => new FakeNode("H" + i) { Visible = false }).ToArray();
+        w.Add(hidden);
+        var root = Parse(h.Run(w));
+        Assert.True(RootTruncated(root));
+        Assert.True(hidden.Count(n => n.Reads("IsVisible") > 0) <= 16_000);
+    }
+
+    [Fact]
+    public void AFiftyThousandDeepChainIsCutAtTheDepthCapWithoutAStackOverflow()
+    {
+        var h = new WalkHarness();
+        var root = Parse(h.Run(Chain(50_000)));
+        Assert.Equal(201, Depth(root)); // root 0, window 1, nodes down to depth 200
+        Assert.True(RootTruncated(root));
+        var deepest = All(root).Last();
+        Assert.True(Truncated(deepest));
+        Assert.All(All(root).Where(n => Subitems(n).Any()), n => Assert.True(Truncated(n)));
+    }
+
+    [Fact]
+    public void ADepthCapOverrideIsHonoured()
+    {
+        var h = new WalkHarness { Limits = new ViewTreeLimits { MaxDepth = 5 } };
+        var root = Parse(h.Run(Chain(40)));
+        Assert.Equal(6, Depth(root));
+    }
+
+    [Fact]
+    public void ACycleTerminatesAndEveryNodeIsReportedOnce()
+    {
+        var h = new WalkHarness();
+        var a = new FakeNode("A");
+        var b = new FakeNode("B");
+        a.Add(b);
+        b.ChildrenOverride = () => new IBugseeViewNode[] { a, new FakeNode("Leaf") };
+        var root = Parse(h.Run(WalkHarness.Window(a)));
+        Assert.Equal(new[] { "A", "B", "Leaf" }, All(root).Skip(2).Select(n => n.GetProperty("class_name").GetString()).ToArray());
+    }
+
+    [Fact]
+    public void ACycleThatEmitsNothingStillTerminates()
+    {
+        var h = new WalkHarness();
+        var a = new FakeNode("A", BugseeViewNodeKind.Composite) { Handle = null };
+        var b = new FakeNode("B", BugseeViewNodeKind.Composite) { Handle = null };
+        a.Add(b);
+        b.Add(a);
+        Assert.Null(h.Run(a));
+    }
+
+    [Fact]
+    public void ANodeReachableTwiceIsReportedOnce()
+    {
+        var h = new WalkHarness();
+        var shared = new FakeNode("Shared");
+        var root = Parse(h.Run(WalkHarness.Window(new FakeNode("P1").Add(shared), new FakeNode("P2").Add(shared))));
+        Assert.Single(All(root), n => n.GetProperty("class_name").GetString() == "Shared");
+    }
+
+    [Fact]
+    public void ATinyBudgetStillAnswersWithTheRootTheWindowsAndTheMarkers()
+    {
+        var h = new WalkHarness { Limits = new ViewTreeLimits { TimeBudgetMs = 0 } };
+        h.Clock.StepMs = 1;
+        var root = Parse(h.Run(Grid()));
+        Assert.True(RootTruncated(root));
+        var window = Subitems(root).Single();
+        Assert.True(Truncated(window));
+    }
+
+    [Fact]
+    public void AnOversizedPayloadIsReplacedByTheRootAndTheWindowsOnly()
+    {
+        var h = new WalkHarness { Limits = new ViewTreeLimits { MaxBytes = 400 } };
+        var json = h.Run(Grid())!;
+        Assert.True(Encoding.UTF8.GetByteCount(json) <= 400);
+        var root = Parse(json);
+        Assert.True(RootTruncated(root));
+        var window = Subitems(root).Single();
+        Assert.True(Truncated(window));
+        Assert.Empty(Subitems(window));
+        Assert.Equal("[0,0,1080,2400]", window.GetProperty("bounds").GetRawText());
+    }
+
+    [Fact]
+    public void APayloadThatCannotFitEvenAsTheRootAnswersNull()
+    {
+        var h = new WalkHarness { Limits = new ViewTreeLimits { MaxBytes = 10 } };
+        Assert.Null(h.Run(Grid()));
+    }
+
+    [Fact]
+    public void TheDefaultLimitsAreTheDesignedOnes()
+    {
+        var d = ViewTreeLimits.Default;
+        Assert.Equal(40, d.TimeBudgetMs);
+        Assert.Equal(2000, d.MaxEmitted);
+        Assert.Equal(16_000, d.MaxVisited);
+        Assert.Equal(200, d.MaxDepth);
+        Assert.Equal(512 * 1024, d.MaxBytes);
+    }
+}

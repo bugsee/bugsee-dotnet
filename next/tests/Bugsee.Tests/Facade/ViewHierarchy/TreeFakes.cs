@@ -187,7 +187,7 @@ internal sealed class WalkHarness
     public static JsonElement Parse(string? json)
     {
         Assert.NotNull(json);
-        return JsonDocument.Parse(json!).RootElement.Clone();
+        return JsonDocument.Parse(json!, new JsonDocumentOptions { MaxDepth = 2000 }).RootElement.Clone();
     }
 
     private static class Assert
