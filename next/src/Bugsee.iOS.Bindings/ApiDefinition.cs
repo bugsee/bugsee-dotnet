@@ -30,6 +30,14 @@ namespace BugseePlugin.Bindings.iOS;
 [Internal] delegate void BugseeBreadcrumbFilter (IBGSBreadcrumb breadcrumb, [BlockCallback] BugseeBreadcrumbFilterDecision decision);
 [Internal] delegate void BugseeExtendedReportHandler ([NullAllowed] BugseeExtendedReport report);
 
+// bgen generates the I<Protocol> interfaces itself, but this file is compiled first and refers to them,
+// so each used one needs an empty forward declaration (a test checks used-vs-declared).
+interface IBGSBreadcrumb {}
+interface IBGSSpan {}
+interface IBGSTransaction {}
+interface IBGSBugseeExchangeFactory {}
+interface IBugseeNetworkSanitizer {}
+
 // ==================================================================================== GLUE
 
 /// <summary>Implemented by managed code; called by the glue's BGSBugseeWrapper. All optional.</summary>
