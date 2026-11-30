@@ -245,6 +245,34 @@ public class MsBuildTaskTests
     }
 
     [Fact]
+    public void FailOnError_with_a_failed_upload_logs_an_error_with_the_outcome_before_returning_false()
+    {
+        using var t = new TempDir();
+        t.WriteText("mapping.txt", Builders.Mapping("f1"));
+        var engine = new FakeEngine();
+        var runner = new FakeRunner { Result = _ => new ProcessRunResult(true, 3) };
+
+        Assert.False(Upload(engine, t, GoodEnv(), runner, failOnError: true).Execute());
+
+        var error = Assert.Single(engine.Errors);
+        Assert.Contains("BSYME", error, StringComparison.Ordinal);
+        Assert.Contains("failed", error, StringComparison.Ordinal);
+        Assert.DoesNotContain(Fake.Token, engine.All, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Without_FailOnError_a_failed_upload_returns_true_and_logs_no_error()
+    {
+        using var t = new TempDir();
+        t.WriteText("mapping.txt", Builders.Mapping("f2"));
+        var engine = new FakeEngine();
+        var runner = new FakeRunner { Result = _ => new ProcessRunResult(true, 3) };
+
+        Assert.True(Upload(engine, t, GoodEnv(), runner).Execute());
+        Assert.Empty(engine.Errors);
+    }
+
+    [Fact]
     public void A_missing_token_is_a_quiet_skip_that_does_not_fail_or_warn()
     {
         using var t = new TempDir();
@@ -331,14 +359,17 @@ public class MsBuildTaskTests
         task.CliTokenEnvironmentVariable = "";
         Assert.True(task.Execute());
         Assert.Empty(launcher.Started);
-        Assert.Contains("BSYMR", engine.All + string.Join("|", engine.Warnings), StringComparison.Ordinal);
+        Assert.Contains("BSYMR", engine.All, StringComparison.Ordinal);
+        Assert.Empty(engine.Warnings); // a warning would fail -warnaserror builds
+        Assert.Empty(engine.Errors);
 
         var engine2 = new FakeEngine();
         var task2 = Detached(engine2, t, GoodEnv(), launcher, new FakeRunner());
         task2.UploadTypes = Array.Empty<ITaskItem>();
         Assert.True(task2.Execute());
         Assert.Empty(launcher.Started);
-        Assert.Single(engine2.Warnings);
+        Assert.Empty(engine2.Warnings);
+        Assert.Contains("BSYMR", engine2.All, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -382,7 +413,7 @@ public class MsBuildTaskTests
     }
 
     [Fact]
-    public void A_refusal_is_a_warning_by_default_so_a_misconfigured_upload_never_breaks_a_customer_build()
+    public void A_refusal_is_a_low_importance_message_by_default_so_a_misconfigured_upload_never_breaks_a_customer_build()
     {
         using var t = new TempDir();
         t.WriteText("mapping.txt", Builders.Mapping("u4"));
@@ -391,7 +422,9 @@ public class MsBuildTaskTests
 
         var task = Upload(engine, t, env, new FakeRunner());
         Assert.True(task.Execute());
-        Assert.Single(engine.Warnings);
+        Assert.Empty(engine.Warnings);
+        Assert.Empty(engine.Errors);
+        Assert.Contains("BSYMR", engine.All, StringComparison.Ordinal);
         Assert.DoesNotContain(Fake.Token, engine.All, StringComparison.Ordinal);
     }
 

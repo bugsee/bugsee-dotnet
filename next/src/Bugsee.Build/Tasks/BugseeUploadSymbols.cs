@@ -103,7 +103,16 @@ public sealed class BugseeUploadSymbols : Microsoft.Build.Utilities.Task
                 AllowEmpty: true, StrictCredentials: false);
 
             var report = UploadService.RunAsync(request, guarded, log, System.Threading.CancellationToken.None).GetAwaiter().GetResult();
-            return report.Exit == ToolExit.Ok || !FailOnError;
+            if (report.Exit == ToolExit.Ok || !FailOnError)
+            {
+                return true;
+            }
+            if (!Log.HasLoggedErrors)
+            {
+                // Returning false without an error is MSB4181 with no reason; name the outcome (a fixed enum name, no native text).
+                log.Error("Symbol upload failed (" + report.Exit + "); see the messages above, or set BugseeSymbolUploadFailOnError=false to not fail the build.");
+            }
+            return false;
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {

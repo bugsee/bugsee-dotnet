@@ -109,7 +109,7 @@ remaining files are **not** attempted, so a rejected token is not hammered), 413
 unknown, so it is not guessed (open question 8).
 
 The MSBuild task **never fails a build unless `BugseeSymbolUploadFailOnError=true`** (16.18): a failed upload, a refusal
-and an unexpected exception are all warnings (`BSYMW`, `BSYMR`), and a skip is a normal-importance message.
+and an unexpected exception are never errors; a refusal or exception (`BSYMR`) is a low-importance message (so `-warnaserror` is unaffected; visible at `-v:d`), a launch failure is a warning (`BSYMW`), and a skip is a normal-importance message. With `FailOnError` a failed upload logs `BSYME` with the outcome name before the task fails. On Windows the upload CLI is resolved through PATH/PATHEXT; a `.cmd`/`.bat` (npm style) runs through `cmd.exe /c` with every argument quoted, and an argument containing a quote, `%` or a line break is refused rather than passed.
 
 ## MSBuild integration
 

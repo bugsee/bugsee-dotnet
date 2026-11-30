@@ -7,7 +7,7 @@ namespace Bugsee.Build.Tasks;
 /// <summary>
 /// Bridges <see cref="IToolLog"/> to MSBuild. Only text the library composed from fixed vocabulary reaches it; the
 /// tasks never call LogErrorFromException (it prints the exception message and stack: workbook 1.6).
-/// When <c>warnOnly</c> is set, errors are logged as warnings so a symbol upload never fails a customer's build
+/// When <c>warnOnly</c> is set, errors are logged as low-importance messages so a symbol upload never fails a customer's build
 /// (workbook 16.18).
 /// </summary>
 internal sealed class MsBuildLog : IToolLog
@@ -31,7 +31,9 @@ internal sealed class MsBuildLog : IToolLog
     {
         if (_warnOnly)
         {
-            _log.LogWarning(null, _prefix + "R", null, null, 0, 0, 0, 0, "{0}", message);
+            // A low-importance message, not a warning: a warning would fail a customer's -warnaserror /
+            // TreatWarningsAsErrors build, and this upload must never fail a build unless FailOnError.
+            _log.LogMessage(MessageImportance.Low, _prefix + "R: " + message);
         }
         else
         {

@@ -142,7 +142,7 @@ public class MsBuildIntegrationTests : IDisposable
     public void The_default_detached_upload_reports_a_configuration_refusal_in_the_build_log()
     {
         var env = new Dictionary<string, string?> { ["BUGSEE_APP_TOKEN"] = Fake.Token, ["BUGSEE_ENDPOINT"] = Fake.Endpoint };
-        var (exit, output) = Dotnet(Fixture("defaults"), env, "-p:Configuration=Release", "-p:BugseeSymbolsTool=" + _work.Combine("no-such-tool"));
+        var (exit, output) = Dotnet(Fixture("defaults"), env, "-p:Configuration=Release", "-p:BugseeSymbolsTool=" + _work.Combine("no-such-tool"), "-v:d");
         Assert.True(exit == 0, output);
         Assert.Contains("BSYMR", output, StringComparison.Ordinal);
         Assert.DoesNotContain("started in the background", output, StringComparison.Ordinal);
@@ -150,11 +150,25 @@ public class MsBuildIntegrationTests : IDisposable
     }
 
     [Fact]
-    public void A_misconfigured_upload_warns_by_default_and_fails_the_build_only_on_request_and_never_prints_the_token()
+    public void An_unconfigured_cli_contract_does_not_fail_a_warnaserror_build()
+    {
+        var env = new Dictionary<string, string?> { ["BUGSEE_APP_TOKEN"] = Fake.Token, ["BUGSEE_ENDPOINT"] = Fake.Endpoint };
+        foreach (var wait in new[] { "false", "true" })
+        {
+            var (exit, output) = Dotnet(Fixture("werror" + wait), env, "-p:Configuration=Release", "-warnaserror",
+                "-p:BugseeSymbolUploadWait=" + wait, "-p:BugseeSymbolsTool=" + _work.Combine("no-such-tool"), "-v:d");
+            Assert.True(exit == 0, output);
+            Assert.Contains("BSYMR", output, StringComparison.Ordinal);
+            Assert.DoesNotContain("warning BSYMR", output, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void A_misconfigured_upload_never_warns_by_default_and_fails_the_build_only_on_request_and_never_prints_the_token()
     {
         var env = new Dictionary<string, string?> { ["BUGSEE_APP_TOKEN"] = Fake.Token, ["BUGSEE_ENDPOINT"] = Fake.Endpoint };
         // The CLI contract names are deliberately unset: the upload is refused, not guessed.
-        var (exit, output) = Dotnet(Fixture(), env, "-p:Configuration=Release", "-p:BugseeSymbolUploadWait=true");
+        var (exit, output) = Dotnet(Fixture(), env, "-p:Configuration=Release", "-p:BugseeSymbolUploadWait=true", "-v:d");
         Assert.True(exit == 0, output);
         Assert.Contains("BSYMR", output, StringComparison.Ordinal);
         Assert.DoesNotContain(Fake.Token, output, StringComparison.Ordinal);

@@ -12,7 +12,8 @@ internal sealed record ProcessSpec(
     string FileName,
     IReadOnlyList<string> Arguments,
     IReadOnlyDictionary<string, string> Environment,
-    string? EndpointForGuard);
+    string? EndpointForGuard,
+    string? RawArguments = null);
 
 internal sealed record ProcessRunResult(bool Started, int ExitCode);
 
@@ -35,22 +36,7 @@ internal sealed class SystemDetachedLauncher : IDetachedLauncher
 {
     public bool Start(ProcessSpec spec)
     {
-        var info = new ProcessStartInfo(spec.FileName)
-        {
-            UseShellExecute = false,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            RedirectStandardInput = true,
-            CreateNoWindow = true,
-        };
-        foreach (var a in spec.Arguments)
-        {
-            info.ArgumentList.Add(a);
-        }
-        foreach (var kv in spec.Environment)
-        {
-            info.Environment[kv.Key] = kv.Value;
-        }
+        var info = ProcessStartFactory.Create(spec);
         try
         {
             var process = Process.Start(info);
@@ -119,22 +105,7 @@ internal sealed class SystemProcessRunner : IProcessRunner
 {
     public async Task<ProcessRunResult> RunAsync(ProcessSpec spec, CancellationToken ct)
     {
-        var info = new ProcessStartInfo(spec.FileName)
-        {
-            UseShellExecute = false,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            RedirectStandardInput = true,
-            CreateNoWindow = true,
-        };
-        foreach (var a in spec.Arguments)
-        {
-            info.ArgumentList.Add(a);
-        }
-        foreach (var kv in spec.Environment)
-        {
-            info.Environment[kv.Key] = kv.Value;
-        }
+        var info = ProcessStartFactory.Create(spec);
 
         Process? process;
         try
@@ -177,6 +148,37 @@ internal sealed class SystemProcessRunner : IProcessRunner
     }
 }
 
+internal static class ProcessStartFactory
+{
+    public static ProcessStartInfo Create(ProcessSpec spec)
+    {
+        var info = new ProcessStartInfo(spec.FileName)
+        {
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            RedirectStandardInput = true,
+            CreateNoWindow = true,
+        };
+        if (spec.RawArguments != null)
+        {
+            info.Arguments = spec.RawArguments;
+        }
+        else
+        {
+            foreach (var a in spec.Arguments)
+            {
+                info.ArgumentList.Add(a);
+            }
+        }
+        foreach (var kv in spec.Environment)
+        {
+            info.Environment[kv.Key] = kv.Value;
+        }
+        return info;
+    }
+}
+
 internal sealed class CliUploadTransport : IUploadTransport
 {
     private readonly IProcessRunner _runner;
@@ -209,7 +211,12 @@ internal sealed class CliUploadTransport : IUploadTransport
             [_contract.TokenEnvironmentVariable] = _token.Reveal(),
             [_contract.EndpointEnvironmentVariable] = _endpoint.ToString().TrimEnd('/'),
         };
-        var result = await _runner.RunAsync(new ProcessSpec(_contract.Executable, BuildArguments(item), env, _endpoint.ToString()), ct).ConfigureAwait(false);
+        var command = ExecutableResolver.ResolveForCurrentOs(_contract.Executable, BuildArguments(item));
+        if (command == null)
+        {
+            return new AttemptResult(AttemptKind.Permanent, null, null, "the upload CLI is a batch script and an argument cannot be passed to it safely");
+        }
+        var result = await _runner.RunAsync(new ProcessSpec(command.FileName, command.Arguments, env, _endpoint.ToString(), command.RawArguments), ct).ConfigureAwait(false);
         if (!result.Started)
         {
             return new AttemptResult(AttemptKind.Permanent, null, null, "the upload CLI could not be started");
