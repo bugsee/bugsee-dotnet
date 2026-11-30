@@ -101,6 +101,38 @@ public class ChannelHolderTests
     }
 
     [Fact]
+    public void ASecondProducerIsSentInlineOnItsOwnThreadWhileAnotherSendIsBlocked()
+    {
+        var h = new ChannelHolder();
+        var release = new ManualResetEventSlim();
+        var inSend = new ManualResetEventSlim();
+        var threads = new Dictionary<string, int>();
+        var ch = new FakeChannel
+        {
+            OnCall = _ => { }
+        };
+        var blocker = new FakeChannel();
+        blocker.OnCall = _ =>
+        {
+            if (!inSend.IsSet) { inSend.Set(); release.Wait(5000); }
+        };
+        h.OnChannelAvailable(blocker);
+        h.SetStatus(SdkStatus.Launched);
+        var a = Task.Run(() => Put(h, "A"));
+        Assert.True(inSend.Wait(5000));
+        int bThread = 0, sentOn = -1;
+        var b = Task.Run(() =>
+        {
+            bThread = Environment.CurrentManagedThreadId;
+            h.Submit(SubmissionKind.Log, c => { sentOn = Environment.CurrentManagedThreadId; c.Log(null, "B", null, LogSource.Custom); });
+            Assert.Equal(bThread, sentOn); // reached the channel on B's thread before Submit returned
+        });
+        Assert.True(Blocking.Within(b, 2000));
+        release.Set();
+        Assert.True(Blocking.Within(a, 5000));
+    }
+
+    [Fact]
     public void KeepWithStampBuffersBeforeLaunchAndFlushesInOrderOnLaunching()
     {
         var ch = new FakeChannel();

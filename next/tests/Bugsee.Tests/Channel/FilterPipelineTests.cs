@@ -295,4 +295,15 @@ public class SdkFilterRequestsTests
         Assert.NotNull(r.Begin(FilterKind.Log, ChannelPlatform.Android));
         Assert.Null(r.Begin(FilterKind.Log, ChannelPlatform.Android));
     }
+
+    [Fact]
+    public void AStalledBreadcrumbKindDoesNotStarveLogOrNetwork()
+    {
+        var r = new SdkFilterRequests(new ManualTime(), maxPending: 2);
+        Assert.NotNull(r.Begin(FilterKind.Breadcrumb, ChannelPlatform.Android));
+        Assert.NotNull(r.Begin(FilterKind.Breadcrumb, ChannelPlatform.Android));
+        Assert.Null(r.Begin(FilterKind.Breadcrumb, ChannelPlatform.Android));
+        Assert.NotNull(r.Begin(FilterKind.Log, ChannelPlatform.Android));
+        Assert.NotNull(r.Begin(FilterKind.Network, ChannelPlatform.Android));
+    }
 }

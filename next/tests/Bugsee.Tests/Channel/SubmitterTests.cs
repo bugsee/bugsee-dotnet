@@ -310,6 +310,16 @@ public class BreadcrumbSubmitterTests
     }
 
     [Fact]
+    public void FilterRewritingTheLevelToAnUnknownNameIsDroppedAndCounted()
+    {
+        var (s, ch, _) = Make(ChannelPlatformFacts.Android);
+        s.SetFilter(ManagedFilters.FromSync<BreadcrumbRecord>(c => new BreadcrumbRecord(c.Category, c.Type, c.Message, "bogus", c.Data, c.TimestampMillis)));
+        s.Add(T.Crumb("m"));
+        Assert.Empty(ch.Crumbs);
+        Assert.Equal(1, s.RejectedAfterFilterCount);
+    }
+
+    [Fact]
     public void DefaultKeepsTheSdkFilterRunning()
     {
         var (s, ch, _) = Make(ChannelPlatformFacts.Android);

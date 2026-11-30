@@ -96,7 +96,22 @@ namespace Bugsee.Internal.Channel
             return false;
         }
 
+        private long _rejectedAfterFilter;
+
+        /// <summary>Filter results dropped because the filter rewrote the level to an unknown name.</summary>
+        public long RejectedAfterFilterCount => Interlocked.Read(ref _rejectedAfterFilter);
+
         private void Deliver(BreadcrumbRecord crumb)
+        {
+            if (crumb.Level != null && !IsManagedLevel(crumb.Level))
+            {
+                Interlocked.Increment(ref _rejectedAfterFilter);
+                return;
+            }
+            DeliverChecked(crumb);
+        }
+
+        private void DeliverChecked(BreadcrumbRecord crumb)
             => _holder.Submit(SubmissionKind.Breadcrumb, channel =>
             {
                 var stamped = crumb.With(ResolveTimestamp(channel.Platform.Platform, crumb.TimestampMillis, channel));

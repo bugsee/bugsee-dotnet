@@ -45,8 +45,9 @@ namespace Bugsee.Internal.Channel
     ///   <see cref="EnterRegistration"/>; sending is suspended while any registration is open and resumes
     ///   when the last one is disposed.
     /// - No lock is ever held while the native channel is called (5.4.1): the native side may run the
-    ///   customer's filter on this thread. Sending is single-file (one drainer at a time, FIFO per kind), so
-    ///   a caller that finds a drain in progress only enqueues and returns.
+    ///   customer's filter on this thread. An item that is deliverable now, with no older backlog of its kind,
+    ///   is sent inline on the producer's thread. Only items that cannot go yet are queued; the single drainer
+    ///   flushes that backlog (FIFO per kind) on registration dispose or status change.
     /// - A send that throws drops that item and nothing else; no message is kept (1.6).
     /// - Network events on iOS are held until Launched (5.3.3), per <see cref="ChannelPlatformFacts"/>.
     /// </summary>
@@ -68,6 +69,7 @@ namespace Bugsee.Internal.Channel
         private int _status; // SdkStatus, guarded by _gate for writes, volatile reads
         private int _registering;
         private bool _draining;
+        private readonly bool[] _backlogInFlight = new bool[KindCount];
         private long _sendFailures;
 
         public ChannelHolder(PreLaunchPolicy policy = PreLaunchPolicy.KeepWithStamp, int maxBufferedPerKind = 1000)
@@ -159,6 +161,7 @@ namespace Bugsee.Internal.Channel
         public void Submit(SubmissionKind kind, Action<IWrapperChannel> send)
         {
             if (send == null) throw new ArgumentNullException(nameof(send));
+            IWrapperChannel? inline = null;
             lock (_gate)
             {
                 var status = (SdkStatus)_status;
@@ -170,12 +173,26 @@ namespace Bugsee.Internal.Channel
                 }
 
                 var queue = _queues[(int)kind];
-                if (queue.Count >= _maxBufferedPerKind)
+                var channel = Volatile.Read(ref _channel);
+                if (queue.Count == 0 && !_backlogInFlight[(int)kind] && channel != null
+                    && Volatile.Read(ref _registering) == 0 && Accepts(kind, status, channel))
+                {
+                    inline = channel;
+                }
+                else if (queue.Count >= _maxBufferedPerKind)
                 {
                     queue.Dequeue();
                     _dropped[(int)kind]++;
                 }
-                queue.Enqueue(send);
+                if (inline == null) queue.Enqueue(send);
+            }
+            if (inline != null)
+            {
+                // Deliverable and nothing older of this kind pending: send on the PRODUCER's thread, no lock held,
+                // outside the drainer. Program order per thread holds and the native filter runs on the caller (5.4, 5.6).
+                try { send(inline); }
+                catch (Exception) { Interlocked.Increment(ref _sendFailures); }
+                return;
             }
             Pump();
         }
@@ -188,12 +205,16 @@ namespace Bugsee.Internal.Channel
                 _draining = true;
             }
 
+            var lastKind = -1;
             while (true)
             {
                 Action<IWrapperChannel>? next = null;
                 IWrapperChannel? channel = null;
+                var nextKind = -1;
                 lock (_gate)
                 {
+                    if (lastKind >= 0) _backlogInFlight[lastKind] = false;
+                    lastKind = -1;
                     if (Volatile.Read(ref _registering) == 0)
                     {
                         channel = Volatile.Read(ref _channel);
@@ -204,6 +225,8 @@ namespace Bugsee.Internal.Channel
                                 if (_queues[i].Count > 0 && Accepts((SubmissionKind)i, (SdkStatus)_status, channel))
                                 {
                                     next = _queues[i].Dequeue();
+                                    nextKind = i;
+                                    _backlogInFlight[i] = true;
                                 }
                             }
                         }
@@ -215,6 +238,7 @@ namespace Bugsee.Internal.Channel
                     }
                 }
 
+                lastKind = nextKind;
                 try { next(channel!); }
                 catch (Exception) { Interlocked.Increment(ref _sendFailures); }
             }

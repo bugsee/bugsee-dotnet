@@ -65,7 +65,10 @@ Never post, never return a `Task` the caller may not await before the next line,
 ### Fire-and-forget: MAY be queued or asynchronous
 
 - `LogSubmitter.Log`, `NetworkSubmitter.Add`, `BreadcrumbSubmitter.Add`: they are write-only into the SDK and the
-  `ChannelHolder` already keeps FIFO order per kind. They must NOT be hopped to another thread by the adapter
+  `ChannelHolder` sends a deliverable item inline on the producer's thread (no lock held, no shared drainer), so program
+  order holds per thread and the native filter runs on the caller. Only items that cannot go yet (no channel,
+  registration open, status not accepting, older backlog of that kind pending) are queued, FIFO per kind, and flushed
+  on registration dispose or status change. They must NOT be hopped to another thread by the adapter
   (2.5.2: their filter runs on the calling thread, and a hop eats the deadline); "may be fire-and-forget" means
   the caller does not need a result, not that the adapter should post them. Calling them inline is the default.
 - Delivery of lifecycle events to managed subscribers (they arrive off the main thread from native already).

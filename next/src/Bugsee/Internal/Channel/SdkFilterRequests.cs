@@ -14,13 +14,14 @@ namespace Bugsee.Internal.Channel
     ///   callback (a late write to a recycled pooled entry would land on another line). Forgetting discards the
     ///   answer; it never passes the line through.
     /// - Android breadcrumbs: no timer (see <see cref="FilterDeadlinePolicy"/>). The ticket lives until answered.
-    /// - At <c>maxPending</c> open tickets <see cref="Begin"/> returns null. The adapter then leaves the request
+    /// - At <c>maxPending</c> open tickets OF THAT KIND <see cref="Begin"/> returns null. The adapter then leaves the request
     ///   unanswered, which is a drop (fail closed), never a pass-through.
     /// </summary>
     internal sealed class SdkFilterRequests
     {
         private readonly IScheduler _scheduler;
         private readonly int _maxPending;
+        private readonly int[] _pendingByKind = new int[16];
         private int _pending;
 
         public SdkFilterRequests(IScheduler scheduler, int maxPending = 1024)
@@ -33,27 +34,38 @@ namespace Bugsee.Internal.Channel
 
         public Ticket? Begin(FilterKind kind, ChannelPlatform platform)
         {
-            if (Interlocked.Increment(ref _pending) > _maxPending)
+            // One cap per kind: a stalled breadcrumb filter (no timer on Android) must not starve log and network.
+            var k = (int)kind;
+            if (Interlocked.Increment(ref _pendingByKind[k]) > _maxPending)
             {
-                Interlocked.Decrement(ref _pending);
+                Interlocked.Decrement(ref _pendingByKind[k]);
                 return null;
             }
-            var ticket = new Ticket(this);
+            Interlocked.Increment(ref _pending);
+            var ticket = new Ticket(this, k);
             var deadline = FilterDeadlinePolicy.For(kind, platform);
             if (deadline.HasValue)
             {
-                ticket.Gate.Arm(_scheduler, deadline.Value, () => Interlocked.Decrement(ref _pending));
+                ticket.Gate.Arm(_scheduler, deadline.Value, () => Release(k));
             }
             return ticket;
+        }
+
+        private void Release(int k)
+        {
+            Interlocked.Decrement(ref _pendingByKind[k]);
+            Interlocked.Decrement(ref _pending);
         }
 
         internal sealed class Ticket
         {
             private readonly SdkFilterRequests _owner;
+            private readonly int _kind;
 
-            internal Ticket(SdkFilterRequests owner)
+            internal Ticket(SdkFilterRequests owner, int kind)
             {
                 _owner = owner;
+                _kind = kind;
                 Gate = new DeadlineGate();
             }
 
@@ -63,7 +75,7 @@ namespace Bugsee.Internal.Channel
             public bool TryComplete()
             {
                 if (!Gate.TryFinish()) return false;
-                Interlocked.Decrement(ref _owner._pending);
+                _owner.Release(_kind);
                 return true;
             }
         }
