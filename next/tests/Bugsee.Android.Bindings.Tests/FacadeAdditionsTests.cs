@@ -112,4 +112,88 @@ public class FacadeAdditionsTests
     {
         Assert.Contains("com.bugsee.library.DotnetManagedException", File.ReadAllText(Paths.SurfaceDoc));
     }
+
+    // ---- group 2: spans, appearance, view hierarchy, native secure views (P3 J1, P6 H1/L1/K3/K4)
+
+    private static string[] ParamTypes(XElement m) => m.Elements("parameter").Select(p => (string)p.Attribute("type")!).ToArray();
+
+    [Fact]
+    public void SpansAndTransactionsAreBoundWithTheirStatusEnum()
+    {
+        var bugsee = Bugsee();
+        Assert.Equal(2, bugsee.Elements("method").Count(m => (string)m.Attribute("name")! == "startTransaction"));
+        var span = Assert.Single(bugsee.Elements("method"), m => (string)m.Attribute("name")! == "startSpan");
+        Assert.Equal(new[] { "java.lang.String", "java.lang.String" }, ParamTypes(span));
+        Assert.Single(Arities(bugsee, "getActiveSpan"));
+
+        var spanType = TypeOrNull("com.bugsee.library.contracts.performance", "Span");
+        Assert.NotNull(spanType);
+        var names = spanType!.Elements("method").Select(m => (string)m.Attribute("name")!).ToHashSet();
+        foreach (var n in new[] { "setName", "setDescription", "setAttribute", "setStatus", "startChildSpan", "finish", "isFinished", "getStatus" })
+        {
+            Assert.Contains(n, names);
+        }
+        var transaction = TypeOrNull("com.bugsee.library.contracts.performance", "Transaction");
+        Assert.NotNull(transaction);
+        Assert.NotNull(TypeOrNull("com.bugsee.library.contracts.performance", "SpanStatus"));
+    }
+
+    [Fact]
+    public void ThePerformanceInternalsStayUnbound()
+    {
+        foreach (var t in new[] { "BugseeTrace", "PerformanceDataConsumer", "PerformanceProvider", "SpanFactory", "StartupEventConsumer", "StartupEventType", "TransactionListener" })
+        {
+            Assert.Null(TypeOrNull("com.bugsee.library.contracts.performance", t));
+        }
+    }
+
+    [Fact]
+    public void AppearanceIsBoundWithTheSdksOwnReportNames()
+    {
+        Assert.Single(Arities(Bugsee(), "getAppearance"));
+        var appearance = TypeOrNull("com.bugsee.library.contracts.appearance", "Appearance");
+        Assert.NotNull(appearance);
+        var names = appearance!.Elements("method").Select(m => (string)m.Attribute("name")!).ToHashSet();
+        foreach (var n in new[] { "setColor", "getColor", "setString", "getString" })
+        {
+            Assert.Contains(n, names);
+        }
+        var report = TypeOrNull("com.bugsee.library.contracts.appearance", "ReportAppearance");
+        Assert.NotNull(report);
+        var fields = report!.Elements("field").ToDictionary(f => (string)f.Attribute("name")!, f => ((string)f.Attribute("value")!).Trim('"'));
+        Assert.True(fields.Count >= 13, "the report appearance names are extracted from the SDK, not typed");
+        Assert.All(fields.Values, v => Assert.StartsWith("Report::", v, StringComparison.Ordinal));
+        Assert.Null(TypeOrNull("com.bugsee.library.contracts.appearance", "NotificationAppearance"));
+    }
+
+    [Fact]
+    public void CaptureViewHierarchyAndTheNativeSecureViewApisAreBound()
+    {
+        var bugsee = Bugsee();
+        Assert.Single(Arities(bugsee, "captureViewHierarchy"));
+        Assert.Equal(new[] { "android.view.View" }, Arities(bugsee, "addSecureView"));
+        Assert.Equal(new[] { "android.view.View" }, Arities(bugsee, "removeSecureView"));
+        Assert.Equal(new[] { "android.webkit.WebView" }, Arities(bugsee, "addSecureWebView"));
+        Assert.Equal(new[] { "java.lang.String" }, Arities(bugsee, "addSecureActivity"));
+        Assert.Equal(new[] { "java.lang.Class<?>", "java.lang.String" }.OrderBy(x => x, StringComparer.Ordinal), Arities(bugsee, "removeSecureActivity"));
+        Assert.Equal(new[] { "java.lang.Class<?>", "java.lang.String" }.OrderBy(x => x, StringComparer.Ordinal), Arities(bugsee, "isSecureActivity"));
+        // the manual rectangles are served by the wrapper registry, never the public rectangle API (plan K2)
+        Assert.Empty(Arities(bugsee, "addSecureRectangle"));
+        Assert.Empty(Arities(bugsee, "getAllSecureRectangles"));
+    }
+
+    [Fact]
+    public void TheGroupTwoAdditionsAreDocumented()
+    {
+        var doc = File.ReadAllText(Paths.SurfaceDoc);
+        foreach (var t in new[] { "performance.Span", "performance.Transaction", "performance.SpanStatus", "appearance.Appearance", "appearance.ReportAppearance" })
+        {
+            Assert.Contains("com.bugsee.library.contracts." + t, doc);
+        }
+        var members = doc[doc.IndexOf("## Bound members of `Bugsee`", StringComparison.Ordinal)..];
+        foreach (var m in new[] { "startTransaction", "startSpan", "getActiveSpan", "getAppearance", "captureViewHierarchy", "addSecureView", "removeSecureView", "addSecureWebView", "addSecureActivity", "removeSecureActivity", "isSecureActivity" })
+        {
+            Assert.Contains("`" + m + "`", members);
+        }
+    }
 }
