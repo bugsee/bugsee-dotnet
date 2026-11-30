@@ -57,6 +57,12 @@ exists while the hold is absent. So the facade change that adds the call is the 
 on, the SDK blacks out every display (video, touches, view hierarchy, screenshots) from the first frame until
 `channel.onWrapperReady()`, which closes the privacy window before the managed side has published its secure rectangles.
 
+- **Pairing (enforced both ways by `ProviderTests.HoldIsNeverOnWithoutAManagedCallerThatReleasesIt`):** the manifest hold and the
+  managed `DotNetWrapper.NotifyWrapperReady()` call are one change. Hold without a caller fails (permanently black recordings);
+  a caller without the hold also fails (the privacy window stays open). The module that wires the call (P2, plan A14) adds, in the
+  same change, inside `<application>` of `Native/AndroidManifest.xml`:
+  `<meta-data android:name="com.bugsee.wrapper-hold" android:value="true" />`. The key is the SDK's own (a test finds it in the
+  pinned core classes). P1 reviews that manifest line; nothing else in this project changes.
 - **Release:** the managed layer will call `DotNetWrapper.notifyWrapperReady()` once its secure rectangles are published
   (not implemented yet). The call is idempotent, sticky if it comes before launch, and a no-op when no hold was requested.
 - **When recording would stay black** (the hold is never released): the managed side never reaches the call. For example the

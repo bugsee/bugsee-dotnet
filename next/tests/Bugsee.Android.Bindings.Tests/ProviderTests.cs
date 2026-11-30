@@ -196,6 +196,11 @@ public class ProviderTests
         {
             return "hold is declared on but no managed code calls DotNetWrapper.notifyWrapperReady: every recording would stay black";
         }
+        if (!holdDeclaredOn && managedCallerExists)
+        {
+            return "managed code calls DotNetWrapper.notifyWrapperReady but the manifest does not declare com.bugsee.wrapper-hold=true: " +
+                   "the change that adds the call must add the meta-data (decision: hold ON by default)";
+        }
         return null;
     }
 
