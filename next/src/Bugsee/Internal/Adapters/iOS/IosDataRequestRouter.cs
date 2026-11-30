@@ -6,8 +6,8 @@ namespace BugseePlugin.Internal.Adapters.Ios
 {
     /// <summary>
     /// Answers the SDK's <c>requestData</c> (workbook Part 7). The only type the iOS SDK sends is "vh" (view hierarchy),
-    /// and it is NOT in scope for this wrapper: the answer is nil, so the SDK captures without managed data. An unknown
-    /// type is answered nil too. Contract: the SDK asks on the MAIN thread and arms a 500 ms timer after we return, so
+    /// and it is answered by the managed view-hierarchy source when one is registered (nil when none is, so the SDK captures
+    /// without managed data). An unknown type is answered nil. Contract: the SDK asks on the MAIN thread and arms a 500 ms timer after we return, so
     /// the reply is given INLINE, exactly once, with no hop, no wait and no allocation of work for another thread. A reply
     /// callback that throws is swallowed (nothing from it is kept).
     /// </summary>
@@ -40,13 +40,59 @@ namespace BugseePlugin.Internal.Adapters.Ios
                 Interlocked.Increment(ref _unknownRequests);
             }
 
+            var once = new Once(reply);
+            IViewHierarchySource? source = null;
+            if (string.Equals(dataType, ViewHierarchyType, StringComparison.Ordinal))
+            {
+                try
+                {
+                    source = _source();
+                }
+                catch (Exception)
+                {
+                    // a broken factory answers nil
+                }
+            }
+
+            if (source == null)
+            {
+                once.Reply(null);
+                return;
+            }
+
             try
             {
-                reply(null);
+                // Inline, on the caller's (main) thread: no hop, no wait, no timer. A source that answers later is forwarded once;
+                // the SDK's own 500 ms timer covers a source that never answers.
+                source.Capture(once.Reply);
             }
             catch (Exception)
             {
-                // the glue guards once-only; a throwing reply must not unwind into the SDK
+                once.Reply(null);
+            }
+        }
+
+        private sealed class Once
+        {
+            private readonly Action<string?> _reply;
+            private int _done;
+
+            public Once(Action<string?> reply) => _reply = reply;
+
+            public void Reply(string? data)
+            {
+                if (Interlocked.Exchange(ref _done, 1) != 0)
+                {
+                    return;
+                }
+                try
+                {
+                    _reply(data);
+                }
+                catch (Exception)
+                {
+                    // the glue guards once-only; a throwing reply must not unwind into the SDK
+                }
             }
         }
     }
