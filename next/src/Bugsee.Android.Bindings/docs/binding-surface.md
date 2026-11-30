@@ -22,6 +22,7 @@ Two rules shaped the list:
 | `DotNetWrapper` (Java) | `Java/com/bugsee/dotnet/wrapper/` | The one `BugseeWrapper` registered with the SDK. Java 8 default methods and a callback proxy in generated C# is the generator risk the Android sync report names; a thin Java adapter removes it and lets the SDK's calls be answered natively before a managed runtime exists. |
 | `WrapperDelegate` (Java interface) | same | The only thing C# implements: four methods, non-generic. |
 | `DotNetWrapperInitProvider` | same + `Native/AndroidManifest.xml` | Registers the wrapper from `onExtensionCreate()` at `android:initOrder="200"` (core provider is 100), before `Application.onCreate` (workbook 2.2). |
+| `DotnetManagedException` (Java) | `Java/com/bugsee/library/` | The managed-exception carrier for `Bugsee.logException` (facade F1, P5). Package `com.bugsee.library` and the name are the previous SDK's. Not logged, no cause, a null reason is an empty message. |
 | `WrapperIdentity.TYPE` | `WrapperIdentity.java` | The ONE spelling of the wrapper type string (2.4.3). |
 | `WrapperVersion.VERSION` | generated at build from `<BugseeWrapperVersion>` in the csproj | Compile-time constant registered natively (2.4.1); the Java source holds no copy. |
 | AAR packaging | `_BugseeBuildWrapperAar` target | `javac` against the core classes, then zipped with the manifest and a consumer ProGuard file into `dotnet-wrapper.aar`. The net8 class library writes a stub manifest for its own AAR, so the provider declaration has to travel in an AAR of our own to be merged into the app. Checked by building a scratch app (see Verification). |
@@ -92,6 +93,7 @@ Every type here appears in the trimmed API. `Bugsee` is further trimmed to the m
 |---|---|
 | `com.bugsee.dotnet.wrapper.DotNetWrapper` | Managed-facing handle of the adapter: instance, channel getter, delegate setter, identity refinement, secure-rectangle publishing, ready signal. |
 | `com.bugsee.dotnet.wrapper.WrapperDelegate` | The four-method interface C# implements for lifecycle, view hierarchy and report handler hooks. |
+| `com.bugsee.library.DotnetManagedException` | Hand-written carrier (Java/): the Throwable a managed exception travels in to `logException` (facade F1); message is the managed JSON document, nothing else. Same name and package as the previous SDK. |
 | `com.bugsee.library.Bugsee` | Public API the customer-facing layer forwards to (members below). |
 | `com.bugsee.library.contracts.common.Callback1` | Completion callback of `launch`, `relaunch`, `upload`, `deleteCollectedDataOnDevice` and the filters' answer. |
 | `com.bugsee.library.contracts.common.DataRequestResultCallback` | Reply handle `WrapperDelegate.requestData` receives. |

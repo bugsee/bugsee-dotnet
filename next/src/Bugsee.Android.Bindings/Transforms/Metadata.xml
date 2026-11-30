@@ -9,7 +9,7 @@
 
   <!-- 2. Types inside each kept package -->
   <remove-node path="/api/package[@name='com.bugsee.dotnet.wrapper']/*[not(@name='DotNetWrapper' or @name='WrapperDelegate')]" />
-  <remove-node path="/api/package[@name='com.bugsee.library']/*[not(@name='Bugsee')]" />
+  <remove-node path="/api/package[@name='com.bugsee.library']/*[not(@name='Bugsee' or @name='DotnetManagedException')]" />
   <remove-node path="/api/package[@name='com.bugsee.library.contracts.common']/*[not(@name='Callback1' or @name='DataRequestResultCallback')]" />
   <remove-node path="/api/package[@name='com.bugsee.library.contracts.exchange']/*[not(@name='Breadcrumb' or @name='Breadcrumb.Level' or @name='BugseeExchangeFactory' or @name='Event' or @name='EventFilter' or @name='LogEvent' or @name='NetworkEvent' or @name='NetworkEvent.NetworkBodyAbsenceReason' or @name='NetworkEvent.NetworkEventStage' or @name='NetworkEvent.WebSocketEventType')]" />
   <remove-node path="/api/package[@name='com.bugsee.library.contracts.internal']/*[not(@name='BugseeWrapperChannel' or @name='LogSource')]" />

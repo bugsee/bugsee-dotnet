@@ -85,7 +85,7 @@ public class FacadeAdditionsTests
     {
         var src = CarrierSource();
         Assert.Contains("package com.bugsee.library;", src);
-        Assert.Matches(@"public final class DotnetManagedException extends (Throwable|Exception|RuntimeException)", src);
+        Assert.Matches(@"public final class DotnetManagedException extends (Throwable|Exception|RuntimeException)\b", src);
         Assert.Matches(@"public DotnetManagedException\(String reason\)", src);
     }
 
@@ -104,7 +104,7 @@ public class FacadeAdditionsTests
     public void TheCarrierNeverLogsOrFormatsTheReason()
     {
         var src = CarrierSource();
-        Assert.DoesNotMatch(@"Log\.|System\.(out|err)|printStackTrace|getMessage|toString\s*\(", src);
+        Assert.DoesNotMatch(@"\bLog\.|System\.(out|err)|printStackTrace|getMessage|toString\s*\(", src);
     }
 
     [Fact]
