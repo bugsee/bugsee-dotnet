@@ -39,10 +39,17 @@ internal sealed class FakePerformance : INativePerformance
         }
     }
 
-    /// <summary>The most recently created handle (the fake itself holds it weakly through this single slot only until the next start).</summary>
-    public object? LastHandle { get; private set; }
+    private object? _lastHandle;
 
-    private object? NewHandle() => LastHandle = ReturnNull ? null : new FakeHandle(++_next);
+    /// <summary>Hands the most recently created handle to the test and forgets it, so the fake never keeps a handle alive.</summary>
+    public object? TakeLastHandle()
+    {
+        var handle = _lastHandle;
+        _lastHandle = null;
+        return handle;
+    }
+
+    private object? NewHandle() => _lastHandle = ReturnNull ? null : new FakeHandle(++_next);
 
     private static int Id(object h) => ((FakeHandle)h).Id;
 

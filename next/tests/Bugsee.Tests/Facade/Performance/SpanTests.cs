@@ -407,7 +407,7 @@ public class SpanTests
     private static (IBugseeSpan, WeakReference) StartAndFinishKeepingOnlyAWeakHandle(FakePerformance fake)
     {
         var span = Bugsee.StartSpan("s");
-        var handle = fake.LastHandle!;
+        var handle = fake.TakeLastHandle()!;
         var weak = new WeakReference(handle);
         span.Finish();
         return (span, weak);
