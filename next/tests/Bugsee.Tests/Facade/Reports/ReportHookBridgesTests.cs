@@ -150,7 +150,16 @@ public class IosReportProxyAdapterTests
     public void AttachmentsGoThroughAndARefusalIsAResult()
     {
         var (adapter, native) = Make();
-        Assert.True(adapter.AddAttachmentFile("/tmp/x", "f", null, false));
+        var file = System.IO.Path.GetTempFileName();
+        try
+        {
+            System.IO.File.WriteAllBytes(file, new byte[] { 1, 2 });
+            Assert.True(adapter.AddAttachmentFile(file, "f", null, false));
+        }
+        finally
+        {
+            System.IO.File.Delete(file);
+        }
         Assert.True(adapter.AddAttachmentBytes(new byte[] { 1 }, "b", null));
         Assert.Equal(new[] { "f", "b" }, native.Attachments);
         native.Refuse = true;

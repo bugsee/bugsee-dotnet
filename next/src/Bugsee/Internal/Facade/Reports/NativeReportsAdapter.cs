@@ -1,5 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
+using BugseePlugin.Internal.Facade.Core;
+using BugseePlugin.Internal.Safety;
 
 namespace BugseePlugin.Internal.Facade.Reports
 {
@@ -54,7 +57,89 @@ namespace BugseePlugin.Internal.Facade.Reports
     /// <summary>Applies the managed fields of an extended report to its native writer, then uploads. One failing step never stops the upload.</summary>
     internal static class ExtendedReportApplier
     {
-        public static bool Apply(IExtendedReportWriter writer, ExtendedReportData data) => throw new NotImplementedException();
+        public static bool Apply(IExtendedReportWriter writer, ExtendedReportData data)
+        {
+            var failed = 0;
+            void Step(Action step)
+            {
+                try
+                {
+                    step();
+                }
+                catch (Exception error)
+                {
+                    failed++;
+                    FacadeDiagnostics.Warn(SafeError.Describe("Upload: a report field", error));
+                }
+            }
+
+            if (data.Summary != null)
+            {
+                Step(() => writer.SetSummary(data.Summary));
+            }
+            if (data.Description != null)
+            {
+                Step(() => writer.SetDescription(data.Description));
+            }
+            if (data.Severity.HasValue)
+            {
+                Step(() => writer.SetSeverity(data.Severity.Value));
+            }
+            Step(() => writer.SetLabels(data.Labels));
+            Step(() =>
+            {
+                writer.ClearAttributes();
+                var rejected = 0;
+                foreach (var pair in data.Attributes)
+                {
+                    if (!writer.SetAttribute(pair.Key, pair.Value))
+                    {
+                        rejected++;
+                    }
+                }
+                if (rejected > 0)
+                {
+                    FacadeDiagnostics.Warn("Upload: " + rejected + " attribute(s) were not accepted by the SDK.");
+                }
+            });
+
+            var refused = 0;
+            foreach (var attachment in data.Attachments)
+            {
+                Step(() =>
+                {
+                    if (!writer.AddAttachment(attachment))
+                    {
+                        refused++;
+                    }
+                });
+            }
+            if (refused > 0)
+            {
+                FacadeDiagnostics.Warn("Upload: " + refused + " attachment(s) were refused by the SDK.");
+            }
+
+            if (data.ScreenshotData != null)
+            {
+                Step(() => writer.SetScreenshot(data.ScreenshotData));
+            }
+
+            var uploadFailed = false;
+            try
+            {
+                writer.Upload();
+            }
+            catch (Exception error)
+            {
+                uploadFailed = true;
+                FacadeDiagnostics.Warn(SafeError.Describe("Upload", error));
+            }
+            if (failed > 0 && !uploadFailed)
+            {
+                FacadeDiagnostics.Warn("Upload: " + failed + " report field(s) could not be written; the rest was uploaded.");
+            }
+            return !uploadFailed;
+        }
     }
 
     /// <summary>
@@ -63,21 +148,87 @@ namespace BugseePlugin.Internal.Facade.Reports
     /// </summary>
     internal sealed class NativeReportsAdapter : INativeReports
     {
+        private readonly IReportsNativeApi _api;
+        private readonly int? _defaultSeverity;
+
         public NativeReportsAdapter(IReportsNativeApi api, int? defaultSeverity = null)
         {
-            throw new NotImplementedException();
+            _api = api;
+            _defaultSeverity = defaultSeverity;
         }
 
-        public bool IsRunning => throw new NotImplementedException();
+        public bool IsRunning => _api.IsLaunched;
 
-        public bool ShowReportDialog(ReportRequest request) => throw new NotImplementedException();
+        public bool ShowReportDialog(ReportRequest request)
+        {
+            try
+            {
+                _api.ShowDialog(NullIfEmpty(request.Summary), NullIfEmpty(request.Description), request.Severity ?? _defaultSeverity, NullIfNone(request.Labels));
+                return true;
+            }
+            catch (Exception error)
+            {
+                FacadeDiagnostics.Warn(SafeError.Describe("ShowReport", error));
+                return false;
+            }
+        }
 
-        public bool Upload(ReportRequest request) => throw new NotImplementedException();
+        public bool Upload(ReportRequest request)
+        {
+            try
+            {
+                _api.Upload(request.Summary, request.Description, request.Severity ?? _defaultSeverity, NullIfNone(request.Labels));
+                return true;
+            }
+            catch (Exception error)
+            {
+                FacadeDiagnostics.Warn(SafeError.Describe("Upload", error));
+                return false;
+            }
+        }
 
-        public void CreateReport(Action<NativeExtendedReport?> callback) => throw new NotImplementedException();
+        public void CreateReport(Action<NativeExtendedReport?> callback)
+        {
+            var delivered = 0;
+            _api.Create(handle =>
+            {
+                if (Interlocked.Exchange(ref delivered, 1) != 0)
+                {
+                    return;
+                }
+                NativeExtendedReport? report = null;
+                if (handle != null)
+                {
+                    try
+                    {
+                        report = new NativeExtendedReport(handle, _api.Read(handle));
+                    }
+                    catch (Exception error)
+                    {
+                        FacadeDiagnostics.Warn(SafeError.Describe("CreateReport", error));
+                    }
+                }
+                callback(report);
+            });
+        }
 
-        public bool UploadReport(object handle, ExtendedReportData data) => throw new NotImplementedException();
+        public bool UploadReport(object handle, ExtendedReportData data)
+        {
+            try
+            {
+                return ExtendedReportApplier.Apply(_api.Writer(handle), data);
+            }
+            catch (Exception error)
+            {
+                FacadeDiagnostics.Warn(SafeError.Describe("Upload", error));
+                return false;
+            }
+        }
 
-        public void SetHookSink(INativeReportHookSink? sink) => throw new NotImplementedException();
+        public void SetHookSink(INativeReportHookSink? sink) => _api.SetHookSink(sink);
+
+        private static string? NullIfEmpty(string? text) => string.IsNullOrEmpty(text) ? null : text;
+
+        private static IReadOnlyList<string>? NullIfNone(IReadOnlyList<string>? labels) => labels == null || labels.Count == 0 ? null : labels;
     }
 }
