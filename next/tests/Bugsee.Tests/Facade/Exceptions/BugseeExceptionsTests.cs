@@ -38,7 +38,7 @@ public class BugseeExceptionsTests
         Assert.Equal("payments", call.Domain);
         Assert.Equal("DotnetManagedException", call.Payload.Name);
         Assert.Equal("System.InvalidOperationException", JsonDocument.Parse(call.Payload.ReasonJson).RootElement.GetProperty("name").GetString());
-        Assert.DoesNotContain("SECRET", call.Payload.ReasonJson);
+        Assert.Equal("SECRET-VALUE-123", JsonDocument.Parse(call.Payload.ReasonJson).RootElement.GetProperty("reason").GetString());
     }
 
     [Theory]

@@ -35,15 +35,36 @@ public class ExceptionPayloadBuilderTests
     }
 
     [Fact]
-    public void TheDocumentNamesTheExceptionTypeAndNothingFromItsMessage()
+    public void TheDocumentNamesTheExceptionTypeAndCarriesItsMessageAsReason()
     {
         var ex = Thrown("SECRET-VALUE-123");
         ex.Data["token"] = "SECRET-DATA-456";
         var payload = ExceptionPayloadBuilder.Build(ex);
         Assert.Equal("System.InvalidOperationException", Doc(payload).GetProperty("name").GetString());
-        Assert.Equal("", Doc(payload).GetProperty("reason").GetString());
-        Assert.DoesNotContain("SECRET", payload.ReasonJson);
+        Assert.Equal("SECRET-VALUE-123", Doc(payload).GetProperty("reason").GetString());
+        Assert.DoesNotContain("SECRET-DATA", payload.ReasonJson);
         Assert.DoesNotContain("SECRET", payload.Name);
+    }
+
+    [Fact]
+    public void AnInnerExceptionCarriesItsOwnMessage()
+    {
+        var outer = new InvalidOperationException("outer-msg", new ArgumentException("inner-msg"));
+        var doc = Doc(ExceptionPayloadBuilder.Build(outer));
+        Assert.Equal("outer-msg", doc.GetProperty("reason").GetString());
+        Assert.Equal("inner-msg", doc.GetProperty("inner").GetProperty("reason").GetString());
+    }
+
+    [Fact]
+    public void AMessageThatThrowsLeavesReasonEmpty()
+    {
+        var doc = Doc(ExceptionPayloadBuilder.Build(new ThrowingMessage()));
+        Assert.Equal("", doc.GetProperty("reason").GetString());
+    }
+
+    private sealed class ThrowingMessage : Exception
+    {
+        public override string Message => throw new InvalidOperationException("boom");
     }
 
     [Fact]
