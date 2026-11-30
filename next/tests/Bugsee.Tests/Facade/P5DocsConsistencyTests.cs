@@ -50,12 +50,28 @@ public class P5DocsConsistencyTests
     }
 
     [Fact]
-    public void TheApiTableNamesTheRestoredDelegates()
+    public void TheApiTableNamesTheRealCallbackTypes()
     {
         var doc = Doc();
-        Assert.Contains("CreateReport(BugseeExtendedReportCreationHandler)", doc, StringComparison.Ordinal);
-        Assert.Contains("SetAttachmentsHandler(BugseeAttachmentsHandler?)", doc, StringComparison.Ordinal);
-        Assert.DoesNotContain("CreateReport(Action<", doc, StringComparison.Ordinal);
-        Assert.DoesNotContain("SetAttachmentsHandler(Func<", doc, StringComparison.Ordinal);
+        Assert.Contains("CreateReport(Action<IBugseeExtendedReport?>)", doc, StringComparison.Ordinal);
+        Assert.Contains("SetAttachmentsHandler(Func<IBugseeReport, IList<IBugseeAttachment>>?)", doc, StringComparison.Ordinal);
+        Assert.DoesNotContain("BugseeExtendedReportCreationHandler", doc, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheDocDoesNotPromiseGuardEditsOrAScannerExemption()
+    {
+        var doc = Doc();
+        Assert.DoesNotContain("next-gen-facade-g0-p5-guards", doc, StringComparison.Ordinal);
+        Assert.DoesNotContain("exempts exactly", doc, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void NoPublicDelegateTypeIsDeclared()
+    {
+        var found = Directory.EnumerateFiles(Path.Combine(RepoPaths.NextRoot, "src", "Bugsee", "Public"), "*.cs", SearchOption.AllDirectories)
+            .Where(p => Regex.IsMatch(File.ReadAllText(p), @"public\s+delegate\s"))
+            .Select(p => Path.GetFileName(p)).ToList();
+        Assert.True(found.Count == 0, "public delegate types trip the ApiSurface guards (generated ctor/BeginInvoke members): " + string.Join(", ", found));
     }
 }
