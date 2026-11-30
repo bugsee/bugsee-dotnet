@@ -28,6 +28,23 @@ public class RawMessageScannerTests
             string.Join("\n", findings.Select(f => $"  {f.File}:{f.Line} {f.Rule} {f.Snippet}")));
     }
 
+    [Theory]
+    [InlineData("Bugsee.Maui")]
+    [InlineData("Bugsee.Feedback")]
+    [InlineData("Bugsee.Extensions.Logging")]
+    public void AddOnPackageSourceHasNoRawMessageUse(string package)
+    {
+        // Facade plan 3.12: the privacy scan covers every package that ships, not only the core library.
+        var root = Path.Combine(RepoPaths.NextRoot, "src", package);
+        Assert.True(RawMessageScanner.SourceFiles(root).Any(), "scanner found no source in " + package);
+        Assert.Empty(RawMessageScanner.UnreadableNativeSources(root));
+        var findings = RawMessageScanner.ScanTree(root);
+        Assert.True(
+            findings.Count == 0,
+            "raw exception text reaches a throw/log/string:\n" +
+            string.Join("\n", findings.Select(f => $"  {f.File}:{f.Line} {f.Rule} {f.Snippet}")));
+    }
+
     [Fact]
     public void LibraryHasNoNativeSourceTheScannerCannotRead()
     {
