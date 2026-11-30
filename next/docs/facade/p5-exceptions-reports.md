@@ -1,8 +1,8 @@
-# P5: exceptions and reports (phase a)
+# P5: exceptions and reports
 
 Module rows F1-F6 and G1-G5 of the facade plan. Phase (a) is the managed core: public members, seam interfaces, neutral
-implementations, fakes and unit tests. It depends on G0 only. The Android and iOS seam implementations (phase b) wait for the
-bindings (P1); the exact native members they need are in the last section. Tests: `tests/Bugsee.Tests/Facade/{Exceptions,Reports}`;
+implementations, fakes and unit tests. Phase (b), the Android and iOS seam implementations over the bindings, is also in this branch (see "Phase (b): what was implemented").
+The native members phase (b) uses are listed in "Native members phase (b) uses". Tests: `tests/Bugsee.Tests/Facade/{Exceptions,Reports}`;
 consumer probes `tests/Bugsee.Consumer.Compile/Probe.{Exceptions,Reports}.cs`.
 
 ## Public API (namespace `BugseePlugin`)
@@ -78,7 +78,7 @@ the document at 64 exceptions, frames at 256. A hidden flag marks leading frames
 | `INativeReports.CreateReport / UploadReport` | `createReport(ReportCreationListener)`, `upload(Report)` | `createReportWithCompletion:`, `uploadReport:` |
 | `INativeReports.SetHookSink` + `INativeReportProxy` | `DotNetWrapper` report hooks over `AndroidReportHandlerGlue`; `Report` | glue `beforeReportCreated:/afterReportCreated:` over `IosReportHandlerRouter`; `BGSReportContract` |
 
-## What phase (b) needs from P1 (exact native members)
+## Native members phase (b) uses (P1 bindings)
 
 Android (current binding already has `logException` 1 and 3 argument forms, `logUnhandledException`, `createReport`, `upload`, `showReportDialog`, `Report`, `ReportCreationListener`):
 1. The hand-written Java carrier `DotnetManagedException` (a `Throwable` whose message is the JSON document, class name kept) so `logException(Throwable, String, int)` shows the right name.
@@ -87,7 +87,7 @@ Android (current binding already has `logException` 1 and 3 argument forms, `log
 4. A synchronous (returns after the report is persisted) `logUnhandledException` for a dying process; today's completion cannot be relied on after `abort()`.
 5. Android platform hook: `AndroidEnvironment.UnhandledExceptionRaiser` (in `Mono.Android`, no native binding needed).
 
-iOS (not bound yet, listed as "Deliberately not bound"):
+iOS (bound now; the seam calls them, unmeasured on a device):
 1. `+[Bugsee logException:reason:domain:skipFrames:completion:]`, `+[Bugsee logUnhandledException:reason:completion:]` (the completion form; plus a persisted-before-return variant for the dying process, same as Android 4).
 2. `BugseeExtendedReport` field accessors for the fields above and `BugseeAttachment` construction (bound as types, setters to confirm); `createReport` / `upload(report)` are bound.
 3. `BGSReportContract`: `reportId`, `reportType`, `severity`, `summary`, `description`, `email`/user identifier, `labels` (`replaceLabels:`, `clearLabels`), attributes read, `addAttachmentFromFile/Bytes`, `attachmentCount`, clear attachments (the existing `IIosReportNative` has most; clear and attribute read to confirm).
@@ -114,7 +114,7 @@ Thin platform files (conversions only, compile-checked for net8.0-android and ne
 
 Platform decisions, all unmeasured on a device: a request without severity on iOS is Medium (2) (the iOS calls take one); on Android labels without a severity use `IssueSeverity.Medium`.
 Attachments of a created report are not read back (`ExtendedReportData.Attachments` is empty); the iOS extended report has no screenshot setter in the binding, so `SetScreenshot` throws `NotSupportedException` and the applier reports one warning and still uploads.
-The iOS seam file calls the SDK through the alias `NativeSdk` because `IosLaunchAndPinsTests.TheWrapperLayerNeverUsesPublicSdkApisForItsOwnExchange` (not P5-owned) pattern-matches `BugseeNative.`; see p5-requests.
+The iOS seam file calls the SDK through the alias `NativeSdk` because `IosLaunchAndPinsTests.TheWrapperLayerNeverUsesPublicSdkApisForItsOwnExchange` (P2-owned) pattern-matches `BugseeNative.`; see p5-requests.
 
 ## Deviations from the plan, and why
 
@@ -137,7 +137,7 @@ uses the full budget, does not seal, does not cancel the token; handler not regi
 ## Phase (b) test evidence
 
 Red/green pairs: `red: shared exceptions seam adapter ...` / `green: ...`, `red: shared reports seam adapter ...` / `green: ...`, `red: report call shapes ...` / `green: ...` (8 failing for NotImplementedException, then 8 passing).
-Review fix: `red: iOS report proxy adapter reads labels, attributes, count and clears attachments` / `green: ...` (5 failing by assertion, then 904 passing in total); the iOS proxy adapter now reads labels, attributes and the attachment count from the report and clears attachments over the binding (mutation-checked: labels, attributes, count, clear and the limiter reset each fail a test when removed).
+Review fixes: the iOS proxy reads and clear that an earlier review fix added in P2-owned files were reverted (`red:`/`green:` pair after d423a8c and 237791d; 1 failing by `Assert.Throws` for `ClearAttachments`, then 900 passing); the reads are deferred to P2 (p5-requests).
 The platform files have no host red test (they need the Android and iOS runtimes); they are checked by building `net8.0-android` and `net8.0-ios` (0 warnings, 0 errors), by the shared guards (no `.Message`, no logging, facade seams never touch the wrapper channel) and by thinness: every decision lives in a tested Internal file.
 Mutation checks for `ReportNativeRules`: label threshold, text flag, severity gate, ulong accepted as integer or floating point, sbyte as number (the last survived once, the test was strengthened); the reports adapter's once-only delivery guard was disabled and failed its test.
 Final run (Release): `dotnet test tests/Bugsee.Tests` 900 passed, ApiSurface 139, Android bindings 65, iOS bindings 121 (1 skipped, not P5); `dotnet build Bugsee.Next.sln -c Release` 0 warnings, 0 errors.
@@ -153,5 +153,6 @@ Final run (Release): `dotnet test tests/Bugsee.Tests` 900 passed, ApiSurface 139
 * Phase (b) on devices: nothing in `Platforms/*/Facade/{Exceptions,Reports}` ran. In particular: that `DotnetManagedException` shows the right name and JSON on Android; the Android `Report` setters and `Bugsee.upload(Report)` accepting a report the app edited; iOS `BugseeExtendedReport` setters and `setAttachment:` semantics (replace by name?); `IssueSeverity.fromIntValue` mapping of 1..5; the report hooks on both platforms (hosts reach `AndroidReportHandlerGlue` / the iOS router only after the wrapper is started by the lifecycle seam).
 * Android `logUnhandledException` is not documented as persisting before it returns; a dying process may lose the record (request 4 to P1 above is still open). iOS waits at most 2 s for the completion.
 * The iOS `IsLaunched` reads the lifecycle status, not an SDK getter; a launch that finished before the wrapper delegate attached reads as not launched.
-* iOS report handler proxy reads (`BindingReportNative.Labels`, `Attributes`): the NSMutableArray/NSMutableDictionary snapshot and the NSNumber kind mapping (boolean, double, otherwise integer) ran only in a build, not on a device.
+* iOS report handler proxy: `Labels`, `Attributes`, `AttachmentCount` read as empty/0 and `ClearAttachments` is refused until P2 exposes them (p5-requests, To P2). A handler that appends labels through the proxy therefore replaces the report's existing labels.
+* `PlatformHookRelay` forwards every `Runtime.MarshalManagedException` as terminating, so on iOS any managed exception marshalled into Objective-C files a crash report and blocks up to 2 s in `NativeExceptionsAdapter`, even if native code catches it. Not gated, not measured on a device.
 * Reading a created report back: attachments and screenshot are not read on either platform; iOS attribute values read as text, boolean, integer or double only.
