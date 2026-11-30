@@ -69,6 +69,7 @@ BugseePlugin.BugseeIssueType
 BugseePlugin.BugseeIssueType.Bug = 1 -> BugseePlugin.BugseeIssueType
 BugseePlugin.BugseeIssueType.Crash = 3 -> BugseePlugin.BugseeIssueType
 BugseePlugin.BugseeIssueType.Error = 2 -> BugseePlugin.BugseeIssueType
+BugseePlugin.BugseeLaunchContextProviderHandler
 BugseePlugin.BugseeLaunchOptions
 BugseePlugin.BugseeLaunchOptions.CaptureBreadcrumbs.get -> bool
 BugseePlugin.BugseeLaunchOptions.CaptureBreadcrumbs.set -> void
@@ -132,6 +133,34 @@ BugseePlugin.BugseeLaunchOptions.ViewHierarchyEnabled.get -> bool
 BugseePlugin.BugseeLaunchOptions.ViewHierarchyEnabled.set -> void
 BugseePlugin.BugseeLaunchOptions.WifiOnlyUpload.get -> bool
 BugseePlugin.BugseeLaunchOptions.WifiOnlyUpload.set -> void
+BugseePlugin.BugseeLifecycleEventArgs
+BugseePlugin.BugseeLifecycleEventArgs.Name.get -> string!
+BugseePlugin.BugseeLifecycleEventArgs.ReportId.get -> string?
+BugseePlugin.BugseeLifecycleEventArgs.Type.get -> BugseePlugin.BugseeLifecycleEventType
+BugseePlugin.BugseeLifecycleEventHandler
+BugseePlugin.BugseeLifecycleEventType
+BugseePlugin.BugseeLifecycleEventType.AfterFeedbackShown = 11 -> BugseePlugin.BugseeLifecycleEventType
+BugseePlugin.BugseeLifecycleEventType.AfterReportAssembled = 13 -> BugseePlugin.BugseeLifecycleEventType
+BugseePlugin.BugseeLifecycleEventType.AfterReportShown = 7 -> BugseePlugin.BugseeLifecycleEventType
+BugseePlugin.BugseeLifecycleEventType.AfterReportUploaded = 9 -> BugseePlugin.BugseeLifecycleEventType
+BugseePlugin.BugseeLifecycleEventType.BeforeFeedbackShown = 10 -> BugseePlugin.BugseeLifecycleEventType
+BugseePlugin.BugseeLifecycleEventType.BeforeReportAssembled = 12 -> BugseePlugin.BugseeLifecycleEventType
+BugseePlugin.BugseeLifecycleEventType.BeforeReportShown = 6 -> BugseePlugin.BugseeLifecycleEventType
+BugseePlugin.BugseeLifecycleEventType.BeforeReportUploaded = 8 -> BugseePlugin.BugseeLifecycleEventType
+BugseePlugin.BugseeLifecycleEventType.BlackoutEnded = 17 -> BugseePlugin.BugseeLifecycleEventType
+BugseePlugin.BugseeLifecycleEventType.BlackoutStarted = 16 -> BugseePlugin.BugseeLifecycleEventType
+BugseePlugin.BugseeLifecycleEventType.Launched = 0 -> BugseePlugin.BugseeLifecycleEventType
+BugseePlugin.BugseeLifecycleEventType.Launching = 14 -> BugseePlugin.BugseeLifecycleEventType
+BugseePlugin.BugseeLifecycleEventType.Paused = 4 -> BugseePlugin.BugseeLifecycleEventType
+BugseePlugin.BugseeLifecycleEventType.RelaunchedAfterCrash = 5 -> BugseePlugin.BugseeLifecycleEventType
+BugseePlugin.BugseeLifecycleEventType.ReportAssemblyFailed = 18 -> BugseePlugin.BugseeLifecycleEventType
+BugseePlugin.BugseeLifecycleEventType.ReportUploadFailed = 19 -> BugseePlugin.BugseeLifecycleEventType
+BugseePlugin.BugseeLifecycleEventType.ReportUploadFailedWithFutureRetry = 20 -> BugseePlugin.BugseeLifecycleEventType
+BugseePlugin.BugseeLifecycleEventType.Resumed = 3 -> BugseePlugin.BugseeLifecycleEventType
+BugseePlugin.BugseeLifecycleEventType.Started = 1 -> BugseePlugin.BugseeLifecycleEventType
+BugseePlugin.BugseeLifecycleEventType.Stopped = 2 -> BugseePlugin.BugseeLifecycleEventType
+BugseePlugin.BugseeLifecycleEventType.Stopping = 15 -> BugseePlugin.BugseeLifecycleEventType
+BugseePlugin.BugseeLifecycleEventType.Unknown = -1 -> BugseePlugin.BugseeLifecycleEventType
 BugseePlugin.BugseeLogLevel
 BugseePlugin.BugseeLogLevel.Debug = 4 -> BugseePlugin.BugseeLogLevel
 BugseePlugin.BugseeLogLevel.Error = 1 -> BugseePlugin.BugseeLogLevel
@@ -148,6 +177,19 @@ BugseePlugin.BugseeSeverityLevel.Medium = 2 -> BugseePlugin.BugseeSeverityLevel
 BugseePlugin.BugseeStartupHoldRelease
 BugseePlugin.BugseeStartupHoldRelease.AfterFirstPublish = 0 -> BugseePlugin.BugseeStartupHoldRelease
 BugseePlugin.BugseeStartupHoldRelease.Early = 1 -> BugseePlugin.BugseeStartupHoldRelease
+BugseePlugin.BugseeStatus
+BugseePlugin.BugseeStatus.Launched = 2 -> BugseePlugin.BugseeStatus
+BugseePlugin.BugseeStatus.Launching = 1 -> BugseePlugin.BugseeStatus
+BugseePlugin.BugseeStatus.NotLaunched = 0 -> BugseePlugin.BugseeStatus
+BugseePlugin.BugseeStatus.Stopped = 4 -> BugseePlugin.BugseeStatus
+BugseePlugin.BugseeStatus.Stopping = 3 -> BugseePlugin.BugseeStatus
+BugseePlugin.BugseeStatusChangedEventArgs
+BugseePlugin.BugseeStatusChangedEventArgs.PreviousStatus.get -> BugseePlugin.BugseeStatus
+BugseePlugin.BugseeStatusChangedEventArgs.Status.get -> BugseePlugin.BugseeStatus
+BugseePlugin.BugseeVersionInfo
+BugseePlugin.BugseeVersionInfo.NativeSdkBuild.get -> string?
+BugseePlugin.BugseeVersionInfo.NativeSdkVersion.get -> string!
+BugseePlugin.BugseeVersionInfo.WrapperVersion.get -> string!
 BugseePlugin.IBugsee
 BugseePlugin.IBugsee.IsSupported.get -> bool
 BugseePlugin.IBugseeLaunchOptions
