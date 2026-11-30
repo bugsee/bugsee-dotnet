@@ -1,5 +1,18 @@
 #nullable enable
 BugseePlugin.Bugsee
+BugseePlugin.BugseeAttachment
+BugseePlugin.BugseeAttachment.BugseeAttachment() -> void
+BugseePlugin.BugseeAttachment.DataBytes.get -> byte[]?
+BugseePlugin.BugseeAttachment.DataBytes.set -> void
+BugseePlugin.BugseeAttachment.DataPath.get -> string?
+BugseePlugin.BugseeAttachment.DataPath.set -> void
+BugseePlugin.BugseeAttachment.DataString.get -> string?
+BugseePlugin.BugseeAttachment.DataString.set -> void
+BugseePlugin.BugseeAttachment.FileName.get -> string?
+BugseePlugin.BugseeAttachment.FileName.set -> void
+BugseePlugin.BugseeAttachment.Name.get -> string!
+BugseePlugin.BugseeAttachment.Name.set -> void
+BugseePlugin.BugseeAttachmentsHandler
 BugseePlugin.BugseeColor
 BugseePlugin.BugseeColor.A.get -> byte
 BugseePlugin.BugseeColor.B.get -> byte
@@ -18,6 +31,7 @@ BugseePlugin.BugseeExceptionHandlers.Default = BugseePlugin.BugseeExceptionHandl
 BugseePlugin.BugseeExceptionHandlers.None = 0 -> BugseePlugin.BugseeExceptionHandlers
 BugseePlugin.BugseeExceptionHandlers.Platform = 4 -> BugseePlugin.BugseeExceptionHandlers
 BugseePlugin.BugseeExceptionHandlers.UnobservedTask = 2 -> BugseePlugin.BugseeExceptionHandlers
+BugseePlugin.BugseeExtendedReportCreationHandler
 BugseePlugin.BugseeIssueType
 BugseePlugin.BugseeIssueType.Bug = 1 -> BugseePlugin.BugseeIssueType
 BugseePlugin.BugseeIssueType.Crash = 3 -> BugseePlugin.BugseeIssueType
@@ -37,17 +51,53 @@ BugseePlugin.BugseeSeverityLevel.Low = 1 -> BugseePlugin.BugseeSeverityLevel
 BugseePlugin.BugseeSeverityLevel.Medium = 2 -> BugseePlugin.BugseeSeverityLevel
 BugseePlugin.IBugsee
 BugseePlugin.IBugsee.Assert(bool condition, string! description = "", string! location = "") -> void
+BugseePlugin.IBugsee.CreateReport(BugseePlugin.BugseeExtendedReportCreationHandler! reportCreationHandler) -> void
+BugseePlugin.IBugsee.CreateReportAsync(System.TimeSpan? timeout = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<BugseePlugin.IBugseeExtendedReport?>!
 BugseePlugin.IBugsee.HandleTaskExceptions.get -> bool
 BugseePlugin.IBugsee.HandleTaskExceptions.set -> void
 BugseePlugin.IBugsee.InstallExceptionHandlers(BugseePlugin.BugseeExceptionHandlers which = BugseePlugin.BugseeExceptionHandlers.Default) -> void
 BugseePlugin.IBugsee.IsSupported.get -> bool
 BugseePlugin.IBugsee.LogException(System.Exception! exception, string? domain = null) -> System.Threading.Tasks.Task<bool>!
 BugseePlugin.IBugsee.LogUnhandledException(System.Exception! exception) -> System.Threading.Tasks.Task<bool>!
+BugseePlugin.IBugsee.ShowReport(string? summary = null, string? description = null, BugseePlugin.BugseeSeverityLevel? severity = null, System.Collections.Generic.IReadOnlyList<string!>? labels = null) -> void
 BugseePlugin.IBugsee.UninstallExceptionHandlers() -> void
+BugseePlugin.IBugsee.Upload(BugseePlugin.IBugseeExtendedReport! report) -> void
+BugseePlugin.IBugsee.Upload(string? summary = null, string? description = null, BugseePlugin.BugseeSeverityLevel? severity = null, System.Collections.Generic.IReadOnlyList<string!>? labels = null) -> void
+BugseePlugin.IBugseeAttachment
+BugseePlugin.IBugseeAttachment.DataBytes.get -> byte[]?
+BugseePlugin.IBugseeAttachment.DataBytes.set -> void
+BugseePlugin.IBugseeAttachment.DataPath.get -> string?
+BugseePlugin.IBugseeAttachment.DataPath.set -> void
+BugseePlugin.IBugseeAttachment.DataString.get -> string?
+BugseePlugin.IBugseeAttachment.DataString.set -> void
+BugseePlugin.IBugseeAttachment.FileName.get -> string?
+BugseePlugin.IBugseeAttachment.FileName.set -> void
+BugseePlugin.IBugseeAttachment.Name.get -> string!
+BugseePlugin.IBugseeAttachment.Name.set -> void
+BugseePlugin.IBugseeExtendedReport
+BugseePlugin.IBugseeExtendedReport.Attachments.get -> System.Collections.Generic.IList<BugseePlugin.IBugseeAttachment!>?
+BugseePlugin.IBugseeExtendedReport.Attachments.set -> void
+BugseePlugin.IBugseeExtendedReport.Attributes.get -> System.Collections.Generic.IDictionary<string!, object!>?
+BugseePlugin.IBugseeExtendedReport.Attributes.set -> void
+BugseePlugin.IBugseeExtendedReport.Description.get -> string?
+BugseePlugin.IBugseeExtendedReport.Description.set -> void
+BugseePlugin.IBugseeExtendedReport.Labels.get -> System.Collections.Generic.IList<string!>?
+BugseePlugin.IBugseeExtendedReport.Labels.set -> void
+BugseePlugin.IBugseeExtendedReport.ScreenshotData.get -> byte[]?
+BugseePlugin.IBugseeExtendedReport.ScreenshotData.set -> void
+BugseePlugin.IBugseeExtendedReport.Severity.get -> BugseePlugin.BugseeSeverityLevel
+BugseePlugin.IBugseeExtendedReport.Severity.set -> void
+BugseePlugin.IBugseeExtendedReport.Summary.get -> string?
+BugseePlugin.IBugseeExtendedReport.Summary.set -> void
+BugseePlugin.IBugseeReport
+BugseePlugin.IBugseeReport.Severity.get -> BugseePlugin.BugseeSeverityLevel
+BugseePlugin.IBugseeReport.Type.get -> BugseePlugin.BugseeIssueType
 override BugseePlugin.BugseeColor.Equals(object? obj) -> bool
 override BugseePlugin.BugseeColor.GetHashCode() -> int
 override BugseePlugin.BugseeColor.ToString() -> string!
 static BugseePlugin.Bugsee.Assert(bool condition, string! description = "", string! location = "") -> void
+static BugseePlugin.Bugsee.CreateReport(BugseePlugin.BugseeExtendedReportCreationHandler! reportCreationHandler) -> void
+static BugseePlugin.Bugsee.CreateReportAsync(System.TimeSpan? timeout = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<BugseePlugin.IBugseeExtendedReport?>!
 static BugseePlugin.Bugsee.GetInstance() -> BugseePlugin.IBugsee!
 static BugseePlugin.Bugsee.HandleTaskExceptions.get -> bool
 static BugseePlugin.Bugsee.HandleTaskExceptions.set -> void
@@ -55,7 +105,10 @@ static BugseePlugin.Bugsee.InstallExceptionHandlers(BugseePlugin.BugseeException
 static BugseePlugin.Bugsee.IsSupported.get -> bool
 static BugseePlugin.Bugsee.LogException(System.Exception! exception, string? domain = null) -> System.Threading.Tasks.Task<bool>!
 static BugseePlugin.Bugsee.LogUnhandledException(System.Exception! exception) -> System.Threading.Tasks.Task<bool>!
+static BugseePlugin.Bugsee.ShowReport(string? summary = null, string? description = null, BugseePlugin.BugseeSeverityLevel? severity = null, System.Collections.Generic.IReadOnlyList<string!>? labels = null) -> void
 static BugseePlugin.Bugsee.UninstallExceptionHandlers() -> void
+static BugseePlugin.Bugsee.Upload(BugseePlugin.IBugseeExtendedReport! report) -> void
+static BugseePlugin.Bugsee.Upload(string? summary = null, string? description = null, BugseePlugin.BugseeSeverityLevel? severity = null, System.Collections.Generic.IReadOnlyList<string!>? labels = null) -> void
 static BugseePlugin.BugseeColor.Empty.get -> BugseePlugin.BugseeColor
 static BugseePlugin.BugseeColor.FromArgb(byte a, byte r, byte g, byte b) -> BugseePlugin.BugseeColor
 static BugseePlugin.BugseeColor.FromArgb(int argb) -> BugseePlugin.BugseeColor
