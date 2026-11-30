@@ -32,11 +32,32 @@ namespace Bugsee.Internal.Channel
         }
 
         /// <summary>
-        /// The stamp to take when an item is PRODUCED (5.2.5): the SDK clock, or -1 (TIMESTAMP_NOW) when there is
-        /// no channel yet or it cannot be read. Never a made-up time (5.2.8).
+        /// The stamp to take when an item is PRODUCED (5.2.5): the SDK clock when it is readable, else -1
+        /// (TIMESTAMP_NOW). <paramref name="producedAtMs"/> is ALWAYS the managed monotonic reading at production
+        /// (<see cref="IClock"/>); the caller keeps it on the item so that a line produced before any channel exists
+        /// (early host console output, before <c>setWrapper</c> delivered one) is converted at send time by
+        /// <see cref="ConvertAtSend"/> instead of landing at the instant of the flush. Never a made-up wall time (5.2.8).
         /// </summary>
-        public static long StampAtProduction(IWrapperChannel? channel)
-            => TryRead(channel, out var now) ? now : ChannelConstants.TimestampNow;
+        public static long StampAtProduction(IWrapperChannel? channel, IClock clock, out long producedAtMs)
+        {
+            producedAtMs = clock.NowMs;
+            return TryRead(channel, out var now) ? now : ChannelConstants.TimestampNow;
+        }
+
+        /// <summary>
+        /// Converts a managed production reading to the SDK clock at SEND time: sdkNow minus the managed age of the
+        /// item (both read now, so it is right even if the SDK clock base is epoch-derived and the managed clock is
+        /// not, and no offset is stored that could go stale when the device clock is adjusted, 5.2.5). Returns -1
+        /// when there is nothing to convert or no readable SDK clock (the platform cannot supply one: the SDK
+        /// stamps with its own "now", 5.2.8).
+        /// </summary>
+        public static long ConvertAtSend(long producedAtMs, IWrapperChannel? channel, IClock clock)
+        {
+            if (producedAtMs < 0 || !TryRead(channel, out var now)) return ChannelConstants.TimestampNow;
+            var age = Math.Max(0, clock.NowMs - producedAtMs);
+            var converted = now - age;
+            return converted < 0 ? ChannelConstants.TimestampNow : converted;
+        }
 
         /// <summary>
         /// A time a caller supplied (it must already be on the SDK clock). Null, NaN, infinite, negative or out of

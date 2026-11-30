@@ -79,14 +79,14 @@ itself is unobserved.
    call. The identity is refined later with `refineIdentityWithBuild:context:` on the *same* object, so no second
    channel is minted (workbook 5.1, "superseded channel").
 2. **`BGSBugseeWrapper`** delegating to the managed `BGSNetWrapperDelegate`: lifecycle (prefix stripped once, unknown
-   names forwarded as is), `vh` data requests (reply exactly once, nil if nobody answers), secure rectangles (managed
+   names forwarded as is), `vh` data requests (delivered to the delegate on the main thread via the asynchronous hop; reply exactly once; nil only if there is no delegate or it throws; a silent delegate is NOT answered by the glue, because the SDK bounds the request itself with `BGSManagedHierarchyTimeoutMs`, 500 ms, extracted into `native-surface.json` as `dataRequestTimeoutMs`, or 50 ms after 3 consecutive timeouts, and an early nil would count as an answer and defeat that degradation), secure rectangles (managed
    returns the little-endian int32 buffer; only an `NSData` is passed on), report hooks (completion exactly once,
    completed natively when the process is terminating or the hook throws). `onWrapperChannelAvailable:` is the first
    thing that runs and does one atomic store.
 3. **Launch helper** builds the launch dictionary: `wrapper_info = {type: "DOTNET", version, build}` and, **only
    when the caller supplies one**, `capture.crash-signals` (via the SDK's exported key symbol). No default mask is
    chosen here. See "Open questions".
-4. **Main-thread hop** for `launch`, `stop`, `showReportDialog`, `deleteCollectedDataOnDevice`: inline on main,
+4. **Main-thread hop** for `launch`, `stop`, `showReportDialog`, `deleteCollectedDataOnDevice` and the `vh` data request's delegate call: inline on main,
    `dispatch_async` otherwise. There is no synchronous dispatch to main anywhere in the glue (the SDK does one itself
    when launched off main). Public setters that must stay ordered with a later returning call (workbook 5.6) are
    plain calls to the lock-only SDK setters; no UIKit-touching ordered setter is bound yet, so there is no
@@ -103,9 +103,9 @@ itself is unobserved.
   unzips and really rejects a wrong zip; no binary is tracked.
 - Glue source: one `dotnet` literal and one `DOTNET` literal; one `setWrapper:` call, at `+load` and before the SDK launch; `wrapper_info`
   built from the constant; no invented crash mask; no `dispatch_sync`/waits; the hop shape and its use by the four
-  entry points; channel stored first and atomically; once-guards; no logs.
+  entry points (the SDK call must sit inside the hop block; a negative case proves a call after the block is rejected), the data request's delegate call inside the hop and no glue-side timer; channel stored first and atomically; once-guards; no logs.
 - `GlueHostTests`: compiles the glue against a **stub** SDK and runs `glue-host-tests/harness.m` on the Mac
-  (once-guards, prefix, launch options, hop inline on main / asynchronous off main without blocking). Proves the
+  (once-guards, prefix, launch options, hop inline on main / asynchronous off main without blocking, the `vh` delegate runs on main, a silent delegate gets no answer from the glue, a late reply is delivered once). The child's stdout and stderr are read concurrently under a 3 minute kill timeout. Proves the
   glue's own logic only.
 - Binding surface: every enum value, option key, lifecycle name and selector equals `native-surface.json`
   (extracted from the headers and, for what no header declares, from the pinned `bugsee-cocoa` source);
@@ -121,8 +121,9 @@ Re-extract after a pin change:
 ## Open questions (carried from the iOS sync report, not decided here)
 
 1. **Default crash-signals mask for .NET: proposed, pending SDK-team confirmation.** The glue passes
-   `capture.crash-signals` only when the caller supplies one; the managed layer supplies
+   `capture.crash-signals` only when the caller supplies one; the managed layer is to supply
    `CrashSignalMask.DefaultForDotNet()` (ABRT, ILL, TRAP; plus FPE on arm64; never SEGV or BUS) when the embedder does not.
+   Not applied yet: it is a unit-tested helper, and the launch-options assembly in the facade phase will apply it.
 2. **Two type strings (decided).** `wrapper_info.type` is exactly `DOTNET` (the SDK compares it case-sensitively and keys its
    crash logic off it); the type registered with `setWrapper:` (what the backend sees as `sdk.wrapper.type`) is lowercase
    `dotnet`. Two constants in `BGSNetIdentity.h`.

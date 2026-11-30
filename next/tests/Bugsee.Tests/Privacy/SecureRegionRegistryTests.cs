@@ -17,6 +17,66 @@ public class SecureRegionRegistryTests
         return (registry, metrics, main);
     }
 
+    // ---- non-finite origin, stale geometry ----
+
+    [Theory]
+    [InlineData(double.NaN, 0)]
+    [InlineData(0, double.PositiveInfinity)]
+    [InlineData(double.NegativeInfinity, 0)]
+    public void NonFiniteOriginIsRejectedAndTheLaneIsServedAsDisplayBounds(double x, double y)
+    {
+        var (registry, _, main) = New(); // origin known (0,0)
+        registry.Update(main, "a", 0, L(R(10, 10, 20, 20)));
+        Assert.Equal(new IntRect(10, 10, 20, 20), registry.GetSnapshot(0).Rectangles.Single());
+        Assert.False(registry.SetOrigin(main, x, y));
+        Assert.Equal(new IntRect(0, 0, 1000, 2000), registry.GetSnapshot(0).Rectangles.Single());
+        Assert.True(registry.SetOrigin(main, 5, 5));
+        Assert.Equal(new IntRect(15, 15, 25, 25), registry.GetSnapshot(0).Rectangles.Single());
+    }
+
+    [Fact]
+    public void NaNRectangleThroughTheRegistryIsServedAsDisplayBounds()
+    {
+        var (registry, _, main) = New();
+        registry.Update(main, "a", 0, L(R(double.NaN, 0, 10, 10)));
+        Assert.Equal(new IntRect(0, 0, 1000, 2000), registry.GetSnapshot(0).Rectangles.Single());
+    }
+
+    private sealed class SteppedMetrics : IDisplayMetrics
+    {
+        private readonly System.Collections.Generic.Queue<(DisplayGeometry G, System.Threading.ManualResetEventSlim? Hold, System.Threading.ManualResetEventSlim? Entered)> _steps = new();
+        public void Enqueue(DisplayGeometry g, System.Threading.ManualResetEventSlim? hold = null, System.Threading.ManualResetEventSlim? entered = null) => _steps.Enqueue((g, hold, entered));
+        public DisplayGeometry GetGeometry(int displayId)
+        {
+            (DisplayGeometry G, System.Threading.ManualResetEventSlim? Hold, System.Threading.ManualResetEventSlim? Entered) step;
+            lock (_steps) step = _steps.Dequeue();
+            step.Entered?.Set();
+            step.Hold?.Wait();
+            return step.G;
+        }
+    }
+
+    [Fact]
+    public async System.Threading.Tasks.Task StaleSlowGeometryReadCannotOverwriteANewerSnapshot()
+    {
+        var metrics = new SteppedMetrics();
+        var registry = new SecureRegionRegistry(NativeUnit.Points, metrics);
+        var main = registry.ClaimLane("main"); // origin unknown: the rectangle is served as display bounds
+        registry.Update(main, "a", 0, L(R(1, 1, 2, 2)));
+        var hold = new System.Threading.ManualResetEventSlim();
+        var entered = new System.Threading.ManualResetEventSlim();
+        metrics.Enqueue(new DisplayGeometry(1000, 2000, 1), hold, entered); // the slow, soon stale (portrait) read
+        metrics.Enqueue(new DisplayGeometry(2000, 1000, 1));                // the newer (landscape) read
+        var slow = System.Threading.Tasks.Task.Run(() => registry.GetSnapshot(0));
+        Assert.True(entered.Wait(System.TimeSpan.FromSeconds(10)));
+        var fresh = registry.GetSnapshot(0);
+        Assert.Equal(new IntRect(0, 0, 2000, 1000), fresh.Rectangles.Single());
+        hold.Set();
+        var stale = await slow;
+        Assert.Equal(new IntRect(0, 0, 2000, 1000), stale.Rectangles.Single()); // not the portrait rectangle
+        Assert.Equal(fresh.Version, stale.Version);
+    }
+
     // ---- 6.2 version contract ----
 
     [Fact]

@@ -21,11 +21,11 @@ public class LogSubmitterTests
 
         public Rig(ChannelCapabilities caps = ChannelCapabilities.Modern, bool launched = true, ChannelPlatformFacts? platform = null)
         {
-            Holder = new ChannelHolder();
+            Holder = new ChannelHolder(scheduler: new InlineScheduler());
             Channel = new FakeChannel(platform, caps);
             Holder.OnChannelAvailable(Channel);
             if (launched) Holder.SetStatus(SdkStatus.Launched);
-            Submitter = new LogSubmitter(Holder, new FilterPipeline<LogEvent>(Time, Outcomes.Add));
+            Submitter = new LogSubmitter(Holder, new FilterPipeline<LogEvent>(Time, Outcomes.Add), Time);
         }
     }
 
@@ -94,15 +94,59 @@ public class LogSubmitterTests
     }
 
     [Fact]
-    public void NoChannelYetStampsTimestampNow()
+    public void LinesProducedBeforeAnyChannelAreStampedAtProductionAndConvertedWhenSent()
     {
-        var holder = new ChannelHolder();
-        var s = new LogSubmitter(holder, new FilterPipeline<LogEvent>(new ManualTime()));
+        var time = new ManualTime();
+        var holder = new ChannelHolder(scheduler: new InlineScheduler());
+        var s = new LogSubmitter(holder, new FilterPipeline<LogEvent>(time), time);
+        s.Log(null, "early1", null, null);            // t = 0
+        time.Advance(TimeSpan.FromMilliseconds(100));
+        s.Log(null, "early2", null, null);            // t = 100
+        time.Advance(TimeSpan.FromMilliseconds(400));
+        var ch = new FakeChannel { Clock = () => 10_000 };  // SDK clock when the backlog is sent; managed now = 500
+        holder.OnChannelAvailable(ch);
+        holder.SetStatus(SdkStatus.Launching);
+        // not one instant: the spread between the lines is preserved
+        Assert.Equal(new long[] { 9_500, 9_600 }, ch.Logs5.Select(l => l.TimestampMillis));
+    }
+
+    [Fact]
+    public void NoChannelAndNoSdkClockAtSendStillMeansTimestampNow()
+    {
+        var time = new ManualTime();
+        var holder = new ChannelHolder(scheduler: new InlineScheduler());
+        var s = new LogSubmitter(holder, new FilterPipeline<LogEvent>(time), time);
         s.Log(null, "early", null, null);
-        var ch = new FakeChannel();
+        var ch = new FakeChannel(capabilities: ChannelCapabilities.TimestampedLog); // an SDK with no currentTimeMillis
         holder.OnChannelAvailable(ch);
         holder.SetStatus(SdkStatus.Launching);
         Assert.Equal(-1, ch.Logs5.Single().TimestampMillis);
+    }
+
+    [Fact]
+    public void ProductionReadingSurvivesAManagedFilterThatBuildsANewLine()
+    {
+        var time = new ManualTime();
+        var holder = new ChannelHolder(scheduler: new InlineScheduler());
+        var s = new LogSubmitter(holder, new FilterPipeline<LogEvent>(time), time);
+        s.SetFilter(ManagedFilters.FromSync<LogEvent>(e => new LogEvent(e.Tag, "redacted", e.Level, e.Source, e.TimestampMillis)));
+        s.Log(null, "early", null, null);
+        time.Advance(TimeSpan.FromMilliseconds(50));
+        var ch = new FakeChannel { Clock = () => 1_000 };
+        holder.OnChannelAvailable(ch);
+        holder.SetStatus(SdkStatus.Launched);
+        Assert.Equal(950, ch.Logs5.Single().TimestampMillis);
+        Assert.Equal("redacted", ch.Logs5.Single().Text);
+    }
+
+    [Fact]
+    public void ALineWithAReadableClockAtProductionIsNotConverted()
+    {
+        var r = new Rig();
+        r.Channel.Clock = () => 777;
+        r.Submitter.Log(null, "a", null, null);
+        r.Time.Advance(TimeSpan.FromSeconds(5));
+        Assert.Equal(777, r.Channel.Logs5.Single().TimestampMillis);
     }
 
     [Fact]
@@ -230,7 +274,7 @@ public class NetworkSubmitterTests
     [Fact]
     public void AlwaysSubmitsWithRequiresFilteringTrue()
     {
-        var holder = new ChannelHolder();
+        var holder = new ChannelHolder(scheduler: new InlineScheduler());
         var ch = new FakeChannel();
         holder.OnChannelAvailable(ch);
         holder.SetStatus(SdkStatus.Launched);
@@ -245,7 +289,7 @@ public class NetworkSubmitterTests
     [Fact]
     public void ManagedFilterDropFailsClosed()
     {
-        var holder = new ChannelHolder();
+        var holder = new ChannelHolder(scheduler: new InlineScheduler());
         var ch = new FakeChannel();
         holder.OnChannelAvailable(ch);
         holder.SetStatus(SdkStatus.Launched);
@@ -258,7 +302,7 @@ public class NetworkSubmitterTests
     [Fact]
     public void IosHoldQueueReleasesAtLaunched()
     {
-        var holder = new ChannelHolder();
+        var holder = new ChannelHolder(scheduler: new InlineScheduler());
         var ch = new FakeChannel(ChannelPlatformFacts.Ios);
         holder.OnChannelAvailable(ch);
         var s = new NetworkSubmitter(holder, new FilterPipeline<NetworkEventRecord>(new ManualTime()));
@@ -275,11 +319,58 @@ public class BreadcrumbSubmitterTests
     private static (BreadcrumbSubmitter S, FakeChannel Ch, ChannelHolder H) Make(
         ChannelPlatformFacts platform, ChannelCapabilities caps = ChannelCapabilities.Modern, BreadcrumbSdkFiltering mode = BreadcrumbSdkFiltering.Run)
     {
-        var holder = new ChannelHolder();
+        var holder = new ChannelHolder(scheduler: new InlineScheduler());
         var ch = new FakeChannel(platform, caps);
         holder.OnChannelAvailable(ch);
         holder.SetStatus(SdkStatus.Launched);
         return (new BreadcrumbSubmitter(holder, new FilterPipeline<BreadcrumbRecord>(new ManualTime()), mode), ch, holder);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void BreadcrumbsProducedBeforeAnyChannelAreConvertedAtSend(bool ios)
+    {
+        var time = new ManualTime();
+        var holder = new ChannelHolder(scheduler: new InlineScheduler());
+        var s = new BreadcrumbSubmitter(holder, new FilterPipeline<BreadcrumbRecord>(time), BreadcrumbSdkFiltering.Run, time);
+        s.Add(T.Crumb("e1"));
+        time.Advance(TimeSpan.FromMilliseconds(30));
+        s.Add(T.Crumb("e2"));
+        time.Advance(TimeSpan.FromMilliseconds(70));
+        var ch = new FakeChannel(ios ? ChannelPlatformFacts.Ios : ChannelPlatformFacts.Android) { Clock = () => 5_000 };
+        holder.OnChannelAvailable(ch);
+        holder.SetStatus(SdkStatus.Launched);
+        Assert.Equal(new long[] { 4_900, 4_930 }, ch.Crumbs.Select(c => c.Crumb.TimestampMillis));
+    }
+
+    [Fact]
+    public void BreadcrumbProductionReadingSurvivesAManagedFilterThatBuildsANewRecord()
+    {
+        var time = new ManualTime();
+        var holder = new ChannelHolder(scheduler: new InlineScheduler());
+        var s = new BreadcrumbSubmitter(holder, new FilterPipeline<BreadcrumbRecord>(time), BreadcrumbSdkFiltering.Run, time);
+        s.SetFilter(ManagedFilters.FromSync<BreadcrumbRecord>(c => new BreadcrumbRecord(c.Category, c.Type, "redacted", c.Level, c.Data, c.TimestampMillis)));
+        s.Add(T.Crumb("early"));
+        time.Advance(TimeSpan.FromMilliseconds(50));
+        var ch = new FakeChannel { Clock = () => 1_000 };
+        holder.OnChannelAvailable(ch);
+        holder.SetStatus(SdkStatus.Launched);
+        Assert.Equal(950, ch.Crumbs.Single().Crumb.TimestampMillis);
+        Assert.Equal("redacted", ch.Crumbs.Single().Crumb.Message);
+    }
+
+    [Fact]
+    public void BreadcrumbWithoutAnySdkClockAtSendIsZeroSoTheSdkStamps()
+    {
+        var time = new ManualTime();
+        var holder = new ChannelHolder(scheduler: new InlineScheduler());
+        var s = new BreadcrumbSubmitter(holder, new FilterPipeline<BreadcrumbRecord>(time), BreadcrumbSdkFiltering.Run, time);
+        s.Add(T.Crumb("e"));
+        var ch = new FakeChannel(capabilities: ChannelCapabilities.TimestampedLog);
+        holder.OnChannelAvailable(ch);
+        holder.SetStatus(SdkStatus.Launched);
+        Assert.Equal(0, ch.Crumbs.Single().Crumb.TimestampMillis);
     }
 
     [Theory]

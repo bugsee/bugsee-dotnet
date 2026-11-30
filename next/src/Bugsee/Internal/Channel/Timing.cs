@@ -5,8 +5,9 @@ using System.Threading;
 namespace Bugsee.Internal.Channel
 {
     /// <summary>
-    /// A monotonic millisecond reading used ONLY for deadlines and echo credit expiry. It is not a
-    /// wall clock and is never used to stamp a log line or breadcrumb: those use the SDK clock
+    /// A monotonic millisecond reading used for deadlines, echo credit expiry, and to measure an
+    /// item's age when no SDK clock was readable at production (<c>SdkClock.ConvertAtSend</c>). Only the age is
+    /// used: a managed reading is never sent as a timestamp. Stamps come from the SDK clock
     /// (<see cref="IWrapperChannel.CurrentTimeMillis"/>), workbook 5.2.5.
     /// </summary>
     internal interface IClock

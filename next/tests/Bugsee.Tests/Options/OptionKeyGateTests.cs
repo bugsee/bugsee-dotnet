@@ -38,6 +38,25 @@ public class OptionKeyGateTests
     }
 
     [Fact]
+    public void NdkOnlyKeysAreDroppedOnAndroidWithoutTheNdkModule()
+    {
+        var input = new Dictionary<string, object?>
+        {
+            [OptionKeys.DetectCrashNdk.Key] = true,
+            [OptionKeys.CaptureCrashSignals.Key] = 1,
+            [OptionKeys.Duration.Key] = 30,
+        };
+        var without = OptionKeyGate.Gate(NativePlatform.Android, input);
+        Assert.Equal(new[] { OptionKeys.DetectCrashNdk.Key, OptionKeys.CaptureCrashSignals.Key }, without.DroppedForPlatform);
+        Assert.True(without.Accepted.ContainsKey(OptionKeys.Duration.Key));
+        var with = OptionKeyGate.Gate(NativePlatform.Android, input, androidNdkPresent: true);
+        Assert.Empty(with.DroppedForPlatform);
+        Assert.Equal(3, with.Accepted.Count);
+        // iOS accepts the crash-signals key regardless of the Android module.
+        Assert.True(OptionKeyGate.Gate(NativePlatform.Ios, input).Accepted.ContainsKey(OptionKeys.CaptureCrashSignals.Key));
+    }
+
+    [Fact]
     public void UnknownKeysAreNotForwardedAndAreReportedByNameOnly()
     {
         var gated = OptionKeyGate.Gate(NativePlatform.Ios, Sample());
@@ -61,7 +80,7 @@ public class OptionKeyGateTests
         {
             var all = new Dictionary<string, object?>();
             foreach (var k in OptionKeys.All) all[k.Key] = 1;
-            var gated = OptionKeyGate.Gate(platform, all);
+            var gated = OptionKeyGate.Gate(platform, all, androidNdkPresent: true);
             foreach (var k in OptionKeys.All)
             {
                 Assert.Equal(k.IsAcceptedBy(platform), gated.Accepted.ContainsKey(k.Key));

@@ -4,7 +4,7 @@ namespace Bugsee.Internal.Privacy;
 
 /// <summary>
 /// Managed unit to native unit conversion (workbook 6.1.2, 6.3, 6.8.8). Order matters and is fixed:
-/// (1) drop non-finite and degenerate input, (2) scale to the native unit (Android: x density, iOS: x 1) and add the
+/// (1) NaN edge or non-finite origin = unknown, served as the display bounds; degenerate (zero or negative size) input is dropped; infinite edges clamp to the display, (2) scale to the native unit (Android: x density, iOS: x 1) and add the
 /// surface origin, (3) round OUTWARD: floor l/t, ceil r/b, (4) clamp to the display, right and bottom edges included,
 /// (5) drop what became degenerate. Rounding before scaling would reintroduce the sub-pixel gap, so no step rounds
 /// before step 3, and no epsilon is applied: a value a hair above an integer rounds outward (over-redaction is the
@@ -24,11 +24,14 @@ internal static class SecureRectConverter
         out IntRect result)
     {
         result = default;
-        if (!IsFinite(rect.Left) || !IsFinite(rect.Top) || !IsFinite(rect.Right) || !IsFinite(rect.Bottom)
+        if (double.IsNaN(rect.Left) || double.IsNaN(rect.Top) || double.IsNaN(rect.Right) || double.IsNaN(rect.Bottom)
             || !IsFinite(originX) || !IsFinite(originY))
         {
-            return false;
+            // Unknown geometry: fail closed and cover the whole display rather than serve nothing.
+            result = new IntRect(0, 0, (int)Math.Ceiling(display.Width), (int)Math.Ceiling(display.Height));
+            return true;
         }
+        // An infinite edge is an unbounded rectangle: it is clamped to the display edge below.
         if (rect.Right <= rect.Left || rect.Bottom <= rect.Top)
         {
             return false;
