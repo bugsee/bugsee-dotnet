@@ -1,4 +1,5 @@
 using System;
+using System.Net.Http;
 
 namespace BugseePlugin
 {
@@ -27,6 +28,12 @@ namespace BugseePlugin
 
         /// <summary>See <see cref="Bugsee.AddNetworkEvent"/>.</summary>
         bool AddNetworkEvent(BugseeNetworkEvent? networkEvent);
+
+        /// <summary>See <see cref="Bugsee.GetHttpMessageHandler()"/>.</summary>
+        HttpMessageHandler GetHttpMessageHandler();
+
+        /// <summary>See <see cref="Bugsee.GetHttpMessageHandler(HttpMessageHandler?)"/>.</summary>
+        HttpMessageHandler GetHttpMessageHandler(HttpMessageHandler? handlerToWrap);
     }
 }
 
@@ -49,5 +56,9 @@ namespace BugseePlugin.Internal.Facade.Core
         public bool AddLogEntry(string? tag, string? message, BugseeLogLevel level = BugseeLogLevel.Debug) => Bugsee.AddLogEntry(tag, message, level);
 
         public bool AddNetworkEvent(BugseeNetworkEvent? networkEvent) => Bugsee.AddNetworkEvent(networkEvent);
+
+        public HttpMessageHandler GetHttpMessageHandler() => Bugsee.GetHttpMessageHandler();
+
+        public HttpMessageHandler GetHttpMessageHandler(HttpMessageHandler? handlerToWrap) => Bugsee.GetHttpMessageHandler(handlerToWrap);
     }
 }

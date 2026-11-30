@@ -1,4 +1,5 @@
 using System;
+using System.Net.Http;
 using BugseePlugin.Internal.Channel;
 using BugseePlugin.Internal.Facade.Capture;
 using BugseePlugin.Internal.Facade.Core;
@@ -89,5 +90,18 @@ namespace BugseePlugin
                 return engine.AddNetworkEvent(CaptureConversions.ToRecord(networkEvent));
             },
             false);
+
+        /// <summary>Returns a message handler that records the requests passing through it as Bugsee network events. Use it for your <c>HttpClient</c>.</summary>
+        /// <returns>A handler that wraps a new <c>HttpClientHandler</c>.</returns>
+        /// <remarks>Without a native SDK: a pass-through handler. Never throws.</remarks>
+        public static HttpMessageHandler GetHttpMessageHandler()
+            => Guard.Run<HttpMessageHandler?>(() => new BugseeHttpMessageHandler(), null) ?? new HttpClientHandler();
+
+        /// <summary>Wraps <paramref name="handlerToWrap"/> in a handler that records the requests passing through it as Bugsee network events.</summary>
+        /// <param name="handlerToWrap">The handler that sends the requests; null wraps a new <c>HttpClientHandler</c>.</param>
+        /// <returns>The wrapping handler.</returns>
+        /// <remarks>Without a native SDK: a pass-through handler. Never throws.</remarks>
+        public static HttpMessageHandler GetHttpMessageHandler(HttpMessageHandler? handlerToWrap)
+            => Guard.Run<HttpMessageHandler?>(() => new BugseeHttpMessageHandler(handlerToWrap), null) ?? new HttpClientHandler();
     }
 }

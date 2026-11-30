@@ -11,6 +11,9 @@ BugseePlugin.BugseeColor.R.get -> byte
 BugseePlugin.BugseeColor.ToArgb() -> int
 BugseePlugin.BugseeColor.ToHex() -> string!
 BugseePlugin.BugseeColor.ToHtmlHex() -> string!
+BugseePlugin.BugseeHttpMessageHandler
+BugseePlugin.BugseeHttpMessageHandler.BugseeHttpMessageHandler() -> void
+BugseePlugin.BugseeHttpMessageHandler.BugseeHttpMessageHandler(System.Net.Http.HttpMessageHandler? innerHandler) -> void
 BugseePlugin.BugseeIssueType
 BugseePlugin.BugseeIssueType.Bug = 1 -> BugseePlugin.BugseeIssueType
 BugseePlugin.BugseeIssueType.Crash = 3 -> BugseePlugin.BugseeIssueType
@@ -86,6 +89,8 @@ BugseePlugin.IBugsee.AddLogEntry(string? tag, string? message, BugseePlugin.Bugs
 BugseePlugin.IBugsee.AddNetworkEvent(BugseePlugin.BugseeNetworkEvent? networkEvent) -> bool
 BugseePlugin.IBugsee.ClearLogFilter() -> void
 BugseePlugin.IBugsee.ClearNetworkEventFilter() -> void
+BugseePlugin.IBugsee.GetHttpMessageHandler() -> System.Net.Http.HttpMessageHandler!
+BugseePlugin.IBugsee.GetHttpMessageHandler(System.Net.Http.HttpMessageHandler? handlerToWrap) -> System.Net.Http.HttpMessageHandler!
 BugseePlugin.IBugsee.IsSupported.get -> bool
 BugseePlugin.IBugsee.SetLogFilter(BugseePlugin.BugseeLogEventFilterHandler? handler) -> void
 BugseePlugin.IBugsee.SetLogFilter(System.Func<BugseePlugin.BugseeLogEvent!, BugseePlugin.BugseeLogEvent?>? filter) -> void
@@ -133,6 +138,8 @@ static BugseePlugin.Bugsee.AddLogEntry(string? tag, string? message, BugseePlugi
 static BugseePlugin.Bugsee.AddNetworkEvent(BugseePlugin.BugseeNetworkEvent? networkEvent) -> bool
 static BugseePlugin.Bugsee.ClearLogFilter() -> void
 static BugseePlugin.Bugsee.ClearNetworkEventFilter() -> void
+static BugseePlugin.Bugsee.GetHttpMessageHandler() -> System.Net.Http.HttpMessageHandler!
+static BugseePlugin.Bugsee.GetHttpMessageHandler(System.Net.Http.HttpMessageHandler? handlerToWrap) -> System.Net.Http.HttpMessageHandler!
 static BugseePlugin.Bugsee.GetInstance() -> BugseePlugin.IBugsee!
 static BugseePlugin.Bugsee.IsSupported.get -> bool
 static BugseePlugin.Bugsee.SetLogFilter(BugseePlugin.BugseeLogEventFilterHandler? handler) -> void
