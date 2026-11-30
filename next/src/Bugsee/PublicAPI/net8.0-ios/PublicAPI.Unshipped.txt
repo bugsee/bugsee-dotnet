@@ -191,7 +191,24 @@ BugseePlugin.BugseeVersionInfo.NativeSdkBuild.get -> string?
 BugseePlugin.BugseeVersionInfo.NativeSdkVersion.get -> string!
 BugseePlugin.BugseeVersionInfo.WrapperVersion.get -> string!
 BugseePlugin.IBugsee
+BugseePlugin.IBugsee.DeleteCollectedDataOnDevice() -> System.Threading.Tasks.Task<bool>!
+BugseePlugin.IBugsee.DeleteCollectedDataOnDevice(bool includingIntermediate, bool includingBundles = false) -> System.Threading.Tasks.Task<bool>!
+BugseePlugin.IBugsee.GetHostLaunchOptions() -> System.Collections.Generic.IReadOnlyDictionary<string!, object!>!
+BugseePlugin.IBugsee.GetLaunchOptions() -> System.Collections.Generic.IReadOnlyDictionary<string!, object!>!
+BugseePlugin.IBugsee.IsLaunched.get -> bool
 BugseePlugin.IBugsee.IsSupported.get -> bool
+BugseePlugin.IBugsee.Launch(BugseePlugin.BugseeLaunchContextProviderHandler! contextProvider, string! appToken, BugseePlugin.IBugseeLaunchOptions? options = null) -> void
+BugseePlugin.IBugsee.Launch(string! appToken, BugseePlugin.BugseeLaunchOptions? options = null) -> void
+BugseePlugin.IBugsee.LaunchAsync(string! appToken, BugseePlugin.BugseeLaunchOptions? options = null) -> System.Threading.Tasks.Task<BugseePlugin.LaunchResult>!
+BugseePlugin.IBugsee.LifecycleEvent -> System.EventHandler<BugseePlugin.BugseeLifecycleEventArgs!>?
+BugseePlugin.IBugsee.Relaunch(BugseePlugin.BugseeLaunchOptions? options) -> void
+BugseePlugin.IBugsee.RelaunchAsync(BugseePlugin.BugseeLaunchOptions? options = null) -> System.Threading.Tasks.Task<BugseePlugin.LaunchResult>!
+BugseePlugin.IBugsee.SetLifecycleEventHandler(BugseePlugin.BugseeLifecycleEventHandler? handler) -> void
+BugseePlugin.IBugsee.Status.get -> BugseePlugin.BugseeStatus
+BugseePlugin.IBugsee.StatusChanged -> System.EventHandler<BugseePlugin.BugseeStatusChangedEventArgs!>?
+BugseePlugin.IBugsee.Stop() -> System.Threading.Tasks.Task!
+BugseePlugin.IBugsee.Version.get -> BugseePlugin.BugseeVersionInfo!
+BugseePlugin.IBugsee.WaitUntilLaunchedAsync(System.TimeSpan? timeout = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
 BugseePlugin.IBugseeLaunchOptions
 BugseePlugin.IBugseeLaunchOptions.CaptureDeviceAndNetworkNames.get -> bool
 BugseePlugin.IBugseeLaunchOptions.CaptureDeviceAndNetworkNames.set -> void
@@ -261,8 +278,25 @@ override BugseePlugin.BugseeColor.Equals(object? obj) -> bool
 override BugseePlugin.BugseeColor.GetHashCode() -> int
 override BugseePlugin.BugseeColor.ToString() -> string!
 static BugseePlugin.AndroidLaunchOptions.GetDefaultOptions() -> BugseePlugin.BugseeLaunchOptions!
+static BugseePlugin.Bugsee.DeleteCollectedDataOnDevice() -> System.Threading.Tasks.Task<bool>!
+static BugseePlugin.Bugsee.DeleteCollectedDataOnDevice(bool includingIntermediate, bool includingBundles = false) -> System.Threading.Tasks.Task<bool>!
+static BugseePlugin.Bugsee.GetHostLaunchOptions() -> System.Collections.Generic.IReadOnlyDictionary<string!, object!>!
 static BugseePlugin.Bugsee.GetInstance() -> BugseePlugin.IBugsee!
+static BugseePlugin.Bugsee.GetLaunchOptions() -> System.Collections.Generic.IReadOnlyDictionary<string!, object!>!
+static BugseePlugin.Bugsee.IsLaunched.get -> bool
 static BugseePlugin.Bugsee.IsSupported.get -> bool
+static BugseePlugin.Bugsee.Launch(BugseePlugin.BugseeLaunchContextProviderHandler! contextProvider, string! appToken, BugseePlugin.IBugseeLaunchOptions? options = null) -> void
+static BugseePlugin.Bugsee.Launch(string! appToken, BugseePlugin.BugseeLaunchOptions? options = null) -> void
+static BugseePlugin.Bugsee.LaunchAsync(string! appToken, BugseePlugin.BugseeLaunchOptions? options = null) -> System.Threading.Tasks.Task<BugseePlugin.LaunchResult>!
+static BugseePlugin.Bugsee.LifecycleEvent -> System.EventHandler<BugseePlugin.BugseeLifecycleEventArgs!>?
+static BugseePlugin.Bugsee.Relaunch(BugseePlugin.BugseeLaunchOptions? options) -> void
+static BugseePlugin.Bugsee.RelaunchAsync(BugseePlugin.BugseeLaunchOptions? options = null) -> System.Threading.Tasks.Task<BugseePlugin.LaunchResult>!
+static BugseePlugin.Bugsee.SetLifecycleEventHandler(BugseePlugin.BugseeLifecycleEventHandler? handler) -> void
+static BugseePlugin.Bugsee.Status.get -> BugseePlugin.BugseeStatus
+static BugseePlugin.Bugsee.StatusChanged -> System.EventHandler<BugseePlugin.BugseeStatusChangedEventArgs!>?
+static BugseePlugin.Bugsee.Stop() -> System.Threading.Tasks.Task!
+static BugseePlugin.Bugsee.Version.get -> BugseePlugin.BugseeVersionInfo!
+static BugseePlugin.Bugsee.WaitUntilLaunchedAsync(System.TimeSpan? timeout = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
 static BugseePlugin.BugseeColor.Empty.get -> BugseePlugin.BugseeColor
 static BugseePlugin.BugseeColor.FromArgb(byte a, byte r, byte g, byte b) -> BugseePlugin.BugseeColor
 static BugseePlugin.BugseeColor.FromArgb(int argb) -> BugseePlugin.BugseeColor
