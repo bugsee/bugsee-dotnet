@@ -362,6 +362,21 @@ public class DiscoveryTests
     }
 
     [Fact]
+    public void A_dsym_whose_contents_directory_is_a_link_out_of_the_root_is_skipped()
+    {
+        using var t = new TempDir();
+        using var outside = new TempDir();
+        outside.WriteFile("Resources/DWARF/App", Builders.MachO(Builders.Uuid(7)));
+        Directory.CreateDirectory(t.Combine("root", "App.dSYM"));
+        Directory.CreateSymbolicLink(t.Combine("root", "App.dSYM", "Contents"), outside.Path);
+
+        var r = SymbolDiscovery.Run(new DiscoveryOptions(new[] { t.Combine("root") }, Array.Empty<string>(), new HashSet<SymbolKind> { SymbolKind.AppleDsym }));
+
+        Assert.Empty(r.Included);
+        Assert.Equal(SkipReason.OutsideRoot, Assert.Single(r.Skipped).Reason);
+    }
+
+    [Fact]
     public void A_fat64_macho_with_a_huge_slice_offset_does_not_abort_discovery()
     {
         using var t = new TempDir();

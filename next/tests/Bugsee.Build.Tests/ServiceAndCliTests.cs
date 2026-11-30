@@ -412,3 +412,17 @@ public class CliEntryPointTests
             throw new InvalidOperationException("boom with " + Fake.Token + " and " + spec.Environment.Values.FirstOrDefault());
     }
 }
+
+public class GuardedDetachedLauncherTests
+{
+    [Fact]
+    public void A_live_endpoint_is_never_launched_and_a_dead_one_delegates()
+    {
+        var inner = new FakeLauncher();
+        var guarded = new GuardedDetachedLauncher(inner, true);
+        Assert.False(guarded.Start(new ProcessSpec("x", new List<string>(), new Dictionary<string, string>(), "https://api.example.com")));
+        Assert.Empty(inner.Started);
+        Assert.True(guarded.Start(new ProcessSpec("x", new List<string>(), new Dictionary<string, string>(), "https://upload.example.invalid")));
+        Assert.Single(inner.Started);
+    }
+}

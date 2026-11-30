@@ -23,7 +23,7 @@
     <!-- Endpoint WITHOUT an API version (the upload adds it). Empty: the BUGSEE_ENDPOINT environment variable. -->
     <BugseeEndpoint Condition="'$(BugseeEndpoint)' == ''"></BugseeEndpoint>
     <BugseeUploadCli Condition="'$(BugseeUploadCli)' == ''">bugsee-cli</BugseeUploadCli>
-    <!-- Not specified by the workbook, so no default: unset means the upload is refused with a warning. -->
+    <!-- Not specified by the workbook, so no default: unset means the upload is refused with a BSYMR warning (in the build log, also when detached). -->
     <BugseeUploadCliTokenVariable Condition="'$(BugseeUploadCliTokenVariable)' == ''"></BugseeUploadCliTokenVariable>
     <BugseeUploadCliEndpointVariable Condition="'$(BugseeUploadCliEndpointVariable)' == ''"></BugseeUploadCliEndpointVariable>
   </PropertyGroup>

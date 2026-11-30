@@ -128,9 +128,24 @@ public class MsBuildIntegrationTests : IDisposable
     {
         // The tool path does not exist: the launch fails fast and warns once; the build never fails and never prints the token.
         var env = new Dictionary<string, string?> { ["BUGSEE_APP_TOKEN"] = Fake.Token, ["BUGSEE_ENDPOINT"] = Fake.Endpoint };
-        var (exit, output) = Dotnet(Fixture("detached"), env, "-p:Configuration=Release", "-p:BugseeSymbolsTool=" + _work.Combine("no-such-tool"));
+        var project = Fixture("detached");
+        File.WriteAllText(Path.Combine(Path.GetDirectoryName(project)!, "Directory.Build.targets"),
+            "<Project><ItemGroup><BugseeSymbolUploadType Include=\"pdb\" Type=\"fake-type\" /></ItemGroup></Project>");
+        var (exit, output) = Dotnet(project, env, "-p:Configuration=Release", "-p:BugseeSymbolKinds=pdb",
+            "-p:BugseeUploadCliTokenVariable=FAKE_T", "-p:BugseeUploadCliEndpointVariable=FAKE_E", "-p:BugseeSymbolsTool=" + _work.Combine("no-such-tool"));
         Assert.True(exit == 0, output);
         Assert.Contains("was not started", output, StringComparison.Ordinal);
+        Assert.DoesNotContain(Fake.Token, output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_default_detached_upload_reports_a_configuration_refusal_in_the_build_log()
+    {
+        var env = new Dictionary<string, string?> { ["BUGSEE_APP_TOKEN"] = Fake.Token, ["BUGSEE_ENDPOINT"] = Fake.Endpoint };
+        var (exit, output) = Dotnet(Fixture("defaults"), env, "-p:Configuration=Release", "-p:BugseeSymbolsTool=" + _work.Combine("no-such-tool"));
+        Assert.True(exit == 0, output);
+        Assert.Contains("BSYMR", output, StringComparison.Ordinal);
+        Assert.DoesNotContain("started in the background", output, StringComparison.Ordinal);
         Assert.DoesNotContain(Fake.Token, output, StringComparison.Ordinal);
     }
 

@@ -204,7 +204,18 @@ internal static class SymbolDiscovery
             result.Skipped.Add(new SkippedItem(SymbolKind.AppleDsym, name, SkipReason.OutsideRoot));
             return;
         }
-        var dwarf = Path.Combine(dir, "Contents", "Resources", "DWARF");
+        var contents = Path.Combine(dir, "Contents");
+        var resources = Path.Combine(contents, "Resources");
+        var dwarf = Path.Combine(resources, "DWARF");
+        var realDir = FileWalker.ResolveReal(dir);
+        foreach (var part in new[] { contents, resources, dwarf })
+        {
+            if (Directory.Exists(part) && (new DirectoryInfo(part).LinkTarget != null || !FileWalker.IsInside(realDir, FileWalker.ResolveReal(part))))
+            {
+                result.Skipped.Add(new SkippedItem(SymbolKind.AppleDsym, name, SkipReason.OutsideRoot));
+                return;
+            }
+        }
         if (!Directory.Exists(dwarf))
         {
             result.Skipped.Add(new SkippedItem(SymbolKind.AppleDsym, name, SkipReason.DsymWithoutDwarf));

@@ -322,6 +322,26 @@ public class MsBuildTaskTests
     }
 
     [Fact]
+    public void A_detached_launch_with_an_unconfigured_cli_contract_or_missing_type_starts_nothing_and_says_so_in_the_build_log()
+    {
+        using var t = new TempDir();
+        var engine = new FakeEngine();
+        var launcher = new FakeLauncher();
+        var task = Detached(engine, t, GoodEnv(), launcher, new FakeRunner());
+        task.CliTokenEnvironmentVariable = "";
+        Assert.True(task.Execute());
+        Assert.Empty(launcher.Started);
+        Assert.Contains("BSYMR", engine.All + string.Join("|", engine.Warnings), StringComparison.Ordinal);
+
+        var engine2 = new FakeEngine();
+        var task2 = Detached(engine2, t, GoodEnv(), launcher, new FakeRunner());
+        task2.UploadTypes = Array.Empty<ITaskItem>();
+        Assert.True(task2.Execute());
+        Assert.Empty(launcher.Started);
+        Assert.Single(engine2.Warnings);
+    }
+
+    [Fact]
     public void The_dead_endpoint_guard_applies_to_the_detached_launch()
     {
         using var t = new TempDir();

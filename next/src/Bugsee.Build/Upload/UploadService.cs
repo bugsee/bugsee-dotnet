@@ -119,7 +119,7 @@ internal static class UploadService
         {
             if (request.Cli == null || request.Cli.TokenEnvironmentVariable == null || request.Cli.EndpointEnvironmentVariable == null)
             {
-                return Refuse(report, log, "The upload CLI contract (executable and the token and endpoint environment variable names) is not configured; the names are not specified by the workbook and are not guessed.");
+                return Refuse(report, log, CliContractRefusal);
             }
             transport = new CliUploadTransport(services.ProcessRunner, request.Cli, endpointUri!, request.Token);
         }
@@ -127,7 +127,7 @@ internal static class UploadService
         var missingType = items.Where(i => i.CliType == null && request.Transport == TransportKind.Cli).Select(i => i.Kind).Distinct().ToList();
         if (missingType.Count > 0)
         {
-            return Refuse(report, log, "No upload type is configured for: " + string.Join(", ", missingType) + ". Only the source-map type is known from the workbook; configure the others explicitly.");
+            return Refuse(report, log, MissingTypeRefusal(missingType));
         }
 
         // ---- upload ----
@@ -189,6 +189,11 @@ internal static class UploadService
     /// machine quiet: token missing (one skip line), endpoint, placeholder against a live endpoint. Returns the finished
     /// report when the run must stop, or null when it may go on. Shared by the in-process upload and the detached launch.
     /// </summary>
+    internal const string CliContractRefusal = "The upload CLI contract (executable and the token and endpoint environment variable names) is not configured; the names are not specified by the workbook and are not guessed.";
+
+    internal static string MissingTypeRefusal(IEnumerable<SymbolKind> kinds) =>
+        "No upload type is configured for: " + string.Join(", ", kinds) + ". Only the source-map type is known from the workbook; configure the others explicitly.";
+
     internal static UploadReport? Preflight(Secret token, string? endpointText, bool strict, IToolLog log, UploadReport report, out Uri? endpointUri)
     {
         endpointUri = null;

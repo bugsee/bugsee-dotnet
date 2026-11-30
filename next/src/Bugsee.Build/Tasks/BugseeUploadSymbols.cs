@@ -121,6 +121,19 @@ public sealed class BugseeUploadSymbols : Microsoft.Build.Utilities.Task
             return true;
         }
 
+        // Refusals that need no discovery are reported in the build log, never only in the detached child's log file.
+        if (string.IsNullOrWhiteSpace(CliTokenEnvironmentVariable) || string.IsNullOrWhiteSpace(CliEndpointEnvironmentVariable))
+        {
+            log.Error(UploadService.CliContractRefusal);
+            return true;
+        }
+        var untyped = kinds.Where(k => !types.ContainsKey(k)).ToList();
+        if (untyped.Count > 0)
+        {
+            log.Error(UploadService.MissingTypeRefusal(untyped));
+            return true;
+        }
+
         var logFile = string.IsNullOrWhiteSpace(LogFile) ? System.IO.Path.Combine(System.IO.Path.GetTempPath(), "bugsee-symbols-upload.log") : System.IO.Path.GetFullPath(LogFile);
         var args = new List<string> { "upload", "--allow-empty", "--log-file", logFile, "--max-bytes", MaxFileBytes.ToString(System.Globalization.CultureInfo.InvariantCulture),
             "--timeout-seconds", Math.Max(1, TimeoutSeconds).ToString(System.Globalization.CultureInfo.InvariantCulture), "--cli", CliPath };

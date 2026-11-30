@@ -204,7 +204,7 @@ lines contain the credential the process holds is refused.
 
 ## What is proven, and what is not
 
-Proven on the host (macOS, .NET 8.0.428): 599 tests pass, including 432 generated corpus inputs, a real `dotnet msbuild`
+Proven on the host (macOS, .NET 8.0.428): all tests pass (see tests/Bugsee.Build.Tests for the current count), including 432 generated corpus inputs, a real `dotnet msbuild`
 of a fixture project that imports the targets (task loading, parameter binding, item flow, the Release/Debug gate, the skip
 line, warn-versus-fail, no edit during a normal build, enable/disable round trip), a real portable PDB paired with its
 assembly, a stale PDB rejected, synthetic Mach-O (thin and fat) and ELF files, the real process runner against `dotnet`.
