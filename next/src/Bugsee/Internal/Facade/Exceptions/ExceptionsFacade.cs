@@ -57,16 +57,19 @@ namespace BugseePlugin.Internal.Facade.Exceptions
 
         public static void Install(FacadeRuntime runtime, BugseeExceptionHandlers which)
         {
+            if ((which & ~BugseeExceptionHandlers.All) != 0)
+            {
+                Guard.InvalidArgument("which", nameof(Bugsee.InstallExceptionHandlers));
+                return;
+            }
+            runtime.NoteDropped(nameof(Bugsee.InstallExceptionHandlers));
+            runtime.ExceptionHandlers.Install(which);
         }
 
-        public static void Uninstall(FacadeRuntime runtime)
-        {
-        }
+        public static void Uninstall(FacadeRuntime runtime) => runtime.ExceptionHandlers.Uninstall();
 
-        public static bool GetHandleTaskExceptions(FacadeRuntime runtime) => false;
+        public static bool GetHandleTaskExceptions(FacadeRuntime runtime) => runtime.ExceptionHandlers.UnobservedTaskInstalled;
 
-        public static void SetHandleTaskExceptions(FacadeRuntime runtime, bool value)
-        {
-        }
+        public static void SetHandleTaskExceptions(FacadeRuntime runtime, bool value) => runtime.ExceptionHandlers.SetUnobservedTask(value);
     }
 }

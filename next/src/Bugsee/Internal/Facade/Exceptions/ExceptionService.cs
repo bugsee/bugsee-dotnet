@@ -32,19 +32,31 @@ namespace BugseePlugin.Internal.Facade.Exceptions
         /// <summary>One incident, one report: what the automatic hooks consult and the explicit calls fill.</summary>
         public IncidentRegistry Incidents { get; } = new IncidentRegistry();
 
-        public Task<bool> ReportHandledAsync(Exception exception, string? domain)
+        /// <param name="exception">The exception.</param>
+        /// <param name="domain">Grouping domain; blank uses the default.</param>
+        /// <param name="automatic">A hook is reporting: an exception already reported as handled is skipped (one incident, one report).</param>
+        public Task<bool> ReportHandledAsync(Exception exception, string? domain, bool automatic = false)
         {
-            Incidents.TryMark(exception, IncidentKind.Handled);
+            if (!Incidents.TryMark(exception, IncidentKind.Handled) && automatic)
+            {
+                return Task.FromResult(false);
+            }
             var payload = ExceptionPayloadBuilder.Build(exception);
             var target = string.IsNullOrWhiteSpace(domain) ? DefaultDomain : domain!;
             return Send(completion => _native.LogException(payload, target, 0, completion), "LogException");
         }
 
-        public Task<bool> ReportUnhandledAsync(Exception exception)
+        /// <param name="exception">The exception.</param>
+        /// <param name="terminating">The process is dying: the native call must persist before it returns.</param>
+        /// <param name="automatic">A hook is reporting: an exception already reported as unhandled is skipped.</param>
+        public Task<bool> ReportUnhandledAsync(Exception exception, bool terminating = false, bool automatic = false)
         {
-            Incidents.TryMark(exception, IncidentKind.Unhandled);
+            if (!Incidents.TryMark(exception, IncidentKind.Unhandled) && automatic)
+            {
+                return Task.FromResult(false);
+            }
             var payload = ExceptionPayloadBuilder.Build(exception);
-            return Send(completion => _native.LogUnhandledException(payload, false, completion), "LogUnhandledException");
+            return Send(completion => _native.LogUnhandledException(payload, terminating, completion), "LogUnhandledException");
         }
 
         public void Assert(bool condition, string? description, string? location)
