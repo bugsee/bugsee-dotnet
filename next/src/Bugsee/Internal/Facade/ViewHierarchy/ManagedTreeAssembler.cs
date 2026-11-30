@@ -63,7 +63,7 @@ namespace BugseePlugin.Internal.Facade.ViewHierarchy
                     continue;
                 }
 
-                var c = new Collected(node, parent) { Kind = kind };
+                var c = new Collected(node, parent) { Kind = kind, Secure = IsSecure(node) };
                 parent.Kids.Add(c);
                 if (handle != null)
                 {
@@ -71,6 +71,10 @@ namespace BugseePlugin.Internal.Facade.ViewHierarchy
                     handles.Add(handle);
                 }
 
+                if (c.Secure)
+                {
+                    continue; // a secure boundary is reported alone: its children are never even enumerated
+                }
                 var content = node.Content;
                 if (content != BugseeViewContentKind.None && content != BugseeViewContentKind.Image)
                 {
@@ -87,10 +91,11 @@ namespace BugseePlugin.Internal.Facade.ViewHierarchy
             var results = handles.Count == 0 ? Array.Empty<ProbeResult>() : _probe.Probe(handles);
 
             // Phase 3: assemble.
+            var regions = ReadRegions();
             var windows = new List<Emitted>();
             foreach (var c in top.Kids)
             {
-                Assemble(c, results, Clip.Unbounded, windows);
+                Assemble(c, results, Clip.Unbounded, regions, windows);
             }
             if (windows.Count == 0)
             {
@@ -118,18 +123,25 @@ namespace BugseePlugin.Internal.Facade.ViewHierarchy
         /// node itself is off screen but not clipping, the nodes that came back on screen below it, or nothing.
         /// Recursion depth is bounded by the depth cap applied in the collect phase.
         /// </summary>
-        private void Assemble(Collected c, ProbeResult[] results, Clip clip, List<Emitted> into)
+        private void Assemble(Collected c, ProbeResult[] results, Clip clip, Regions regions, List<Emitted> into)
         {
             var node = c.Node!;
             var e = new Emitted();
             var childClip = clip;
+            Rect? nodeRect = null;
+            if (c.HandleIndex < 0 && c.Secure)
+            {
+                EmitSecure(node, null, null, into);
+                return;
+            }
             if (c.HandleIndex >= 0)
             {
                 var r = results[c.HandleIndex];
-                if (!r.Ok || !r.Attached || !r.Shown || r.Alpha <= (float)HiddenOpacity)
+                if (!r.Ok || !r.Attached || !r.Shown || r.Alpha <= (float)HiddenOpacity || r.WindowSecure)
                 {
                     return;
                 }
+                var secure = c.Secure || r.NativeSecure;
 
                 Rect? rect = null;
                 if (IsFinite(r.X) && IsFinite(r.Y) && IsFinite(r.Width) && IsFinite(r.Height))
@@ -140,7 +152,7 @@ namespace BugseePlugin.Internal.Facade.ViewHierarchy
                 var onScreen = rect == null || clip.Admits(rect.Value);
                 if (!onScreen)
                 {
-                    if (c.Kind == BugseeViewNodeKind.Page || r.ClipsChildren)
+                    if (secure || c.Kind == BugseeViewNodeKind.Page || r.ClipsChildren)
                     {
                         return;
                     }
@@ -148,12 +160,19 @@ namespace BugseePlugin.Internal.Facade.ViewHierarchy
                     // Not emitted itself; what a translated or re-parented child shows is still on screen.
                     foreach (var k in c.Kids)
                     {
-                        Assemble(k, results, clip, into);
+                        Assemble(k, results, clip, regions, into);
                     }
                     return;
                 }
 
+                if (secure)
+                {
+                    EmitSecure(node, rect, r.NativeClass, into);
+                    return;
+                }
+
                 e.Rect = rect;
+                nodeRect = rect;
                 if (rect != null)
                 {
                     childClip = c.Kind == BugseeViewNodeKind.Window
@@ -168,7 +187,7 @@ namespace BugseePlugin.Internal.Facade.ViewHierarchy
 
             foreach (var k in c.Kids)
             {
-                Assemble(k, results, childClip, e.Kids);
+                Assemble(k, results, childClip, regions, e.Kids);
             }
 
             if (c.Kind == BugseeViewNodeKind.Composite)
@@ -216,18 +235,91 @@ namespace BugseePlugin.Internal.Facade.ViewHierarchy
             {
                 e.Options.Add(("content_kind", content));
             }
-            var automation = node.AutomationId;
-            if (automation != null)
+            if (!regions.Intersects(nodeRect))
             {
-                e.Options.Add(("automation_id", automation));
-            }
-            var name = node.StyleId;
-            if (name != null)
-            {
-                e.Options.Add(("name", name));
+                var automation = CleanAutomationId(node.AutomationId);
+                if (automation != null)
+                {
+                    e.Options.Add(("automation_id", automation));
+                }
+                var name = CleanName(node.StyleId);
+                if (name != null)
+                {
+                    e.Options.Add(("name", name));
+                }
             }
             into.Add(e);
         }
+
+        private void EmitSecure(IBugseeViewNode node, Rect? rect, string? nativeClass, List<Emitted> into)
+        {
+            // A secure boundary is one node: class, bounds, the flag. No identifiers, no other options, nothing below.
+            var e = new Emitted { Rect = rect, ClassName = ClassNameOf(node.TypeName, node.BaseTypeName) };
+            if (nativeClass != null)
+            {
+                e.Options.Add(("native_class", nativeClass));
+            }
+            e.Options.Add(("secure", true));
+            into.Add(e);
+        }
+
+        /// <summary>Fail closed: a secure check that throws means secure (more redaction).</summary>
+        private static bool IsSecure(IBugseeViewNode node)
+        {
+            try
+            {
+                return node.IsSecureBoundary;
+            }
+            catch (Exception)
+            {
+                return true;
+            }
+        }
+
+        private Regions ReadRegions()
+        {
+            try
+            {
+                return new Regions(_secure.Snapshot(), false);
+            }
+            catch (Exception)
+            {
+                return new Regions(null, true); // fail closed: treat every node as intersecting
+            }
+        }
+
+        private const int MaxAutomationIdLength = 99;
+        private const int MaxNameLength = 64;
+        private static readonly Regex NameShape = new Regex("^[A-Za-z_][A-Za-z0-9_]*$", RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
+        private static string? CleanAutomationId(string? raw)
+        {
+            if (string.IsNullOrEmpty(raw) || raw.Length > MaxAutomationIdLength * 4)
+            {
+                return null;
+            }
+            var sb = new System.Text.StringBuilder(raw.Length);
+            for (var i = 0; i < raw.Length; i++)
+            {
+                var ch = raw[i];
+                if (char.IsHighSurrogate(ch) && i + 1 < raw.Length && char.IsLowSurrogate(raw[i + 1]))
+                {
+                    sb.Append(ch).Append(raw[++i]);
+                }
+                else if (char.IsSurrogate(ch))
+                {
+                    return null; // a lone surrogate cannot be written as JSON text
+                }
+                else if (!char.IsControl(ch))
+                {
+                    sb.Append(ch);
+                }
+            }
+            return sb.Length == 0 || sb.Length > MaxAutomationIdLength ? null : sb.ToString();
+        }
+
+        private static string? CleanName(string? raw) =>
+            raw != null && raw.Length <= MaxNameLength && NameShape.IsMatch(raw) ? raw : null;
 
         private static string? ContentKindName(BugseeViewContentKind kind) => kind switch
         {
@@ -343,6 +435,44 @@ namespace BugseePlugin.Internal.Facade.ViewHierarchy
 
         private readonly record struct Rect(double X, double Y, double W, double H);
 
+        /// <summary>The registered secure rectangles, read once per walk.</summary>
+        private readonly struct Regions
+        {
+            private readonly IReadOnlyList<ScreenRect>? _rects;
+            private readonly bool _failed;
+
+            public Regions(IReadOnlyList<ScreenRect>? rects, bool failed)
+            {
+                _rects = rects;
+                _failed = failed;
+            }
+
+            /// <summary>True when the node must lose its identifiers: it overlaps a registered rectangle, or that cannot be known.</summary>
+            public bool Intersects(Rect? node)
+            {
+                if (_failed)
+                {
+                    return true;
+                }
+                if (_rects == null || _rects.Count == 0)
+                {
+                    return false;
+                }
+                if (node is not Rect n)
+                {
+                    return true;
+                }
+                foreach (var q in _rects)
+                {
+                    if (n.X < q.Right && n.X + n.W > q.Left && n.Y < q.Bottom && n.Y + n.H > q.Top)
+                    {
+                        return true;
+                    }
+                }
+                return false;
+            }
+        }
+
         /// <summary>The visible region so far: unbounded, a rectangle, or empty (nothing can intersect).</summary>
         private readonly struct Clip
         {
@@ -390,6 +520,7 @@ namespace BugseePlugin.Internal.Facade.ViewHierarchy
             public IBugseeViewNode? Node { get; }
             public Collected? Parent { get; }
             public BugseeViewNodeKind Kind { get; set; }
+            public bool Secure { get; set; }
             public int HandleIndex { get; set; } = -1;
             public List<Collected> Kids { get; } = new List<Collected>();
         }

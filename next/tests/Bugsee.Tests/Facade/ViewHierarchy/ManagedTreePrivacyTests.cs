@@ -62,6 +62,16 @@ public class ManagedTreePrivacyTests
     }
 
     [Fact]
+    public void ANativeSecureViewOutsideTheClipDoesNotLetWhatIsBelowItEmerge()
+    {
+        var h = new WalkHarness();
+        var below = new FakeNode("InsideTheWindow").At(0, 0, 10, 10);
+        var field = new FakeNode("Field") { NativeSecure = true }.At(9000, 9000, 10, 10).Add(below);
+        var kids = Kids(h, field, new FakeNode("Other"));
+        Assert.Equal(new[] { "Other" }, kids.Select(k => k.GetProperty("class_name").GetString()).ToArray());
+    }
+
+    [Fact]
     public void ASecureCheckThatThrowsMeansSecure()
     {
         var h = new WalkHarness();
@@ -170,13 +180,23 @@ public class ManagedTreePrivacyTests
     [InlineData("", null)]
     [InlineData("Login-Button.1", "Login-Button.1")]
     [InlineData("café \U0001F600", "café \U0001F600")]
-    [InlineData("bad\ud800end", null)]
     public void AutomationIdsHaveControlCharactersStrippedAndInvalidTextOmitted(string id, string? expected)
     {
         var h = new WalkHarness();
         var n = Kids(h, new FakeNode("A") { Automation = id }).Single();
         Assert.Equal(expected, Opt(n, "automation_id"));
         Parse(h.Run(WalkHarness.Window(new FakeNode("A") { Automation = id }))); // always valid JSON
+    }
+
+    [Fact]
+    public void AnAutomationIdWithALoneSurrogateIsOmittedAndTheJsonStaysValid()
+    {
+        // not an InlineData row: attribute metadata cannot carry a lone surrogate
+        var h = new WalkHarness();
+        var json = h.Run(WalkHarness.Window(new FakeNode("A") { Automation = "bad" + '\ud800' + "end", Style = "ok" }));
+        var n = Subitems(Subitems(Parse(json)).Single()).Single();
+        Assert.Null(Opt(n, "automation_id"));
+        Assert.Equal("ok", Opt(n, "name"));
     }
 
     [Theory]
