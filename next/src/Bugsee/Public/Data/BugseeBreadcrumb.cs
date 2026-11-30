@@ -9,7 +9,7 @@ namespace BugseePlugin
     /// </summary>
     public sealed class BugseeBreadcrumb
     {
-        /// <summary>Creates an empty breadcrumb at <see cref="BreadcrumbLevel.Info"/>. <see cref="Message"/> is required before it is added.</summary>
+        /// <summary>Creates an empty breadcrumb at <see cref="BreadcrumbLevel.Info"/>. <see cref="Text"/> is required before it is added.</summary>
         public BugseeBreadcrumb()
         {
         }
@@ -21,7 +21,7 @@ namespace BugseePlugin
         /// <param name="data">Optional structured data (see <see cref="Bugsee.Event"/> for the accepted value kinds).</param>
         public BugseeBreadcrumb(string message, string? category = null, BreadcrumbLevel level = BreadcrumbLevel.Info, IDictionary<string, object?>? data = null)
         {
-            Message = message;
+            Text = message;
             Category = category;
             Level = level;
             Data = data;
@@ -30,8 +30,8 @@ namespace BugseePlugin
         /// <summary>A grouping such as "navigation" or "ui"; empty when <c>null</c>.</summary>
         public string? Category { get; set; }
 
-        /// <summary>What happened. Required.</summary>
-        public string? Message { get; set; }
+        /// <summary>What happened. Required. (Named <c>Text</c>, not <c>Message</c>, so no code path can mistake it for an exception message.)</summary>
+        public string? Text { get; set; }
 
         /// <summary>The level; the default is <see cref="BreadcrumbLevel.Info"/>.</summary>
         public BreadcrumbLevel Level { get; set; } = BreadcrumbLevel.Info;

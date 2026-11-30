@@ -128,8 +128,76 @@ namespace BugseePlugin.Internal.Facade.Data
         public static BugseeLogLevel NormalizeLevel(BugseeLogLevel level) =>
             level != BugseeLogLevel.Invalid && Enum.IsDefined(typeof(BugseeLogLevel), level) ? level : BugseeLogLevel.Info;
 
-        public static bool AddBreadcrumb(FacadeRuntime rt, BugseeBreadcrumb? crumb) => false;
+        public static bool AddBreadcrumb(FacadeRuntime rt, BugseeBreadcrumb? crumb)
+        {
+            if (crumb == null)
+            {
+                return Guard.InvalidArgument("crumb");
+            }
 
-        public static bool Notify(FacadeRuntime rt, string? title, string? body, BugseeSeverityLevel? severity, IReadOnlyDictionary<string, string>? fields, bool urgent) => false;
+            // read every property exactly once: the object is mutable and the app may change it from another thread
+            var text = crumb.Text;
+            var category = crumb.Category;
+            var levelName = BreadcrumbLevelNames.ToName(crumb.Level);
+            var data = crumb.Data;
+            if (text == null || levelName == null || !PayloadCopier.TryCopy(data, out var copy))
+            {
+                return Guard.InvalidArgument("crumb");
+            }
+
+            var accepted = rt.Data.AddBreadcrumb(
+                SurrogateSanitizer.Sanitize(category) ?? string.Empty,
+                SurrogateSanitizer.Sanitize(text)!,
+                levelName,
+                copy);
+            rt.NoteDropped("AddBreadcrumb");
+            return accepted;
+        }
+
+        public static bool Notify(FacadeRuntime rt, string? title, string? body, BugseeSeverityLevel? severity, IReadOnlyDictionary<string, string>? fields, bool urgent)
+        {
+            if (string.IsNullOrEmpty(title))
+            {
+                return Guard.InvalidArgument("title");
+            }
+            if (severity.HasValue && !Enum.IsDefined(typeof(BugseeSeverityLevel), severity.Value))
+            {
+                return Guard.InvalidArgument("severity");
+            }
+            if (!TryCopyFields(fields, out var copy))
+            {
+                return Guard.InvalidArgument("fields");
+            }
+
+            var accepted = rt.Data.Notify(SurrogateSanitizer.Sanitize(title)!, SurrogateSanitizer.Sanitize(body), severity, copy, urgent);
+            rt.NoteDropped("Notify");
+            return accepted;
+        }
+
+        private static bool TryCopyFields(IReadOnlyDictionary<string, string>? fields, out IReadOnlyDictionary<string, string>? copy)
+        {
+            copy = null;
+            if (fields == null)
+            {
+                return true;
+            }
+
+            var result = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var pair in fields)
+            {
+                if (string.IsNullOrEmpty(pair.Key) || pair.Value == null)
+                {
+                    return false;
+                }
+                var key = SurrogateSanitizer.Sanitize(pair.Key)!;
+                if (result.ContainsKey(key))
+                {
+                    return false;
+                }
+                result[key] = SurrogateSanitizer.Sanitize(pair.Value)!;
+            }
+            copy = result;
+            return true;
+        }
     }
 }

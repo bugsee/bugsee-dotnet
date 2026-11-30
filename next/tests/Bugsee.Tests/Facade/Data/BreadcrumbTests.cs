@@ -45,7 +45,7 @@ public class BreadcrumbTests
         Assert.Equal(BreadcrumbLevel.Info, new BugseeBreadcrumb().Level);
         var data = new Dictionary<string, object?>();
         var crumb = new BugseeBreadcrumb("opened", "nav", BreadcrumbLevel.Warning, data);
-        Assert.Equal(("opened", "nav", BreadcrumbLevel.Warning), (crumb.Message, crumb.Category, crumb.Level));
+        Assert.Equal(("opened", "nav", BreadcrumbLevel.Warning), (crumb.Text, crumb.Category, crumb.Level));
         Assert.Same(data, crumb.Data);
     }
 
@@ -71,7 +71,7 @@ public class BreadcrumbTests
         var fake = new FakeData();
         using (P3Runtime.With(fake))
         {
-            Assert.True(Bugsee.AddBreadcrumb(new BugseeBreadcrumb { Message = "m" }));
+            Assert.True(Bugsee.AddBreadcrumb(new BugseeBreadcrumb { Text = "m" }));
             var sent = fake.LastBreadcrumb!.Value;
             Assert.Equal(string.Empty, sent.Category);
             Assert.Equal("info", sent.Level);

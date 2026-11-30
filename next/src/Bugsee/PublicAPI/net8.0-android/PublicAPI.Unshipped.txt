@@ -15,8 +15,8 @@ BugseePlugin.BugseeBreadcrumb.Data.get -> System.Collections.Generic.IDictionary
 BugseePlugin.BugseeBreadcrumb.Data.set -> void
 BugseePlugin.BugseeBreadcrumb.Level.get -> BugseePlugin.BreadcrumbLevel
 BugseePlugin.BugseeBreadcrumb.Level.set -> void
-BugseePlugin.BugseeBreadcrumb.Message.get -> string?
-BugseePlugin.BugseeBreadcrumb.Message.set -> void
+BugseePlugin.BugseeBreadcrumb.Text.get -> string?
+BugseePlugin.BugseeBreadcrumb.Text.set -> void
 BugseePlugin.BugseeColor
 BugseePlugin.BugseeColor.A.get -> byte
 BugseePlugin.BugseeColor.B.get -> byte
