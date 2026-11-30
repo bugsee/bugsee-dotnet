@@ -115,6 +115,7 @@ Every type here appears in the trimmed API. `Bugsee` is further trimmed to the m
 | `com.bugsee.library.contracts.options.IssueType` | `Report.getType`. |
 | `com.bugsee.library.contracts.options.LogLevel` | Argument of `Bugsee.log` and the channel's `log`. |
 | `com.bugsee.library.contracts.options.NdkOptions` | NDK artefact. Holds the `capture.crash-signals` option key, extracted rather than typed. |
+| `com.bugsee.library.contracts.options.OptionsContainer` | Return of `Bugsee.getLaunchOptions` (facade A8): read side only (`toMap`, `hasOption`, `getDefaults`); the generic `getOption<T>`, Parcelable and serialisation members are removed. |
 | `com.bugsee.library.contracts.options.Options` | The `com.bugsee.option.*` keys (workbook 9.1), extracted from the SDK. |
 | `com.bugsee.library.contracts.reporting.Attachment` | Return of `Report.addAttachment`. |
 | `com.bugsee.library.contracts.reporting.ExceptionOptions` | Keys of the exception map (`domain`, `skipFrames`). |
@@ -129,7 +130,7 @@ Every type here appears in the trimmed API. `Bugsee` is further trimmed to the m
 `clearUserIdentifier`, `setAttribute`, `getAttribute`, `clearAttribute`, `clearAllAttributes`, `getAllAttributes`,
 `createReport`, `upload`, `showReportDialog`, `setNetworkEventFilter`, `setLogEventFilter`, `setBreadcrumbFilter`,
 `setReportHandler`, `setLifecycleEventsListener`, `log`, `logException` (one and three argument forms),
-`logUnhandledException`, `addBreadcrumb`, `getExchangeFactory`, `startBlackout`, `endBlackout`, `isBlackout`.
+`logUnhandledException`, `addBreadcrumb`, `getExchangeFactory`, `startBlackout`, `endBlackout`, `isBlackout`, `event`, `trace`, `notify`, `getLaunchOptions`.
 
 Why these: launch/stop/relaunch and the status reads are the lifecycle; identity and attributes are workbook Part 3;
 `createReport`, `upload`, `showReportDialog` and the report handler are Parts 8 and 12; the three filter setters are
@@ -137,6 +138,9 @@ the user-set filters (the wrapper's own filtering runs in C# before submit and g
 `log`/`logException`/`logUnhandledException` are Part 11; `addBreadcrumb` is the customer's breadcrumb;
 `getExchangeFactory` only builds values; blackout is a public privacy control a customer will call;
 `getSdkVersion`/`getSdkBuild` (7.5.1 and later) feed the wrapper's own diagnostics.
+`event`, `trace` and `notify` (all five forms) and `getLaunchOptions` are the public-API forwards of the customer facade
+(plan rows C1, C2, C5, A8; module P1, commit group 1). They are customer-facing calls, not wrapper traffic: the wrapper's own
+data still goes only through the channel.
 
 ## Deliberately NOT bound
 
@@ -148,8 +152,8 @@ the user-set filters (the wrapper's own filtering runs in C# before submit and g
 - `launch(String)` (needs the global context; the Context overloads are kept), and the deprecated
   `logException(Throwable, Map)` (only `domain` and `skipFrames` were ever read).
 - `LaunchResult`, `RelaunchResult`, `StopResult`: no public overload returns them.
-- `Bugsee.event`, `notify`, `trace`, secure-area methods (`addSecureView`, `addSecureRectangle`, `addSecureActivity`,
-  `addSecureWebView`...), spans and transactions, `getAppearance`, `getLaunchOptions`/`OptionsContainer`, `captureViewHierarchy`,
+- Secure-area methods (`addSecureView`, `addSecureRectangle`, `addSecureActivity`,
+  `addSecureWebView`...), spans and transactions, `getAppearance`, `captureViewHierarchy`,
   `getVideoFrameConsumer`, `ext`/`registerExt`, `testCrash`, `onUncaughtException`, `resetVideoCapturePermission`,
   `getDefaultNetworkSanitizer`. Not needed to forward the workbook's required surface; add each with a line here when the facade needs it.
 - `Report.enumerateScreenshots` (needs `Callback2`). `Callback1`'s static helpers and `NOOP`.

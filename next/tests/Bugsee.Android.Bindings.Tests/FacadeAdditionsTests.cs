@@ -44,9 +44,11 @@ public class FacadeAdditionsTests
     [Fact]
     public void NotifyIsBoundInAllFiveForms()
     {
-        var forms = Arities(Bugsee(), "notify");
-        Assert.Equal(5, forms.Length);
-        Assert.Contains(forms, f => f.Split(',').Length == 5 && f.EndsWith(",boolean", StringComparison.Ordinal));
+        var counts = Bugsee().Elements("method").Where(m => (string)m.Attribute("name")! == "notify")
+            .Select(m => m.Elements("parameter").Count()).OrderBy(x => x).ToArray();
+        Assert.Equal(new[] { 1, 2, 3, 4, 5 }, counts);
+        var urgent = Bugsee().Elements("method").Single(m => (string)m.Attribute("name")! == "notify" && m.Elements("parameter").Count() == 5);
+        Assert.Equal("boolean", (string)urgent.Elements("parameter").Last().Attribute("type")!);
     }
 
     [Fact]
