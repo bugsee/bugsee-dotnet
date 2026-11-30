@@ -28,8 +28,43 @@ BugseePlugin.BugseeSeverityLevel.Critical = 4 -> BugseePlugin.BugseeSeverityLeve
 BugseePlugin.BugseeSeverityLevel.High = 3 -> BugseePlugin.BugseeSeverityLevel
 BugseePlugin.BugseeSeverityLevel.Low = 1 -> BugseePlugin.BugseeSeverityLevel
 BugseePlugin.BugseeSeverityLevel.Medium = 2 -> BugseePlugin.BugseeSeverityLevel
+BugseePlugin.BugseeViewContentKind
+BugseePlugin.BugseeViewContentKind.Drawing = 4 -> BugseePlugin.BugseeViewContentKind
+BugseePlugin.BugseeViewContentKind.Image = 1 -> BugseePlugin.BugseeViewContentKind
+BugseePlugin.BugseeViewContentKind.Map = 3 -> BugseePlugin.BugseeViewContentKind
+BugseePlugin.BugseeViewContentKind.Media = 5 -> BugseePlugin.BugseeViewContentKind
+BugseePlugin.BugseeViewContentKind.NativeHost = 6 -> BugseePlugin.BugseeViewContentKind
+BugseePlugin.BugseeViewContentKind.None = 0 -> BugseePlugin.BugseeViewContentKind
+BugseePlugin.BugseeViewContentKind.Web = 2 -> BugseePlugin.BugseeViewContentKind
+BugseePlugin.BugseeViewNodeKind
+BugseePlugin.BugseeViewNodeKind.Application = 0 -> BugseePlugin.BugseeViewNodeKind
+BugseePlugin.BugseeViewNodeKind.Composite = 5 -> BugseePlugin.BugseeViewNodeKind
+BugseePlugin.BugseeViewNodeKind.Layout = 3 -> BugseePlugin.BugseeViewNodeKind
+BugseePlugin.BugseeViewNodeKind.Page = 2 -> BugseePlugin.BugseeViewNodeKind
+BugseePlugin.BugseeViewNodeKind.View = 4 -> BugseePlugin.BugseeViewNodeKind
+BugseePlugin.BugseeViewNodeKind.Window = 1 -> BugseePlugin.BugseeViewNodeKind
 BugseePlugin.IBugsee
 BugseePlugin.IBugsee.IsSupported.get -> bool
+BugseePlugin.IBugseeViewHierarchyProvider
+BugseePlugin.IBugseeViewHierarchyProvider.Framework.get -> string!
+BugseePlugin.IBugseeViewHierarchyProvider.FrameworkVersion.get -> string?
+BugseePlugin.IBugseeViewHierarchyProvider.GetRoots() -> System.Collections.Generic.IReadOnlyList<BugseePlugin.IBugseeViewNode!>!
+BugseePlugin.IBugseeViewHierarchyProvider.RootTypeName.get -> string!
+BugseePlugin.IBugseeViewNode
+BugseePlugin.IBugseeViewNode.AutomationId.get -> string?
+BugseePlugin.IBugseeViewNode.BaseTypeName.get -> string?
+BugseePlugin.IBugseeViewNode.Children.get -> System.Collections.Generic.IReadOnlyList<BugseePlugin.IBugseeViewNode!>!
+BugseePlugin.IBugseeViewNode.Content.get -> BugseePlugin.BugseeViewContentKind
+BugseePlugin.IBugseeViewNode.InputTransparent.get -> bool
+BugseePlugin.IBugseeViewNode.IsEnabled.get -> bool
+BugseePlugin.IBugseeViewNode.IsSecureBoundary.get -> bool
+BugseePlugin.IBugseeViewNode.IsVisible.get -> bool
+BugseePlugin.IBugseeViewNode.Kind.get -> BugseePlugin.BugseeViewNodeKind
+BugseePlugin.IBugseeViewNode.Opacity.get -> double
+BugseePlugin.IBugseeViewNode.PlatformHandle.get -> object?
+BugseePlugin.IBugseeViewNode.StyleId.get -> string?
+BugseePlugin.IBugseeViewNode.TypeName.get -> string!
+BugseePlugin.IBugseeViewNode.ZIndex.get -> int
 override BugseePlugin.BugseeColor.Equals(object? obj) -> bool
 override BugseePlugin.BugseeColor.GetHashCode() -> int
 override BugseePlugin.BugseeColor.ToString() -> string!
