@@ -1,0 +1,42 @@
+#nullable enable
+BugseePlugin.Bugsee
+BugseePlugin.BugseeColor
+BugseePlugin.BugseeColor.A.get -> byte
+BugseePlugin.BugseeColor.B.get -> byte
+BugseePlugin.BugseeColor.BugseeColor() -> void
+BugseePlugin.BugseeColor.Equals(BugseePlugin.BugseeColor other) -> bool
+BugseePlugin.BugseeColor.G.get -> byte
+BugseePlugin.BugseeColor.IsEmpty.get -> bool
+BugseePlugin.BugseeColor.R.get -> byte
+BugseePlugin.BugseeColor.ToArgb() -> int
+BugseePlugin.BugseeColor.ToHex() -> string!
+BugseePlugin.BugseeColor.ToHtmlHex() -> string!
+BugseePlugin.BugseeIssueType
+BugseePlugin.BugseeIssueType.Bug = 1 -> BugseePlugin.BugseeIssueType
+BugseePlugin.BugseeIssueType.Crash = 3 -> BugseePlugin.BugseeIssueType
+BugseePlugin.BugseeIssueType.Error = 2 -> BugseePlugin.BugseeIssueType
+BugseePlugin.BugseeLogLevel
+BugseePlugin.BugseeLogLevel.Debug = 4 -> BugseePlugin.BugseeLogLevel
+BugseePlugin.BugseeLogLevel.Error = 1 -> BugseePlugin.BugseeLogLevel
+BugseePlugin.BugseeLogLevel.Info = 3 -> BugseePlugin.BugseeLogLevel
+BugseePlugin.BugseeLogLevel.Invalid = 0 -> BugseePlugin.BugseeLogLevel
+BugseePlugin.BugseeLogLevel.Verbose = 5 -> BugseePlugin.BugseeLogLevel
+BugseePlugin.BugseeLogLevel.Warning = 2 -> BugseePlugin.BugseeLogLevel
+BugseePlugin.BugseeSeverityLevel
+BugseePlugin.BugseeSeverityLevel.Blocker = 5 -> BugseePlugin.BugseeSeverityLevel
+BugseePlugin.BugseeSeverityLevel.Critical = 4 -> BugseePlugin.BugseeSeverityLevel
+BugseePlugin.BugseeSeverityLevel.High = 3 -> BugseePlugin.BugseeSeverityLevel
+BugseePlugin.BugseeSeverityLevel.Low = 1 -> BugseePlugin.BugseeSeverityLevel
+BugseePlugin.BugseeSeverityLevel.Medium = 2 -> BugseePlugin.BugseeSeverityLevel
+BugseePlugin.IBugsee
+BugseePlugin.IBugsee.IsSupported.get -> bool
+override BugseePlugin.BugseeColor.Equals(object? obj) -> bool
+override BugseePlugin.BugseeColor.GetHashCode() -> int
+override BugseePlugin.BugseeColor.ToString() -> string!
+static BugseePlugin.Bugsee.GetInstance() -> BugseePlugin.IBugsee!
+static BugseePlugin.Bugsee.IsSupported.get -> bool
+static BugseePlugin.BugseeColor.Empty.get -> BugseePlugin.BugseeColor
+static BugseePlugin.BugseeColor.FromArgb(byte a, byte r, byte g, byte b) -> BugseePlugin.BugseeColor
+static BugseePlugin.BugseeColor.FromArgb(int argb) -> BugseePlugin.BugseeColor
+static BugseePlugin.BugseeColor.operator !=(BugseePlugin.BugseeColor left, BugseePlugin.BugseeColor right) -> bool
+static BugseePlugin.BugseeColor.operator ==(BugseePlugin.BugseeColor left, BugseePlugin.BugseeColor right) -> bool

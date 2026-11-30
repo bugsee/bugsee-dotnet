@@ -28,4 +28,12 @@
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="8.0.2" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="8.0.2" />
   </ItemGroup>
+
+  <!-- Public API declaration (facade plan 4.1): an undeclared public member is RS0016, a removed one RS0017; warnings are errors.
+       One pair of files per target framework: edit PublicAPI/<tfm>/PublicAPI.Unshipped.txt (keep it sorted; the analyzer code fix adds lines). -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" Version="3.3.4" PrivateAssets="all" />
+    <AdditionalFiles Include="PublicAPI/$(TargetFramework)/PublicAPI.Shipped.txt" />
+    <AdditionalFiles Include="PublicAPI/$(TargetFramework)/PublicAPI.Unshipped.txt" />
+  </ItemGroup>
 </Project>
