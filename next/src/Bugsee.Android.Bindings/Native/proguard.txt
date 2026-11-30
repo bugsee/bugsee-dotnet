@@ -1,0 +1,3 @@
+# Consumer rules: the managed runtime reaches these by name through JNI, and the SDK reaches the
+# provider by manifest name.
+-keep class com.bugsee.dotnet.wrapper.** { *; }
