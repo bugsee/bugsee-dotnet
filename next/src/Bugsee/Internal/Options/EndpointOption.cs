@@ -18,7 +18,12 @@ internal static class EndpointOption
         {
             throw new ArgumentException("Endpoint must not be empty.", nameof(endpoint));
         }
-        if (!Uri.TryCreate(endpoint.Trim(), UriKind.Absolute, out var uri)
+        var trimmed = endpoint.Trim();
+        if (trimmed.IndexOf('?') >= 0 || trimmed.IndexOf('#') >= 0)
+        {
+            throw new ArgumentException("Endpoint must not carry a query, fragment or credentials.", nameof(endpoint));
+        }
+        if (!Uri.TryCreate(trimmed, UriKind.Absolute, out var uri)
             || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
         {
             throw new ArgumentException("Endpoint must be an absolute http or https URL.", nameof(endpoint));
@@ -34,8 +39,7 @@ internal static class EndpointOption
                 throw new ArgumentException("Endpoint must not include the API version.", nameof(endpoint));
             }
         }
-        var text = endpoint.Trim();
-        return text.EndsWith("/", StringComparison.Ordinal) ? text.Substring(0, text.Length - 1) : text;
+        return uri.GetLeftPart(UriPartial.Path).TrimEnd('/');
     }
 
     /// <summary>"v1", "v2", "v10"... (a path segment that is a version marker).</summary>

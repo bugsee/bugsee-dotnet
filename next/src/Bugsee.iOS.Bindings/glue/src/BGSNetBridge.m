@@ -125,11 +125,17 @@ static BGSCallback BGSNetOnceCallback(BGSCallback callback) {
         reply(nil);
         return;
     }
-    @try {
-        [delegate requestDataWithType:dataType reply:reply];
-    } @catch (NSException *exception) {
-        reply(nil);
-    }
+    // No glue-side timer, on purpose. The SDK bounds the request itself (500 ms, or 50 ms once a
+    // wrapper timed out three times in a row) and counts a silent wrapper; answering nil for the
+    // delegate would count as a real answer and defeat that degradation.
+    // Delivered on the main thread, as the header promises: the only request ("vh") walks UIKit.
+    BGSNetRunOnMain(^{
+        @try {
+            [delegate requestDataWithType:dataType reply:reply];
+        } @catch (NSException *exception) {
+            reply(nil);
+        }
+    });
 }
 
 #pragma mark Secure rectangles

@@ -125,3 +125,33 @@ internal static class Blocking
     public static void Finish(Task task) => task.Wait();
 #pragma warning restore xUnit1031
 }
+
+/// <summary>Runs drain work immediately on the calling thread: for tests that are about WHAT is sent, not WHERE.</summary>
+internal sealed class InlineScheduler : IBacklogScheduler
+{
+    public void Post(Action work) => work();
+}
+
+/// <summary>Queues drain work; a test decides when (and on which thread) it runs. Deterministic.</summary>
+internal sealed class ManualScheduler : IBacklogScheduler
+{
+    private readonly Queue<Action> _queue = new();
+    public int Pending { get { lock (_queue) return _queue.Count; } }
+    public int Posted;
+
+    public void Post(Action work)
+    {
+        lock (_queue) { _queue.Enqueue(work); Posted++; }
+    }
+
+    /// <summary>Runs exactly one queued job on the calling thread; false if none.</summary>
+    public bool RunOne()
+    {
+        Action? a;
+        lock (_queue) { if (_queue.Count == 0) return false; a = _queue.Dequeue(); }
+        a();
+        return true;
+    }
+
+    public void RunAll() { while (RunOne()) { } }
+}

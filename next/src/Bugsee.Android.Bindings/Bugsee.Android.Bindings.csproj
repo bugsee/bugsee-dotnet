@@ -46,24 +46,58 @@
     <None Include="Native/**;docs/**" />
   </ItemGroup>
 
-  <UsingTask TaskName="BugseeVerifySha1" TaskFactory="RoslynCodeTaskFactory"
+  <!--
+    Verifies a downloaded AAR against (1) the SHA-256 pinned in maven-pins.json for this SDK version, an independent
+    pin committed with the project, and (2) when given, the .sha1 Central serves next to the AAR (corruption check only:
+    it comes from the same origin). On ANY failure the file and its checksum file are deleted, so the next build downloads
+    afresh instead of failing forever on a truncated or tampered cache entry (self-healing).
+  -->
+  <UsingTask TaskName="BugseeVerifyAar" TaskFactory="RoslynCodeTaskFactory"
              AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
     <ParameterGroup>
       <File ParameterType="System.String" Required="true" />
-      <ChecksumFile ParameterType="System.String" Required="true" />
+      <Artifact ParameterType="System.String" Required="true" />
+      <Version ParameterType="System.String" Required="true" />
+      <PinsFile ParameterType="System.String" Required="true" />
+      <Sha1File ParameterType="System.String" Required="false" />
     </ParameterGroup>
     <Task>
       <Using Namespace="System.IO" />
       <Using Namespace="System.Security.Cryptography" />
+      <Using Namespace="System.Text.RegularExpressions" />
       <Code Type="Fragment" Language="cs"><![CDATA[
-        string expected = System.IO.File.ReadAllText(ChecksumFile).Trim().Split(' ', '\t', '\r', '\n')[0].ToLowerInvariant();
-        using (var sha1 = SHA1.Create())
-        using (var stream = System.IO.File.OpenRead(File))
+        string name = Path.GetFileName(File);
+        string hint = " The cached file was deleted: run the build again to download it afresh. If it fails again, the artefact at Maven Central no longer matches the pin in maven-pins.json.";
+        Action<string> fail = reason =>
         {
-            string actual = BitConverter.ToString(sha1.ComputeHash(stream)).Replace("-", "").ToLowerInvariant();
-            if (actual != expected)
+            try { System.IO.File.Delete(File); } catch (IOException) { }
+            if (!string.IsNullOrEmpty(Sha1File)) { try { System.IO.File.Delete(Sha1File); } catch (IOException) { } }
+            Log.LogError(reason + hint);
+        };
+
+        string pins = System.IO.File.Exists(PinsFile) ? System.IO.File.ReadAllText(PinsFile) : "";
+        Match pin = Regex.Match(pins, "\"" + Regex.Escape(Version) + "\"\\s*:\\s*\\{[^{}]*?\"" + Regex.Escape(Artifact) + "\"\\s*:\\s*\"([0-9a-fA-F]{64})\"");
+        if (!pin.Success)
+        {
+            Log.LogError("maven-pins.json has no SHA-256 pin for " + Artifact + " " + Version + ". Add one (see the comment in that file); the build never trusts an unpinned artefact.");
+            return false;
+        }
+        string expected256 = pin.Groups[1].Value.ToLowerInvariant();
+
+        byte[] bytes = System.IO.File.ReadAllBytes(File);
+        string actual256 = BitConverter.ToString(SHA256.Create().ComputeHash(bytes)).Replace("-", "").ToLowerInvariant();
+        if (actual256 != expected256)
+        {
+            fail("SHA-256 mismatch for " + name + ": the file does not match the pin in maven-pins.json.");
+            return false;
+        }
+        if (!string.IsNullOrEmpty(Sha1File) && System.IO.File.Exists(Sha1File))
+        {
+            string expected1 = System.IO.File.ReadAllText(Sha1File).Trim().Split(' ', '\t', '\r', '\n')[0].ToLowerInvariant();
+            string actual1 = BitConverter.ToString(SHA1.Create().ComputeHash(bytes)).Replace("-", "").ToLowerInvariant();
+            if (actual1 != expected1)
             {
-                Log.LogError("Checksum mismatch for " + Path.GetFileName(File) + ": the download does not match the repository checksum.");
+                fail("SHA-1 mismatch for " + name + ": the file does not match the checksum served by the repository.");
                 return false;
             }
         }
@@ -82,20 +116,35 @@
     <WriteLinesToFile File="$(BugseeMavenCache)toolchain.txt" Lines="javac=$(_Javac);java=$(_JavaExe);androidjar=$(_AndroidJar)" Overwrite="true" WriteOnlyWhenDifferent="true" />
   </Target>
 
-  <!-- 1. Download the pinned artefacts from Maven Central and verify them against the repository's own .sha1.
-          Once both files are cached nothing touches the network, so a cached build works offline. -->
+  <!-- 1. Download the pinned artefacts from Maven Central. Each is fetched to a .partial name, verified against the pin in
+          maven-pins.json (and Central's .sha1), and only then moved into place; a cached file is verified again on every
+          build, and a bad one is deleted (see BugseeVerifyAar), so an interrupted or tampered download heals on the next
+          build. Once both files are cached and verified nothing touches the network, so a cached build works offline. -->
   <Target Name="_BugseeFetchMaven" DependsOnTargets="_BugseeToolchain">
     <PropertyGroup>
       <_BugseeV>$(BugseeAndroidSdkVersion)</_BugseeV>
+      <_BugseePins>$(MSBuildProjectDirectory)/maven-pins.json</_BugseePins>
     </PropertyGroup>
+    <!-- Leftovers of an interrupted download are never trusted. -->
+    <Delete Files="$(BugseeMavenCache)%(BugseeMavenAar.Identity)-$(_BugseeV).aar.partial" />
+    <Delete Files="$(BugseeMavenCache)%(BugseeMavenAar.Identity)-$(_BugseeV).aar.sha1"
+            Condition="!Exists('$(BugseeMavenCache)%(BugseeMavenAar.Identity)-$(_BugseeV).aar')" />
     <DownloadFile SourceUrl="$(BugseeMavenRepository)/com/bugsee/%(BugseeMavenAar.Identity)/$(_BugseeV)/%(BugseeMavenAar.Identity)-$(_BugseeV).aar"
-                  DestinationFolder="$(BugseeMavenCache)" Retries="3"
+                  DestinationFolder="$(BugseeMavenCache)" DestinationFileName="%(BugseeMavenAar.Identity)-$(_BugseeV).aar.partial" Retries="3"
                   Condition="!Exists('$(BugseeMavenCache)%(BugseeMavenAar.Identity)-$(_BugseeV).aar')" />
     <DownloadFile SourceUrl="$(BugseeMavenRepository)/com/bugsee/%(BugseeMavenAar.Identity)/$(_BugseeV)/%(BugseeMavenAar.Identity)-$(_BugseeV).aar.sha1"
                   DestinationFolder="$(BugseeMavenCache)" Retries="3"
-                  Condition="!Exists('$(BugseeMavenCache)%(BugseeMavenAar.Identity)-$(_BugseeV).aar.sha1')" />
-    <BugseeVerifySha1 File="$(BugseeMavenCache)%(BugseeMavenAar.Identity)-$(_BugseeV).aar"
-                      ChecksumFile="$(BugseeMavenCache)%(BugseeMavenAar.Identity)-$(_BugseeV).aar.sha1" />
+                  Condition="!Exists('$(BugseeMavenCache)%(BugseeMavenAar.Identity)-$(_BugseeV).aar') And !Exists('$(BugseeMavenCache)%(BugseeMavenAar.Identity)-$(_BugseeV).aar.sha1')" />
+    <BugseeVerifyAar File="$(BugseeMavenCache)%(BugseeMavenAar.Identity)-$(_BugseeV).aar.partial"
+                     Artifact="%(BugseeMavenAar.Identity)" Version="$(_BugseeV)" PinsFile="$(_BugseePins)"
+                     Sha1File="$(BugseeMavenCache)%(BugseeMavenAar.Identity)-$(_BugseeV).aar.sha1"
+                     Condition="Exists('$(BugseeMavenCache)%(BugseeMavenAar.Identity)-$(_BugseeV).aar.partial')" />
+    <Move SourceFiles="$(BugseeMavenCache)%(BugseeMavenAar.Identity)-$(_BugseeV).aar.partial"
+          DestinationFiles="$(BugseeMavenCache)%(BugseeMavenAar.Identity)-$(_BugseeV).aar"
+          Condition="Exists('$(BugseeMavenCache)%(BugseeMavenAar.Identity)-$(_BugseeV).aar.partial')" />
+    <BugseeVerifyAar File="$(BugseeMavenCache)%(BugseeMavenAar.Identity)-$(_BugseeV).aar"
+                     Artifact="%(BugseeMavenAar.Identity)" Version="$(_BugseeV)" PinsFile="$(_BugseePins)"
+                     Sha1File="$(BugseeMavenCache)%(BugseeMavenAar.Identity)-$(_BugseeV).aar.sha1" />
   </Target>
 
   <!-- 2. Compile the hand-written Java against the core classes and package it, with the provider manifest, as an AAR. -->

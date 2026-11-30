@@ -58,13 +58,18 @@ static NSObject<BGSWrapperChannel> *gFakeChannel;
 @property(nonatomic) BOOL throwInRequest;
 @property(nonatomic) BOOL throwInSecure;
 @property(nonatomic) BOOL replyTwice;
+@property(nonatomic) BOOL neverReply;
+@property(nonatomic) NSMutableArray *requestOnMain;
+@property(nonatomic, copy) void (^lateReply)(NSString *);
 @property(nonatomic, strong) id secureAnswer;
 @end
 @implementation Delegate
-- (instancetype)init { if ((self = [super init])) _events = [NSMutableArray array]; return self; }
+- (instancetype)init { if ((self = [super init])) _events = [NSMutableArray array]; _requestOnMain = [NSMutableArray array]; return self; }
 - (void)lifecycleEvent:(NSString *)name data:(id)data { [self.events addObject:name]; }
 - (void)requestDataWithType:(NSString *)t reply:(void (^)(NSString *))reply {
+    @synchronized (self) { [self.requestOnMain addObject:@([NSThread isMainThread])]; }
     if (self.throwInRequest) @throw [NSException exceptionWithName:@"X" reason:@"secret" userInfo:nil];
+    if (self.neverReply) { self.lateReply = reply; return; }
     reply(@"first"); if (self.replyTwice) reply(@"second");
 }
 - (NSData *)secureRectanglesForDisplay:(NSInteger)d {
@@ -123,6 +128,40 @@ int main(void) {
         [W() requestDataWithType:@"vh" callback:cb];
         CHECK(cb.results.count == 1 && cb.results[0] == [NSNull null], "no delegate -> nil once");
         d.throwInRequest = NO; d.replyTwice = NO; [BGSNetBridge setDelegate:d];
+
+        // 3b. the delegate runs on MAIN even when the SDK asks from another thread, without blocking that thread
+        {
+            d.neverReply = NO; [d.requestOnMain removeAllObjects];
+            Callback *bg = [Callback new];
+            dispatch_semaphore_t asked = dispatch_semaphore_create(0);
+            __block NSUInteger delegateRunsAtReturn = 99;
+            dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+                [W() requestDataWithType:@"vh" callback:bg];
+                @synchronized (d) { delegateRunsAtReturn = d.requestOnMain.count; }
+                dispatch_semaphore_signal(asked);
+            });
+            // main is blocked here, not servicing its queue: a synchronous hop would deadlock
+            CHECK(dispatch_semaphore_wait(asked, dispatch_time(DISPATCH_TIME_NOW, 5 * NSEC_PER_SEC)) == 0, "bg request returned without main");
+            CHECK(delegateRunsAtReturn == 0, "delegate not run on the asking thread (%lu)", (unsigned long)delegateRunsAtReturn);
+            for (int i = 0; i < 50 && bg.results.count < 1; i++) {
+                [[NSRunLoop mainRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.02]];
+            }
+            CHECK(d.requestOnMain.count == 1 && [d.requestOnMain[0] boolValue], "delegate ran on main: %s", d.requestOnMain.description.UTF8String);
+            CHECK(bg.results.count == 1 && [bg.results[0] isEqual:@"first"], "reply delivered once");
+        }
+
+        // 3c. a silent delegate: the glue must NOT answer on its behalf (the SDK bounds the request and counts
+        // silent wrappers); a later reply is still delivered exactly once, a second one is ignored
+        {
+            d.neverReply = YES;
+            Callback *wd = [Callback new];
+            [W() requestDataWithType:@"vh" callback:wd];
+            [[NSRunLoop mainRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.6]];
+            CHECK(wd.results.count == 0, "glue does not answer for a silent delegate (%lu)", (unsigned long)wd.results.count);
+            if (d.lateReply) { d.lateReply(@"late"); d.lateReply(@"again"); }
+            CHECK(wd.results.count == 1 && [wd.results[0] isEqual:@"late"], "late reply delivered once");
+            d.neverReply = NO;
+        }
 
         // 4. report hooks: completion exactly once; terminating is not forwarded; throwing still completes
         __block int done = 0;
