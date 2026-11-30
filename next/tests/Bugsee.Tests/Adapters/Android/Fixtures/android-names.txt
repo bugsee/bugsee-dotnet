@@ -36,3 +36,7 @@ ChannelMethod addBreadcrumb/1
 ChannelMethod addBreadcrumb/2
 ChannelMethod onWrapperReady/0
 ChannelConstant TIMESTAMP_NOW=-1
+BugseeStatus Stopped
+BugseeStatus Launching
+BugseeStatus Launched
+BugseeStatus Stopping

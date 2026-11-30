@@ -141,7 +141,10 @@ internal sealed class AndroidAdapterCore : IAndroidWrapperEvents
     private void OnObservedEvent(LifecycleEvent lifecycleEvent)
     {
         // The channel first, so a Launching event that makes buffered items eligible finds somewhere to send them.
-        TryAttachChannel();
+        // The status is tracked even when the attach fails: the dispatcher swallows an exception, which would skip the
+        // seeder and leave the status stale. A failed attach is retried on the next event.
+        try { TryAttachChannel(); }
+        catch (Exception) { /* nothing from the native side is kept */ }
         _seeder.OnEvent(lifecycleEvent);
     }
 }

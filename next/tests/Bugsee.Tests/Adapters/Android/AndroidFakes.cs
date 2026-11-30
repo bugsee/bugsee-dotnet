@@ -77,6 +77,7 @@ internal sealed class FakeWrapperNative : IAndroidWrapperNative
     public FakeChannelNative? Channel { get; set; }
     public string? StatusName { get; set; }
     public bool ThrowOnStatus { get; set; }
+    public bool ThrowOnGetChannel { get; set; }
     public bool ThrowOnPublish { get; set; }
     public bool ThrowOnReady { get; set; }
 
@@ -87,7 +88,11 @@ internal sealed class FakeWrapperNative : IAndroidWrapperNative
     public readonly List<(int Display, int[]? Buffer)> Published = new();
     public int ReadyCalls;
 
-    public IAndroidChannelNative? GetChannel() => Channel;
+    public IAndroidChannelNative? GetChannel()
+    {
+        if (ThrowOnGetChannel) throw new InvalidOperationException("native secret text");
+        return Channel;
+    }
 
     public void SetDelegate(IAndroidWrapperEvents? events)
     {
@@ -197,7 +202,7 @@ internal sealed class Harness
     public FakeWrapperNative Native { get; } = new();
     public FakeChannelNative Channel { get; } = new();
     public FakeDisplays Displays { get; } = new();
-    public ChannelHolder Holder { get; } = new();
+    public ChannelHolder Holder { get; } = new(scheduler: new Bugsee.Tests.Channel.InlineScheduler());
     public LifecycleDispatcher Lifecycle { get; } = new();
     public IdentityHolder Identity { get; } = new(WrapperIdentity.Bootstrap("0.1.0"));
     public SecureRegionRegistry Registry { get; }

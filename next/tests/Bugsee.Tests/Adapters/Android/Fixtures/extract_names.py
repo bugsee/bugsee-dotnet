@@ -47,4 +47,6 @@ for m in re.finditer(r"default\s+\w+\s+(\w+)\s*\(([^)]*)\)", s):
     n = 0 if not params else len(params.split(","))
     out.append("ChannelMethod %s/%d" % (m.group(1), n))
 out.append("ChannelConstant TIMESTAMP_NOW=" + re.search(r"TIMESTAMP_NOW\s*=\s*(-?\d+)L", s).group(1))
+s = strip(show("contracts/lifecycle/BugseeStatus.java"))
+for n,_ in enum_members(s,"BugseeStatus"): out.append("BugseeStatus "+n)
 open(sys.argv[1],"w").write("\n".join(out)+"\n")

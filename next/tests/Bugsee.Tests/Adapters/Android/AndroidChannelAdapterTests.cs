@@ -155,7 +155,7 @@ public class AndroidChannelAdapterTests
     public void OldSdkHasNoClockSoItemsAreStampedMinusOne()
     {
         var native = new FakeChannelNative { DeclaredMethods = AndroidSignatures.Old };
-        Assert.Equal(ChannelConstants.TimestampNow, SdkClock.StampAtProduction(Adapter(native)));
+        Assert.Equal(ChannelConstants.TimestampNow, SdkClock.StampAtProduction(Adapter(native), new ManualTime(), out _));
     }
 
     [Fact]

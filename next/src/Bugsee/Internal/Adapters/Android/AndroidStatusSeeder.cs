@@ -25,15 +25,22 @@ internal sealed class AndroidStatusSeeder
     /// <summary>Test seam: runs after the "no transition yet" check and before the seed is written, where a real event can race in.</summary>
     internal Action? BetweenCheckAndWrite { get; set; }
 
+    // The constant names of com.bugsee.library.contracts.lifecycle.BugseeStatus (SDK 7.6.1). Pinned against the AAR by
+    // AndroidStatusNamesPinTests in the bindings tests; deliberately NOT the lifecycle event names, which merely look alike.
+    internal const string NativeLaunching = "Launching";
+    internal const string NativeLaunched = "Launched";
+    internal const string NativeStopping = "Stopping";
+    internal const string NativeStopped = "Stopped";
+
     /// <summary>The Java enum constant name to the managed status; null for a name this wrapper does not know.</summary>
     public static SdkStatus? FromNativeName(string? name)
     {
         switch (name)
         {
-            case LifecycleEventNames.Launching: return SdkStatus.Launching;
-            case LifecycleEventNames.Launched: return SdkStatus.Launched;
-            case LifecycleEventNames.Stopping: return SdkStatus.Stopping;
-            case LifecycleEventNames.Stopped: return SdkStatus.Stopped;
+            case NativeLaunching: return SdkStatus.Launching;
+            case NativeLaunched: return SdkStatus.Launched;
+            case NativeStopping: return SdkStatus.Stopping;
+            case NativeStopped: return SdkStatus.Stopped;
             default: return null;
         }
     }

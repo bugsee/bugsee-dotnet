@@ -21,6 +21,26 @@ public class AndroidLifecycleTests
     public void StatusNamesMapToTheManagedStatus(string name, string expected)
         => Assert.Equal(Enum.Parse<SdkStatus>(expected), AndroidStatusSeeder.FromNativeName(name));
 
+    [Fact]
+    public void EveryPinnedSdkStatusConstantMapsAndNothingElseDoes()
+    {
+        var sdk = NamesFixture.Of("BugseeStatus");
+        Assert.Equal(4, sdk.Count);
+        foreach (var name in sdk) Assert.NotNull(AndroidStatusSeeder.FromNativeName(name));
+        var mapped = Enum.GetValues<SdkStatus>().Where(x => sdk.Contains(x.ToString())).ToList();
+        Assert.Equal(sdk.Count, mapped.Count);
+    }
+
+    [Fact]
+    public void AFailingChannelAttachStillUpdatesTheStatus()
+    {
+        var h = new Harness(withChannel: false);
+        h.Core.EnsureStarted();
+        h.Native.ThrowOnGetChannel = true;
+        h.Native.Delegate!.OnLifecycleEvent("Launched", null);
+        Assert.Equal(SdkStatus.Launched, h.Holder.Status);
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("")]
