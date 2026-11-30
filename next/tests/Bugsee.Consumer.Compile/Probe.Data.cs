@@ -30,6 +30,11 @@ namespace MyApp
 
             Bugsee.Event("purchase");
             bool accepted = Bugsee.Event("purchase", new Dictionary<string, object?> { ["sku"] = "x1", ["qty"] = 2 });
+            var oldStyle = new Dictionary<string, object> { ["sku"] = "x1", ["qty"] = 2 };
+            bool acceptedOld = Bugsee.Event("purchase", oldStyle);
+            IDictionary<string, object> oldInterface = oldStyle;
+            bool acceptedIface = Bugsee.GetInstance().Event("purchase", oldInterface);
+            _ = (acceptedOld, acceptedIface);
             Bugsee.Trace("latency", 12.5);
             Bugsee.Log("hello");
             Bugsee.Log("careful", BugseeLogLevel.Warning);
