@@ -2,9 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using Bugsee.Internal.Safety;
+using BugseePlugin.Internal.Safety;
 
-namespace Bugsee.Tests.Reports;
+namespace BugseePlugin.Tests.Reports;
 
 /// <summary>Reads Reports/Fixtures/native-enums.txt: enum values extracted by script from the pinned SDK sources.</summary>
 internal static class NativeEnumFixture

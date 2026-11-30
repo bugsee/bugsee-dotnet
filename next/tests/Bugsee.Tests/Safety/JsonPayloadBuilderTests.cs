@@ -1,10 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Text.Json;
-using Bugsee.Internal.Safety;
+using BugseePlugin.Internal.Safety;
 using Xunit;
 
-namespace Bugsee.Tests.Safety;
+namespace BugseePlugin.Tests.Safety;
 
 public class JsonPayloadBuilderTests
 {

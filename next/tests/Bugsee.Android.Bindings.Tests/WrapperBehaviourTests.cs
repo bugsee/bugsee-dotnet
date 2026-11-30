@@ -5,7 +5,7 @@ using System.Linq;
 using System.Xml.Linq;
 using Xunit;
 
-namespace Bugsee.Android.Bindings.Tests;
+namespace BugseePlugin.Bindings.Android.Tests;
 
 /// <summary>
 /// Runs the Java adapter on a host JVM (no device, no Android runtime): compiles the adapter sources exactly as the

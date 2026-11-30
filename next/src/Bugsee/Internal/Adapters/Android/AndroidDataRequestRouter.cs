@@ -1,8 +1,8 @@
 using System;
 using System.Threading;
-using Bugsee.Internal.Reports;
+using BugseePlugin.Internal.Reports;
 
-namespace Bugsee.Internal.Adapters.Droid;
+namespace BugseePlugin.Internal.Adapters.Droid;
 
 /// <summary>
 /// Answers the SDK's <c>requestData</c> (workbook Part 7). The contract, from the pinned SDK: it is called on the MAIN

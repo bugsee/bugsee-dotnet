@@ -3,7 +3,7 @@ using System.IO.Compression;
 using System.Text;
 using System.Text.Json;
 
-namespace Bugsee.Android.Bindings.Tests;
+namespace BugseePlugin.Bindings.Android.Tests;
 
 /// <summary>Reads the pinned version and the build's downloaded artefacts.</summary>
 internal static class BuildProducts

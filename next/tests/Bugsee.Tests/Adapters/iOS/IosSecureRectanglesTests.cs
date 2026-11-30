@@ -1,11 +1,11 @@
 using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
-using Bugsee.Internal.Adapters.Ios;
-using Bugsee.Internal.Privacy;
+using BugseePlugin.Internal.Adapters.Ios;
+using BugseePlugin.Internal.Privacy;
 using Xunit;
 
-namespace Bugsee.Tests.Adapters.Ios;
+namespace BugseePlugin.Tests.Adapters.Ios;
 
 public class IosSecureRectanglesTests
 {

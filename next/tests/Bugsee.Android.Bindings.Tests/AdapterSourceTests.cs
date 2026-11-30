@@ -4,7 +4,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using Xunit;
 
-namespace Bugsee.Android.Bindings.Tests;
+namespace BugseePlugin.Bindings.Android.Tests;
 
 /// <summary>Workbook 2.4.3 (one spelling of the type), 1.6 (no native message in a log or reject).</summary>
 public class AdapterSourceTests

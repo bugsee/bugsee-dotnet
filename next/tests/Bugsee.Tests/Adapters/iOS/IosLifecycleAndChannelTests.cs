@@ -1,11 +1,11 @@
 using System.Collections.Generic;
-using Bugsee.Internal.Adapters.Ios;
-using Bugsee.Internal.Channel;
-using Bugsee.Internal.Identity;
-using Bugsee.Internal.Lifecycle;
+using BugseePlugin.Internal.Adapters.Ios;
+using BugseePlugin.Internal.Channel;
+using BugseePlugin.Internal.Identity;
+using BugseePlugin.Internal.Lifecycle;
 using Xunit;
 
-namespace Bugsee.Tests.Adapters.Ios;
+namespace BugseePlugin.Tests.Adapters.Ios;
 
 public class IosLifecycleAndChannelTests
 {

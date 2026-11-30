@@ -1,8 +1,8 @@
 using System.Linq;
-using Bugsee.Internal.Channel;
+using BugseePlugin.Internal.Channel;
 using Xunit;
 
-namespace Bugsee.Tests.Channel;
+namespace BugseePlugin.Tests.Channel;
 
 // NOTE: the numbers asserted here are the fixture values in BreadcrumbLevelTable (from the workbook and the
 // sync reports). They are NOT extracted from the SDKs by a build step; a later task replaces them.

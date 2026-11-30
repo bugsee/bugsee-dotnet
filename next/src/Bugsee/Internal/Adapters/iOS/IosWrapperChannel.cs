@@ -1,9 +1,9 @@
 using System;
 using System.Threading;
-using Bugsee.Internal.Channel;
-using Bugsee.Internal.Safety;
+using BugseePlugin.Internal.Channel;
+using BugseePlugin.Internal.Safety;
 
-namespace Bugsee.Internal.Adapters.Ios
+namespace BugseePlugin.Internal.Adapters.Ios
 {
     /// <summary>
     /// <see cref="IWrapperChannel"/> over the glue's channel accessor, with the iOS facts (workbook Part 5, iOS sync report):

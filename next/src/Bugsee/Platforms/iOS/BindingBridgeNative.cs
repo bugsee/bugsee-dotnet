@@ -1,10 +1,10 @@
 using System;
 using System.Collections.Generic;
-using Bugsee.Internal.Adapters.Ios;
-using Bugsee.iOS.Bindings;
+using BugseePlugin.Internal.Adapters.Ios;
+using BugseePlugin.Bindings.iOS;
 using Foundation;
 
-namespace Bugsee.Platforms.Ios
+namespace BugseePlugin.Platforms.Ios
 {
     /// <summary><see cref="IIosBridgeNative"/> over the glue's <c>BGSNetBridge</c> statics. Conversions only; the main-thread hops are inside the glue.</summary>
     internal sealed class BindingBridgeNative : IIosBridgeNative

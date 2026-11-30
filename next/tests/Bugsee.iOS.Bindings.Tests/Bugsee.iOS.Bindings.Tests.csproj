@@ -5,7 +5,7 @@
     <TargetFramework>net8.0</TargetFramework>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
-    <RootNamespace>Bugsee.iOS.Bindings.Tests</RootNamespace>
+    <RootNamespace>BugseePlugin.Bindings.iOS.Tests</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />

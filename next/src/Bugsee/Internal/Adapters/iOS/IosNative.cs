@@ -1,11 +1,11 @@
 using System;
 using System.Collections.Generic;
-using Bugsee.Internal.Channel;
-using Bugsee.Internal.Lifecycle;
-using Bugsee.Internal.Privacy;
-using Bugsee.Internal.Reports;
+using BugseePlugin.Internal.Channel;
+using BugseePlugin.Internal.Lifecycle;
+using BugseePlugin.Internal.Privacy;
+using BugseePlugin.Internal.Reports;
 
-namespace Bugsee.Internal.Adapters.Ios
+namespace BugseePlugin.Internal.Adapters.Ios
 {
     /// <summary>
     /// What the iOS glue (<c>BGSNetBridge</c>, next/src/Bugsee.iOS.Bindings/glue/include/BGSNetBridge.h) offers managed

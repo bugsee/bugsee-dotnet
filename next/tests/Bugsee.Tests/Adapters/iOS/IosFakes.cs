@@ -1,12 +1,12 @@
 using System;
 using System.Collections.Generic;
-using Bugsee.Internal.Adapters.Ios;
-using Bugsee.Internal.Channel;
-using Bugsee.Internal.Lifecycle;
-using Bugsee.Internal.Privacy;
-using Bugsee.Internal.Reports;
+using BugseePlugin.Internal.Adapters.Ios;
+using BugseePlugin.Internal.Channel;
+using BugseePlugin.Internal.Lifecycle;
+using BugseePlugin.Internal.Privacy;
+using BugseePlugin.Internal.Reports;
 
-namespace Bugsee.Tests.Adapters.Ios;
+namespace BugseePlugin.Tests.Adapters.Ios;
 
 internal sealed class FakeIosChannelNative : IIosChannelNative
 {
@@ -175,5 +175,5 @@ internal static class IosT
 
     public static IosAdapterCore Core(FakeIosBridge? bridge = null, FakeMain? main = null, FakeScreen? screen = null,
         FakeStatusSource? status = null, ManualDeadlines? deadlines = null)
-        => new IosAdapterCore(bridge ?? new FakeIosBridge(), main ?? new FakeMain(), screen ?? new FakeScreen(), status, deadlines ?? new ManualDeadlines(), new Bugsee.Tests.Channel.InlineScheduler());
+        => new IosAdapterCore(bridge ?? new FakeIosBridge(), main ?? new FakeMain(), screen ?? new FakeScreen(), status, deadlines ?? new ManualDeadlines(), new BugseePlugin.Tests.Channel.InlineScheduler());
 }

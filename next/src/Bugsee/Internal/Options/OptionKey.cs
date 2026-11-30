@@ -1,7 +1,7 @@
 using System;
-using Bugsee.Internal.Safety;
+using BugseePlugin.Internal.Safety;
 
-namespace Bugsee.Internal.Options;
+namespace BugseePlugin.Internal.Options;
 
 /// <summary>Which native SDKs accept a key (workbook 9.5). Flags.</summary>
 [Flags]

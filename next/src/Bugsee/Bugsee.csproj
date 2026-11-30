@@ -2,7 +2,7 @@
   <PropertyGroup>
     <!-- Floor is net8.0 (decision 2026-11-30). No Xamarin, no netstandard. -->
     <TargetFrameworks>net8.0;net8.0-android;net8.0-ios</TargetFrameworks>
-    <RootNamespace>Bugsee</RootNamespace>
+    <RootNamespace>BugseePlugin</RootNamespace>
     <AssemblyName>Bugsee</AssemblyName>
     <PackageId>Bugsee</PackageId>
     <IsPackable>false</IsPackable>

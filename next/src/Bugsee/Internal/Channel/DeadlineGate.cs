@@ -1,7 +1,7 @@
 using System;
 using System.Threading;
 
-namespace Bugsee.Internal.Channel
+namespace BugseePlugin.Internal.Channel
 {
     /// <summary>
     /// A once-only decision slot with an optional timer. Exactly one of "answered", "deadline", "abandoned"

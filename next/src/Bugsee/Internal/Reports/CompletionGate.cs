@@ -1,8 +1,8 @@
 using System;
 using System.Threading;
-using Bugsee.Internal.Safety;
+using BugseePlugin.Internal.Safety;
 
-namespace Bugsee.Internal.Reports;
+namespace BugseePlugin.Internal.Reports;
 
 /// <summary>Why a <see cref="CompletionGate"/> settled.</summary>
 internal enum SettleReason

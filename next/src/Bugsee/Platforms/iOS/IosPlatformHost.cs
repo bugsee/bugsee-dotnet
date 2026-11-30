@@ -1,8 +1,8 @@
 using System;
-using Bugsee.Internal.Adapters.Ios;
-using Bugsee.Internal.Lifecycle;
+using BugseePlugin.Internal.Adapters.Ios;
+using BugseePlugin.Internal.Lifecycle;
 
-namespace Bugsee.Platforms.Ios
+namespace BugseePlugin.Platforms.Ios
 {
     /// <summary>
     /// The one entry point of the iOS platform layer. <see cref="EnsureStarted"/> builds the platform-neutral

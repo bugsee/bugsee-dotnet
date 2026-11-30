@@ -1,8 +1,8 @@
 using System;
 using System.Runtime.InteropServices;
-using Bugsee.Internal.Safety;
+using BugseePlugin.Internal.Safety;
 
-namespace Bugsee.Internal.Options;
+namespace BugseePlugin.Internal.Options;
 
 /// <summary>
 /// Bit values of the <c>capture.crash-signals</c> option (iOS <c>BugseeCrashSignals</c>, Android NDK

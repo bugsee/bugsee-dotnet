@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Xunit;
 
-namespace Bugsee.Android.Bindings.Tests;
+namespace BugseePlugin.Bindings.Android.Tests;
 
 /// <summary>Workbook 2.2 (provider at initOrder 200 that cannot be stripped), 2.2.5, and the hold decision.</summary>
 public class ProviderTests

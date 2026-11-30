@@ -1,6 +1,6 @@
 using System;
 
-namespace Bugsee.Internal.Channel
+namespace BugseePlugin.Internal.Channel
 {
     /// <summary>
     /// Timestamp helpers (workbook 5.2.5 to 5.2.8). Every time that reaches the SDK is on the SDK clock

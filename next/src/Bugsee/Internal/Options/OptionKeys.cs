@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace Bugsee.Internal.Options;
+namespace BugseePlugin.Internal.Options;
 
 /// <summary>
 /// Typed constants for the <c>com.bugsee.option.*</c> keys the new SDK wrapper needs (workbook 9.1), plus the two

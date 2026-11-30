@@ -1,6 +1,6 @@
 # Channel, identity, lifecycle: managed core and the contract for platform adapters
 
-Pure C#, no Android/iOS APIs. Namespaces `Bugsee.Internal.Channel`, `.Identity`, `.Lifecycle`, all `internal`.
+Pure C#, no Android/iOS APIs. Namespaces `BugseePlugin.Internal.Channel`, `.Identity`, `.Lifecycle`, all `internal`.
 The platform adapters (built elsewhere) implement `IWrapperChannel`, call `LifecycleDispatcher.OnLifecycleEvent`
 from the native `onLifecycleEvent`, and read `IdentityHolder.Current` from the native identity getters.
 

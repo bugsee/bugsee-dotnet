@@ -1,6 +1,6 @@
 using System;
 
-namespace Bugsee.Internal.Options;
+namespace BugseePlugin.Internal.Options;
 
 /// <summary>
 /// Endpoint rules (workbook 9.2): pass <c>com.bugsee.option.$$ENDPOINT</c> WITHOUT the API version, on both platforms

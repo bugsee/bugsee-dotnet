@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-using Bugsee.Internal.Channel;
+using BugseePlugin.Internal.Channel;
 
-namespace Bugsee.Tests.Channel;
+namespace BugseePlugin.Tests.Channel;
 
 /// <summary>Controllable clock and scheduler: time moves only when a test says so.</summary>
 internal sealed class ManualTime : IClock, IScheduler

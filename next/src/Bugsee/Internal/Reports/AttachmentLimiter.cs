@@ -1,7 +1,7 @@
 using System;
 using System.IO;
 
-namespace Bugsee.Internal.Reports;
+namespace BugseePlugin.Internal.Reports;
 
 internal enum AttachmentRefusal
 {

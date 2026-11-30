@@ -1,12 +1,12 @@
 using System;
 using System.Collections.Generic;
-using Bugsee.Internal.Channel;
-using Bugsee.Internal.Identity;
-using Bugsee.Internal.Lifecycle;
-using Bugsee.Internal.Privacy;
-using Bugsee.Internal.Reports;
+using BugseePlugin.Internal.Channel;
+using BugseePlugin.Internal.Identity;
+using BugseePlugin.Internal.Lifecycle;
+using BugseePlugin.Internal.Privacy;
+using BugseePlugin.Internal.Reports;
 
-namespace Bugsee.Internal.Adapters.Ios
+namespace BugseePlugin.Internal.Adapters.Ios
 {
     /// <summary>
     /// The platform-neutral heart of the iOS adapter: wires the glue (through <see cref="IIosBridgeNative"/>) to the managed

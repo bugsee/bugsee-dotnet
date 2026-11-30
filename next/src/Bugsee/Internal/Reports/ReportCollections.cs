@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace Bugsee.Internal.Reports;
+namespace BugseePlugin.Internal.Reports;
 
 /// <summary>The only label operation the report proxy needs: an atomic replace (Android setLabels, iOS replaceLabels:).</summary>
 internal interface IReportLabelWriter

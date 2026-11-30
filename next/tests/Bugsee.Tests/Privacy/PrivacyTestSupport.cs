@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
-using Bugsee.Internal.Privacy;
+using BugseePlugin.Internal.Privacy;
 
-namespace Bugsee.Tests.Privacy;
+namespace BugseePlugin.Tests.Privacy;
 
 /// <summary>Mutable display metrics so a test can change the density per call (workbook 6.3.2).</summary>
 internal sealed class FakeDisplayMetrics : IDisplayMetrics

@@ -1,15 +1,15 @@
 using System;
 using System.Collections.Generic;
-using Bugsee.Internal.Adapters.Droid;
-using Bugsee.Internal.Safety;
+using BugseePlugin.Internal.Adapters.Droid;
+using BugseePlugin.Internal.Safety;
 using Com.Bugsee.Library.Contracts.Exchange;
 using Com.Bugsee.Library.Contracts.Internal;
-using ManagedLogLevel = Bugsee.Internal.Channel.LogLevel;
-using ManagedLogSource = Bugsee.Internal.Channel.LogSource;
+using ManagedLogLevel = BugseePlugin.Internal.Channel.LogLevel;
+using ManagedLogSource = BugseePlugin.Internal.Channel.LogSource;
 using NativeLogLevel = Com.Bugsee.Library.Contracts.Options.LogLevel;
 using NativeLogSource = Com.Bugsee.Library.Contracts.Internal.LogSource;
 
-namespace Bugsee.Platforms.Droid;
+namespace BugseePlugin.Platforms.Droid;
 
 /// <summary>
 /// THIN: the binding's channel behind <see cref="IAndroidChannelNative"/>. Every decision (which call, which name, which

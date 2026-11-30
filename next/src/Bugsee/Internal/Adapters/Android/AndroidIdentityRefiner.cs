@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
-using Bugsee.Internal.Identity;
+using BugseePlugin.Internal.Identity;
 
-namespace Bugsee.Internal.Adapters.Droid;
+namespace BugseePlugin.Internal.Adapters.Droid;
 
 /// <summary>
 /// Identity refinement (workbook 2.4, Part 3). The wrapper is registered natively with type and version only; once the

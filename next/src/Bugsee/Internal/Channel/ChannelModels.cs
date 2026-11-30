@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 
-namespace Bugsee.Internal.Channel
+namespace BugseePlugin.Internal.Channel
 {
     /// <summary>
     /// Log source as the managed layer can express it: exactly the five sources the SDK accepts on

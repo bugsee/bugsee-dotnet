@@ -1,11 +1,11 @@
 using System;
 using System.Collections.Generic;
-using Bugsee.Internal.Channel;
-using Bugsee.Internal.Lifecycle;
-using Bugsee.Internal.Options;
-using Bugsee.Internal.Safety;
+using BugseePlugin.Internal.Channel;
+using BugseePlugin.Internal.Lifecycle;
+using BugseePlugin.Internal.Options;
+using BugseePlugin.Internal.Safety;
 
-namespace Bugsee.Internal.Adapters.Ios
+namespace BugseePlugin.Internal.Adapters.Ios
 {
     /// <summary>What the facade hands the iOS launch (options already in the shared key vocabulary).</summary>
     internal sealed class IosLaunchRequest

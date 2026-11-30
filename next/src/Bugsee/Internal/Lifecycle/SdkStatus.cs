@@ -1,4 +1,4 @@
-namespace Bugsee.Internal.Lifecycle
+namespace BugseePlugin.Internal.Lifecycle
 {
     /// <summary>
     /// What the managed layer believes the native SDK is doing. Derived ONLY from lifecycle

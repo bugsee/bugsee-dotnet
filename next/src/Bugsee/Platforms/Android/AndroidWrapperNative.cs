@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
-using Bugsee.Internal.Adapters.Droid;
+using BugseePlugin.Internal.Adapters.Droid;
 using Com.Bugsee.Dotnet.Wrapper;
 
-namespace Bugsee.Platforms.Droid;
+namespace BugseePlugin.Platforms.Droid;
 
 /// <summary>
 /// THIN: <c>DotNetWrapper</c> (the Java adapter registered natively) behind <see cref="IAndroidWrapperNative"/>. The channel is

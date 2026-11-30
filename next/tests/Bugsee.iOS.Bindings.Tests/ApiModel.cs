@@ -5,7 +5,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
-namespace Bugsee.iOS.Bindings.Tests;
+namespace BugseePlugin.Bindings.iOS.Tests;
 
 internal sealed record ApiMember(string Selector, bool IsStatic, bool IsProperty, bool HasSetter);
 

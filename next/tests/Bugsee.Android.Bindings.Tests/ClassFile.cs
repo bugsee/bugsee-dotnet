@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 
-namespace Bugsee.Android.Bindings.Tests;
+namespace BugseePlugin.Bindings.Android.Tests;
 
 /// <summary>Just enough of the JVM class file format to read a static final String constant, so a value the SDK defines
 /// is read from the SDK instead of being typed in a test.</summary>

@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Threading;
-using Bugsee.Internal.Lifecycle;
+using BugseePlugin.Internal.Lifecycle;
 
-namespace Bugsee.Internal.Channel
+namespace BugseePlugin.Internal.Channel
 {
     internal enum SubmissionKind
     {

@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 
-namespace Bugsee.Internal.Lifecycle
+namespace BugseePlugin.Internal.Lifecycle
 {
     /// <summary>
     /// The native lifecycle event names. Both SDKs dispatch by name with the prefix

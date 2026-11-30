@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
-using Bugsee.Internal.Safety;
+using BugseePlugin.Internal.Safety;
 
-namespace Bugsee.Internal.Reports;
+namespace BugseePlugin.Internal.Reports;
 
 /// <summary>The path a report takes into the handler (workbook 8.1 table).</summary>
 public enum ReportPath

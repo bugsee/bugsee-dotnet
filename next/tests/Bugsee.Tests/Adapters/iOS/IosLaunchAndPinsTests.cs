@@ -4,14 +4,14 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using Bugsee.Internal.Adapters.Ios;
-using Bugsee.Internal.Channel;
-using Bugsee.Internal.Identity;
-using Bugsee.Internal.Lifecycle;
-using Bugsee.Internal.Options;
+using BugseePlugin.Internal.Adapters.Ios;
+using BugseePlugin.Internal.Channel;
+using BugseePlugin.Internal.Identity;
+using BugseePlugin.Internal.Lifecycle;
+using BugseePlugin.Internal.Options;
 using Xunit;
 
-namespace Bugsee.Tests.Adapters.Ios;
+namespace BugseePlugin.Tests.Adapters.Ios;
 
 public class IosLaunchAndPinsTests
 {

@@ -1,7 +1,7 @@
-using Bugsee.Internal.Safety;
+using BugseePlugin.Internal.Safety;
 using Xunit;
 
-namespace Bugsee.Tests.Safety;
+namespace BugseePlugin.Tests.Safety;
 
 public class SurrogateSanitizerTests
 {

@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Bugsee.Internal.Lifecycle
+namespace BugseePlugin.Internal.Lifecycle
 {
     /// <summary>
     /// Turns the native <c>onLifecycleEvent(name, data)</c> into managed events (workbook Part 4).

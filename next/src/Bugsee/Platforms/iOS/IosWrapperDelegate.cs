@@ -1,10 +1,10 @@
 using System;
-using Bugsee.Internal.Adapters.Ios;
-using Bugsee.iOS.Bindings;
+using BugseePlugin.Internal.Adapters.Ios;
+using BugseePlugin.Bindings.iOS;
 using Foundation;
 using ObjCRuntime;
 
-namespace Bugsee.Platforms.Ios
+namespace BugseePlugin.Platforms.Ios
 {
     /// <summary>
     /// The managed <c>BGSNetWrapperDelegate</c> the glue calls. Thin: converts and forwards to <see cref="IIosWrapperCallbacks"/>.

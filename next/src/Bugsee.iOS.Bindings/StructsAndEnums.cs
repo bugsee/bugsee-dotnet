@@ -4,7 +4,7 @@
 using System;
 using ObjCRuntime;
 
-namespace Bugsee.iOS.Bindings;
+namespace BugseePlugin.Bindings.iOS;
 
 /// <summary>BugseeSeverityLevel (BugseeConstants.h). Note iOS names value 1 "Low"; Android names it VeryLow.</summary>
 [Native]

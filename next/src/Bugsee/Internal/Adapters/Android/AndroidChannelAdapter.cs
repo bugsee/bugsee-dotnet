@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
-using Bugsee.Internal.Channel;
-using Bugsee.Internal.Safety;
+using BugseePlugin.Internal.Channel;
+using BugseePlugin.Internal.Safety;
 
-namespace Bugsee.Internal.Adapters.Droid;
+namespace BugseePlugin.Internal.Adapters.Droid;
 
 /// <summary>
 /// Reads which channel methods the SDK present at RUNTIME declares (5.2.8). The interface's <c>default</c> bodies do not

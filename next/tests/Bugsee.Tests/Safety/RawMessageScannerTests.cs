@@ -2,7 +2,7 @@ using System.IO;
 using System.Linq;
 using Xunit;
 
-namespace Bugsee.Tests.Safety;
+namespace BugseePlugin.Tests.Safety;
 
 /// <summary>
 /// Workbook 1.6.4: the tree scan runs over the library source as shipped and fails on any call site that puts an
@@ -94,7 +94,7 @@ public class RawMessageScannerTests
     public void AuditedSinkAndClassNameAreClean()
     {
         const string src = @"
-using Bugsee.Internal.Safety;
+using BugseePlugin.Internal.Safety;
 class A
 {
     string F()

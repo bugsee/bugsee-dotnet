@@ -1,9 +1,9 @@
 using System.Linq;
-using Bugsee.Internal.Reports;
-using Bugsee.Internal.Safety;
+using BugseePlugin.Internal.Reports;
+using BugseePlugin.Internal.Safety;
 using Xunit;
 
-namespace Bugsee.Tests.Reports;
+namespace BugseePlugin.Tests.Reports;
 
 /// <summary>
 /// 8.5.2/8.5.3: the managed table is a transcription; these tests make drift from the extracted fixture fail in both

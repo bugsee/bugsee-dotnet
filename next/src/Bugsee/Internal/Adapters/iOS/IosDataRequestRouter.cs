@@ -1,7 +1,7 @@
 using System;
 using System.Threading;
 
-namespace Bugsee.Internal.Adapters.Ios
+namespace BugseePlugin.Internal.Adapters.Ios
 {
     /// <summary>
     /// Answers the SDK's <c>requestData</c> (workbook Part 7). The only type the iOS SDK sends is "vh" (view hierarchy),

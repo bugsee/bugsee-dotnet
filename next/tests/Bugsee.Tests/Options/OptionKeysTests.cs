@@ -1,9 +1,9 @@
 using System.Linq;
-using Bugsee.Internal.Options;
-using Bugsee.Internal.Safety;
+using BugseePlugin.Internal.Options;
+using BugseePlugin.Internal.Safety;
 using Xunit;
 
-namespace Bugsee.Tests.Options;
+namespace BugseePlugin.Tests.Options;
 
 /// <summary>
 /// 9.1/9.5/9.6: every constant is checked against the pinned SDKs. Android: the key literals extracted from the 7.6.1

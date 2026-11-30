@@ -1,4 +1,4 @@
-namespace Bugsee.Internal.Safety;
+namespace BugseePlugin.Internal.Safety;
 
 /// <summary>
 /// The native SDK a rule applies to. Shared primitive of the managed privacy/report/options core.

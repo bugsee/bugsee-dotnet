@@ -1,9 +1,9 @@
 using System.Collections.Generic;
-using Bugsee.Internal.Options;
-using Bugsee.Internal.Safety;
+using BugseePlugin.Internal.Options;
+using BugseePlugin.Internal.Safety;
 using Xunit;
 
-namespace Bugsee.Tests.Options;
+namespace BugseePlugin.Tests.Options;
 
 public class OptionKeyGateTests
 {

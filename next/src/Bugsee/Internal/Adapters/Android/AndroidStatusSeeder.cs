@@ -1,8 +1,8 @@
 using System;
-using Bugsee.Internal.Channel;
-using Bugsee.Internal.Lifecycle;
+using BugseePlugin.Internal.Channel;
+using BugseePlugin.Internal.Lifecycle;
 
-namespace Bugsee.Internal.Adapters.Droid;
+namespace BugseePlugin.Internal.Adapters.Droid;
 
 /// <summary>
 /// Gives <see cref="ChannelHolder"/> the status when the managed layer starts AFTER the SDK already launched (4.4): the

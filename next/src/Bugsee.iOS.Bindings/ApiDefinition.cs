@@ -14,7 +14,7 @@ using Foundation;
 using ObjCRuntime;
 using UIKit;
 
-namespace Bugsee.iOS.Bindings;
+namespace BugseePlugin.Bindings.iOS;
 
 // ---------------------------------------------------------------------------------- blocks
 [Internal] delegate void BGSNetStartedHandler (bool success);

@@ -4,7 +4,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Xunit;
 
-namespace Bugsee.iOS.Bindings.Tests;
+namespace BugseePlugin.Bindings.iOS.Tests;
 
 /// <summary>Structural assertions on the hand-written Objective-C glue (workbook 1.6, 2.3, 2.4, 2.5, 4, 5, 8).
 /// They read the source, because the workflow that produced it had no device.</summary>

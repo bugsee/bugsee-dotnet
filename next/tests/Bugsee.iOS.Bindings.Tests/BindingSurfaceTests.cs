@@ -7,7 +7,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Xunit;
 
-namespace Bugsee.iOS.Bindings.Tests;
+namespace BugseePlugin.Bindings.iOS.Tests;
 
 /// <summary>ApiDefinition / StructsAndEnums against the values extracted from the pinned SDK
 /// (native-surface.json), and against docs/binding-surface.md (workbook 8.5, 9.6).</summary>

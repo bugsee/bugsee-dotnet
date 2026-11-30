@@ -7,7 +7,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Xunit;
 
-namespace Bugsee.iOS.Bindings.Tests;
+namespace BugseePlugin.Bindings.iOS.Tests;
 
 /// <summary>The native binary is pinned in native.json. These tests tie that pin to the version pin
 /// (build/Versions.props) and to the real github.com/bugsee/spm Package.swift of the tag.</summary>
