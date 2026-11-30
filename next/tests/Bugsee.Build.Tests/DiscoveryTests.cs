@@ -214,6 +214,48 @@ public class DiscoveryTests
     }
 
     [Fact]
+    public void A_file_link_that_goes_through_a_directory_link_to_outside_the_root_is_not_included()
+    {
+        using var t = new TempDir();
+        using var outside = new TempDir();
+        outside.WriteText("mapping.txt", Builders.Mapping("secretish"));
+        Directory.CreateDirectory(t.Combine("root"));
+        Directory.CreateSymbolicLink(t.Combine("root", "dirlink"), outside.Path);
+        File.CreateSymbolicLink(t.Combine("root", "mapping.txt"), "dirlink/mapping.txt");
+
+        var r = SymbolDiscovery.Run(new DiscoveryOptions(new[] { t.Combine("root") }, Array.Empty<string>(), new HashSet<SymbolKind> { SymbolKind.AndroidMapping }));
+
+        Assert.Empty(r.Included);
+        Assert.Equal(SkipReason.OutsideRoot, Assert.Single(r.Skipped).Reason);
+    }
+
+    [Fact]
+    public void A_link_to_an_oversized_file_inside_the_root_is_measured_by_its_target_and_refused()
+    {
+        using var t = new TempDir();
+        var real = t.WriteText("root/real/mapping.txt", Builders.Mapping("big") + new string('x', 4096));
+        File.CreateSymbolicLink(t.Combine("root", "mapping.txt"), real);
+
+        var r = SymbolDiscovery.Run(new DiscoveryOptions(new[] { t.Combine("root") }, Array.Empty<string>(), new HashSet<SymbolKind> { SymbolKind.AndroidMapping }, 1024));
+
+        Assert.Empty(r.Included);
+        Assert.All(r.Skipped, s => Assert.Equal(SkipReason.TooLarge, s.Reason));
+        Assert.NotEmpty(r.Skipped);
+    }
+
+    [Fact]
+    public void A_link_and_its_target_inside_the_root_are_one_candidate_with_the_target_size()
+    {
+        using var t = new TempDir();
+        var real = t.WriteText("root/real/mapping.txt", Builders.Mapping("same"));
+        File.CreateSymbolicLink(t.Combine("root", "mapping.txt"), real);
+
+        var r = SymbolDiscovery.Run(new DiscoveryOptions(new[] { t.Combine("root") }, Array.Empty<string>(), new HashSet<SymbolKind> { SymbolKind.AndroidMapping }));
+
+        Assert.Equal(new FileInfo(real).Length, Assert.Single(r.Included).Size);
+    }
+
+    [Fact]
     public void A_directory_link_is_never_descended_into()
     {
         using var t = new TempDir();

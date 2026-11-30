@@ -113,11 +113,33 @@ public class MsBuildIntegrationTests : IDisposable
     }
 
     [Fact]
+    public void Without_a_token_a_build_with_no_pdb_logs_one_skip_line_and_no_bugsee_warning()
+    {
+        // DebugType=embedded: discovery would warn "no symbol files"; with no token it must not even run.
+        var (exit, output) = Dotnet(Fixture("embedded"), NoEnv, "-p:Configuration=Release", "-p:DebugType=embedded", "-p:MSBuildTreatWarningsAsErrors=true");
+        Assert.True(exit == 0, output);
+        Assert.Equal(1, Count(output, "symbol upload was skipped"));
+        Assert.DoesNotContain("BSYM", output, StringComparison.Ordinal);
+        Assert.DoesNotContain("No symbol files", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void With_a_token_the_build_starts_the_upload_in_the_background_and_does_not_wait_for_it()
+    {
+        // The tool path does not exist: the launch fails fast and warns once; the build never fails and never prints the token.
+        var env = new Dictionary<string, string?> { ["BUGSEE_APP_TOKEN"] = Fake.Token, ["BUGSEE_ENDPOINT"] = Fake.Endpoint };
+        var (exit, output) = Dotnet(Fixture("detached"), env, "-p:Configuration=Release", "-p:BugseeSymbolsTool=" + _work.Combine("no-such-tool"));
+        Assert.True(exit == 0, output);
+        Assert.Contains("was not started", output, StringComparison.Ordinal);
+        Assert.DoesNotContain(Fake.Token, output, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void A_misconfigured_upload_warns_by_default_and_fails_the_build_only_on_request_and_never_prints_the_token()
     {
         var env = new Dictionary<string, string?> { ["BUGSEE_APP_TOKEN"] = Fake.Token, ["BUGSEE_ENDPOINT"] = Fake.Endpoint };
         // The CLI contract names are deliberately unset: the upload is refused, not guessed.
-        var (exit, output) = Dotnet(Fixture(), env, "-p:Configuration=Release");
+        var (exit, output) = Dotnet(Fixture(), env, "-p:Configuration=Release", "-p:BugseeSymbolUploadWait=true");
         Assert.True(exit == 0, output);
         Assert.Contains("BSYMR", output, StringComparison.Ordinal);
         Assert.DoesNotContain(Fake.Token, output, StringComparison.Ordinal);

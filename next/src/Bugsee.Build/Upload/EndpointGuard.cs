@@ -24,6 +24,7 @@ internal static class EndpointGuard
         {
             HttpHandlerFactory = services.HttpHandlerFactory,
             ProcessRunner = new GuardedProcessRunner(services.ProcessRunner, true),
+            Launcher = new GuardedDetachedLauncher(services.Launcher, true),
             Delayer = services.Delayer,
             Random = services.Random,
             Time = services.Time,

@@ -37,7 +37,23 @@ public static class SymbolTool
         }
 
         var token = new Secret(env.Get(Cli.ToolDefaults.TokenEnvironmentVariable));
-        var log = new RedactingLog(new TextWriterLog(output, error), token);
+        StreamWriter? file = null;
+        IToolLog sink = new TextWriterLog(output, error);
+        if (parsed.LogFile != null)
+        {
+            try
+            {
+                file = new StreamWriter(new FileStream(parsed.LogFile, FileMode.Create, FileAccess.Write, FileShare.Read)) { AutoFlush = true };
+                sink = new TextWriterLog(file, file);
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                error.WriteLine("error: The log file could not be opened.");
+                return ToolExit.Usage;
+            }
+        }
+        using var fileScope = file;
+        var log = new RedactingLog(sink, token);
         try
         {
             return parsed.Command switch
@@ -140,7 +156,7 @@ public static class SymbolTool
   bugsee-symbols discover --root DIR [--root DIR ...] [--file PATH ...] [--kind pdb|dsym|mapping|native ...] [--max-bytes N]
   bugsee-symbols upload   --root DIR ... [--file PATH ...] [--kind ...] [--dry-run] [--endpoint URL]
                           [--transport cli|http] [--cli PATH --cli-token-env NAME --cli-endpoint-env NAME]
-                          [--type kind=cliType ...] [--attempts N] [--timeout-seconds N] [--strict] [--allow-empty]
+                          [--type kind=cliType ...] [--log-file PATH] [--attempts N] [--timeout-seconds N] [--strict] [--allow-empty]
   bugsee-symbols edit     --file PROJECT.csproj [--kinds pdb;dsym;mapping] [--disable] [--dry-run]
 
 The app token is read from the BUGSEE_APP_TOKEN environment variable only, never from an argument.

@@ -29,25 +29,64 @@ internal static class FileWalker
         return p.StartsWith(r + Path.DirectorySeparatorChar, StringComparison.Ordinal);
     }
 
-    /// <summary>Resolves a file link (if any) to the real target path.</summary>
+    /// <summary>
+    /// realpath: resolves EVERY link in the path (file links and directory links, at any component, chained), so a
+    /// candidate that reaches outside its root through a directory link is seen for what it is. An unresolvable link
+    /// (loop, depth limit, IO error) yields a path that is never inside any root.
+    /// </summary>
     public static string ResolveReal(string path)
+    {
+        var budget = 40;
+        return ResolveReal(Canonical(path), ref budget) ?? Path.DirectorySeparatorChar + "\0unresolvable";
+    }
+
+    private static string? ResolveReal(string full, ref int budget)
+    {
+        var rootPath = Path.GetPathRoot(full) ?? string.Empty;
+        var current = rootPath;
+        var rest = full.Substring(rootPath.Length).Split(new[] { Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar }, StringSplitOptions.RemoveEmptyEntries);
+        foreach (var part in rest)
+        {
+            current = Path.Combine(current, part);
+            try
+            {
+                FileSystemInfo info = Directory.Exists(current) ? new DirectoryInfo(current) : new FileInfo(current);
+                if (info.LinkTarget == null)
+                {
+                    continue;
+                }
+                if (--budget < 0)
+                {
+                    return null;
+                }
+                var target = info.LinkTarget;
+                var abs = Path.IsPathRooted(target) ? target : Path.Combine(Path.GetDirectoryName(current) ?? rootPath, target);
+                var resolved = ResolveReal(Canonical(abs), ref budget);
+                if (resolved == null)
+                {
+                    return null;
+                }
+                current = resolved;
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                return null;
+            }
+        }
+        return Canonical(current);
+    }
+
+    /// <summary>Length of the file the path really is (the link target's, not the link's own).</summary>
+    public static long RealLength(string path)
     {
         try
         {
-            var info = new FileInfo(path);
-            if (info.LinkTarget != null)
-            {
-                var target = info.ResolveLinkTarget(true);
-                if (target != null)
-                {
-                    return Canonical(target.FullName);
-                }
-            }
+            return new FileInfo(ResolveReal(path)).Length;
         }
-        catch (IOException)
+        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
         {
+            return long.MaxValue;
         }
-        return Canonical(path);
     }
 
     public static IEnumerable<Entry> Walk(string root, int maxDepth, int maxEntries, Action onTruncated, Func<string, bool>? skipDescent = null)

@@ -12,6 +12,11 @@
     <BugseeSymbolUploadDryRun Condition="'$(BugseeSymbolUploadDryRun)' == ''">false</BugseeSymbolUploadDryRun>
     <!-- Default: a failed upload warns and never fails the build (workbook 16.18). -->
     <BugseeSymbolUploadFailOnError Condition="'$(BugseeSymbolUploadFailOnError)' == ''">false</BugseeSymbolUploadFailOnError>
+    <!-- Default false: the upload runs detached and the build never waits (workbook 16.12). true waits, bounded by the timeout.
+         BugseeSymbolUploadFailOnError=true also waits, since the build can only fail on a result it has. -->
+    <BugseeSymbolUploadWait Condition="'$(BugseeSymbolUploadWait)' == ''">false</BugseeSymbolUploadWait>
+    <!-- The standalone tool (tools/Bugsee.SymbolTool) that a detached upload runs. Name on PATH or an absolute path. -->
+    <BugseeSymbolsTool Condition="'$(BugseeSymbolsTool)' == ''">bugsee-symbols</BugseeSymbolsTool>
     <BugseeSymbolUploadTimeoutSeconds Condition="'$(BugseeSymbolUploadTimeoutSeconds)' == ''">300</BugseeSymbolUploadTimeoutSeconds>
     <!-- The NAME of the environment variable that holds the app token. -->
     <BugseeTokenVariable Condition="'$(BugseeTokenVariable)' == ''">BUGSEE_APP_TOKEN</BugseeTokenVariable>

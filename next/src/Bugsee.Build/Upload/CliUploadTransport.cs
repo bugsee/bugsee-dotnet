@@ -21,6 +21,69 @@ internal interface IProcessRunner
     Task<ProcessRunResult> RunAsync(ProcessSpec spec, CancellationToken ct);
 }
 
+/// <summary>Starts a process and returns without waiting for it (workbook 16.12: the build does not wait on the upload).</summary>
+internal interface IDetachedLauncher
+{
+    bool Start(ProcessSpec spec);
+}
+
+/// <summary>
+/// The child gets no console and no stdin and its pipes are left alone: it writes its own log file, so nothing
+/// it prints can hold the build's output open or reach the build log. Not waited for, not killed with the build.
+/// </summary>
+internal sealed class SystemDetachedLauncher : IDetachedLauncher
+{
+    public bool Start(ProcessSpec spec)
+    {
+        var info = new ProcessStartInfo(spec.FileName)
+        {
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            RedirectStandardInput = true,
+            CreateNoWindow = true,
+        };
+        foreach (var a in spec.Arguments)
+        {
+            info.ArgumentList.Add(a);
+        }
+        foreach (var kv in spec.Environment)
+        {
+            info.Environment[kv.Key] = kv.Value;
+        }
+        try
+        {
+            var process = Process.Start(info);
+            if (process == null)
+            {
+                return false;
+            }
+            process.StandardInput.Close();
+            process.Dispose();
+            return true;
+        }
+        catch (Exception e) when (e is Win32Exception || e is InvalidOperationException || e is PlatformNotSupportedException)
+        {
+            return false;
+        }
+    }
+}
+
+internal sealed class GuardedDetachedLauncher : IDetachedLauncher
+{
+    private readonly IDetachedLauncher _inner;
+    private readonly bool _deadEndpointsOnly;
+
+    public GuardedDetachedLauncher(IDetachedLauncher inner, bool deadEndpointsOnly)
+    {
+        _inner = inner;
+        _deadEndpointsOnly = deadEndpointsOnly;
+    }
+
+    public bool Start(ProcessSpec spec) =>
+        !(_deadEndpointsOnly && !EndpointPolicy.IsDead(spec.EndpointForGuard)) && _inner.Start(spec);
+}
+
 /// <summary>
 /// Workbook 10.6.3a: guard the upload tool as well as the app. Wraps a runner and refuses to spawn when the endpoint
 /// handed to the child is missing or not dead (loopback, localhost, .invalid) while the guard is on. The tests turn it

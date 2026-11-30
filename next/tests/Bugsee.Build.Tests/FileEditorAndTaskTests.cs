@@ -219,6 +219,7 @@ public class MsBuildTaskTests
         UploadTypes = new ITaskItem[] { new TaskItem("mapping", new Dictionary<string, string> { ["Type"] = "tp" }) },
         CliTokenEnvironmentVariable = "FAKE_TOKEN_VAR",
         CliEndpointEnvironmentVariable = "FAKE_ENDPOINT_VAR",
+        Wait = true,
         FailOnError = failOnError,
         DryRun = dry,
         EnvironmentOverride = env,
@@ -257,6 +258,91 @@ public class MsBuildTaskTests
         Assert.Empty(runner.Specs);
         Assert.Empty(engine.Warnings);
         Assert.Contains("skipped", engine.All, StringComparison.Ordinal);
+    }
+
+    private static BugseeUploadSymbols Detached(FakeEngine engine, TempDir t, DictionaryEnvironment env, FakeLauncher launcher, FakeRunner runner) => new()
+    {
+        BuildEngine = engine,
+        Roots = Items(t.Path),
+        Kinds = "mapping",
+        UploadTypes = new ITaskItem[] { new TaskItem("mapping", new Dictionary<string, string> { ["Type"] = "tp" }) },
+        CliTokenEnvironmentVariable = "FAKE_TOKEN_VAR",
+        CliEndpointEnvironmentVariable = "FAKE_ENDPOINT_VAR",
+        LogFile = t.Combine("upload.log"),
+        EnvironmentOverride = env,
+        ServicesOverride = new UploadServices { Launcher = launcher, ProcessRunner = runner, Delayer = new NoDelay() },
+    };
+
+    [Fact]
+    public void By_default_the_upload_is_a_detached_launch_the_build_does_not_wait_for_and_nothing_runs_in_process()
+    {
+        using var t = new TempDir();
+        t.WriteText("mapping.txt", Builders.Mapping("d1"));
+        var engine = new FakeEngine();
+        var launcher = new FakeLauncher();
+        var runner = new FakeRunner();
+
+        Assert.True(Detached(engine, t, GoodEnv(), launcher, runner).Execute());
+
+        var spec = Assert.Single(launcher.Started);
+        Assert.Empty(runner.Specs); // no synchronous upload
+        Assert.Equal("upload", spec.Arguments[0]);
+        Assert.Contains("--log-file", spec.Arguments);
+        Assert.Contains("mapping=tp", spec.Arguments);
+        // The credential is in the child's environment only: not on its command line, not in the build log.
+        Assert.DoesNotContain(spec.Arguments, a => a.Contains(Fake.Token, StringComparison.Ordinal));
+        Assert.Equal(Fake.Token, spec.Environment["BUGSEE_APP_TOKEN"]);
+        Assert.DoesNotContain(Fake.Token, engine.All, StringComparison.Ordinal);
+        Assert.Contains("in the background", engine.All, StringComparison.Ordinal);
+        Assert.Empty(engine.Warnings);
+    }
+
+    [Fact]
+    public void A_detached_launch_with_no_token_starts_nothing_and_logs_one_skip_line()
+    {
+        using var t = new TempDir();
+        var engine = new FakeEngine();
+        var launcher = new FakeLauncher();
+
+        Assert.True(Detached(engine, t, new DictionaryEnvironment(), launcher, new FakeRunner()).Execute());
+
+        Assert.Empty(launcher.Started);
+        Assert.Empty(engine.Warnings);
+        Assert.Single(engine.Messages, m => m.Contains("skipped", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void A_detached_launch_that_cannot_start_the_tool_warns_and_never_fails_the_build()
+    {
+        using var t = new TempDir();
+        var engine = new FakeEngine();
+        Assert.True(Detached(engine, t, GoodEnv(), new FakeLauncher { Succeeds = false }, new FakeRunner()).Execute());
+        Assert.Single(engine.Warnings);
+        Assert.DoesNotContain(Fake.Token, engine.All, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_dead_endpoint_guard_applies_to_the_detached_launch()
+    {
+        using var t = new TempDir();
+        var launcher = new FakeLauncher();
+        var env = GoodEnv().Set("BUGSEE_ENDPOINT", "https://api.example.com");
+        Assert.True(Detached(new FakeEngine(), t, env, launcher, new FakeRunner()).Execute());
+        Assert.Empty(launcher.Started);
+    }
+
+    [Fact]
+    public void FailOnError_needs_a_result_so_it_waits_instead_of_detaching()
+    {
+        using var t = new TempDir();
+        t.WriteText("mapping.txt", Builders.Mapping("d2"));
+        var launcher = new FakeLauncher();
+        var runner = new FakeRunner();
+        var task = Detached(new FakeEngine(), t, GoodEnv(), launcher, runner);
+        task.FailOnError = true;
+        Assert.True(task.Execute());
+        Assert.Empty(launcher.Started);
+        Assert.Single(runner.Specs);
     }
 
     [Fact]

@@ -123,6 +123,17 @@ internal sealed class FakeRunner : IProcessRunner
     }
 }
 
+internal sealed class FakeLauncher : IDetachedLauncher
+{
+    public List<ProcessSpec> Started { get; } = new();
+    public bool Succeeds { get; set; } = true;
+    public bool Start(ProcessSpec spec)
+    {
+        Started.Add(spec);
+        return Succeeds;
+    }
+}
+
 /// <summary>Obviously fake values and a dead endpoint (workbook 10.6). Nothing here can reach a real service.</summary>
 internal static class Fake
 {

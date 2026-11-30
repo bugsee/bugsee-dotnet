@@ -67,6 +67,32 @@ public class UploadServiceTests
     }
 
     [Fact]
+    public async Task A_missing_token_over_an_empty_root_is_one_skip_line_no_warning_and_exit_zero()
+    {
+        using var t = new TempDir();
+        var log = new ListLog();
+        var report = await UploadService.RunAsync(Request(t, ""), Services(), log, CancellationToken.None);
+        Assert.Equal(ToolExit.Ok, report.Exit);
+        Assert.Single(log.Lines);
+        Assert.DoesNotContain(log.Lines, l => l.StartsWith("W:") || l.StartsWith("E:"));
+        Assert.Contains("skipped", log.All, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_missing_token_over_a_root_with_a_stale_pdb_is_one_skip_line_no_warning_and_exit_zero()
+    {
+        using var t = new TempDir();
+        t.WriteFile("out/App.dll", File.ReadAllBytes(Assemblies.Library.Dll));
+        t.WriteFile("out/App.pdb", File.ReadAllBytes(Assemblies.Tests.Pdb));
+        var log = new ListLog();
+        var report = await UploadService.RunAsync(Request(t, "", kinds: new[] { SymbolKind.ManagedPdb }), Services(), log, CancellationToken.None);
+        Assert.Equal(ToolExit.Ok, report.Exit);
+        Assert.Single(log.Lines);
+        Assert.DoesNotContain(log.Lines, l => l.StartsWith("W:") || l.StartsWith("E:"));
+        Assert.Empty(report.Discovery.Skipped); // discovery never ran
+    }
+
+    [Fact]
     public async Task A_missing_token_logs_one_skip_line_and_sends_nothing()
     {
         using var t = WithMapping();
@@ -283,6 +309,21 @@ public class CliEntryPointTests
         Assert.Equal(ToolExit.Usage, exit);
         Assert.DoesNotContain("SECRETVALUE", o + e, StringComparison.Ordinal);
         Assert.Contains("BUGSEE_APP_TOKEN", e, StringComparison.Ordinal); // the explanation, not the generic unknown-option text
+    }
+
+    [Fact]
+    public void With_a_log_file_everything_goes_to_the_file_and_the_console_stays_empty_and_the_token_is_not_in_either()
+    {
+        using var t = new TempDir();
+        t.WriteText("mapping.txt", Builders.Mapping("lf1"));
+        var log = t.Combine("run.log");
+        var env = new DictionaryEnvironment().Set("BUGSEE_APP_TOKEN", Fake.Token).Set("BUGSEE_ENDPOINT", Fake.Endpoint).Set("BUGSEE_TOOL_DEAD_ENDPOINT_ONLY", "1");
+        var (exit, o, e) = Run(env, null, "upload", "--root", t.Path, "--dry-run", "--kind", "mapping", "--type", "mapping=tp", "--log-file", log);
+        Assert.Equal(ToolExit.Ok, exit);
+        Assert.Equal(string.Empty, o + e);
+        var text = File.ReadAllText(log);
+        Assert.Contains("Dry run", text, StringComparison.Ordinal);
+        Assert.DoesNotContain(Fake.Token, text, StringComparison.Ordinal);
     }
 
     [Fact]

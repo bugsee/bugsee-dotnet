@@ -10,7 +10,8 @@
 
   <!--
     Upload step. Runs after Build on Release (or an iOS archive), or on Debug only when opted in (workbook 16.10).
-    It never edits a file, never fails the build unless BugseeSymbolUploadFailOnError is true, and sends nothing
+    It never edits a file, does not make the build wait (the upload is a detached process;
+    BugseeSymbolUploadWait=true opts in to waiting; workbook 16.12), never fails the build unless BugseeSymbolUploadFailOnError is true, and sends nothing
     without a real token (a missing or placeholder token logs one skip line; workbook 16.18).
     Where the files are is NOT assumed beyond OutDir: set BugseeSymbolRoots (';'-separated) for anything else
     (the Android mapping file and the iOS .dSYM locations are unverified; see docs/build/README.md).
@@ -18,6 +19,10 @@
   <Target Name="BugseeSymbols_Upload"
           AfterTargets="Build"
           Condition="'$(BugseeUploadSymbols)' == 'true' and ('$(Configuration)' == 'Release' or '$(ArchiveOnBuild)' == 'true' or '$(BugseeSymbolUploadInDebug)' == 'true')">
+    <PropertyGroup>
+      <_BugseeUploadLog>$(BugseeSymbolUploadLog)</_BugseeUploadLog>
+      <_BugseeUploadLog Condition="'$(_BugseeUploadLog)' == ''">$(IntermediateOutputPath)bugsee-symbols-upload.log</_BugseeUploadLog>
+    </PropertyGroup>
     <ItemGroup>
       <_BugseeSymbolRoot Include="$(BugseeSymbolRoots)" Condition="'$(BugseeSymbolRoots)' != ''" />
       <_BugseeSymbolRoot Include="$(OutDir)" Condition="'$(BugseeSymbolRoots)' == ''" />
@@ -31,6 +36,9 @@
                          CliTokenEnvironmentVariable="$(BugseeUploadCliTokenVariable)"
                          CliEndpointEnvironmentVariable="$(BugseeUploadCliEndpointVariable)"
                          UploadTypes="@(BugseeSymbolUploadType)"
+                         Wait="$(BugseeSymbolUploadWait)"
+                         ToolPath="$(BugseeSymbolsTool)"
+                         LogFile="$(_BugseeUploadLog)"
                          DryRun="$(BugseeSymbolUploadDryRun)"
                          FailOnError="$(BugseeSymbolUploadFailOnError)"
                          TimeoutSeconds="$(BugseeSymbolUploadTimeoutSeconds)" />

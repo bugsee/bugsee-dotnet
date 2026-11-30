@@ -65,7 +65,7 @@ Discovery only ever looks under the roots (and explicit files) the caller named.
 | `mapping` | file named `mapping.txt` that reads as R8/ProGuard | `pg_map_id` if present | does not look like a mapping |
 | `native` | `*.so` (ELF, little endian) | GNU build id | **pre-stripped** (no `.symtab` and no `.debug_info`: 16.6, never claimed symbolicated) |
 
-Safety limits: directory links are never followed; a file link that resolves outside its root is skipped; `..` in a root
+Safety limits: directory links are never followed; every link is resolved (realpath: file links AND directory links at any path component) and a candidate whose real path is outside its root is skipped; size and the de-duplication key come from the resolved target, never the link; `..` in a root
 does not widen the search (the root is canonicalised first); depth 8, 50 000 entries per root, 200 files per run, and a
 512 MiB per-file cap (**our own safety cap, not a server limit**: the workbook states none). Directory items (dSYM) cannot be
 sent by the HTTP transport (no archive format is specified): they come back as "contract open", not improvised.
@@ -80,8 +80,10 @@ symbolicates.
   `--app-token` and `--secret` are refused and not echoed: a command line is visible to every process and printed by
   build logs. The MSBuild tasks have **no** token parameter (parameters are recorded by binary logs); only the *name*
   of the variable is a parameter. A test fails if a token-like parameter appears.
-- A missing or empty token (an empty variable stays unset) is a quiet skip with one line, decided before the endpoint is
-  judged, so a developer machine that never uploads sees no warning.
+- A missing or empty token (an empty variable stays unset) is a quiet skip with one line and exit 0, decided BEFORE
+  discovery and before the endpoint is judged: no files are looked at, so a developer machine that never uploads sees
+  no discovery warning ("no symbol files", stale PDB) either (16.18). Tested at the service level and in a real build with
+  `DebugType=embedded` and `MSBuildTreatWarningsAsErrors`. A dry run still discovers (it needs no token).
 - A placeholder-looking token is never sent to a live endpoint; to a dead endpoint (loopback, `localhost`, `.invalid`) it
   is allowed, which is the CI shape in 10.6.3.
 - The endpoint must be the host without an API version (a trailing `/v2` is refused), without credentials, query or
@@ -122,7 +124,10 @@ task path (the tests do).
 | `BugseeSymbolRoots` | `$(OutDir)` | `;`-separated roots to search |
 | `BugseeSymbolUploadInDebug` | `false` | Debug builds do not upload (16.10); gate is Release or `ArchiveOnBuild=true` |
 | `BugseeSymbolUploadDryRun` | `false` | plan only, nothing sent, no token or endpoint needed |
-| `BugseeSymbolUploadFailOnError` | `false` | see above |
+| `BugseeSymbolUploadWait` | `false` | `false`: the upload is a detached `bugsee-symbols upload` process, the build does not wait (16.12); `true`: wait, bounded by the timeout |
+| `BugseeSymbolsTool` | `bugsee-symbols` | the standalone tool a detached upload starts (name on PATH or absolute path); unverified packaging |
+| `BugseeSymbolUploadLog` | `$(IntermediateOutputPath)bugsee-symbols-upload.log` | where the detached upload writes its log (`--log-file`); the build log only says it started |
+| `BugseeSymbolUploadFailOnError` | `false` | see above; `true` also waits, since a failure can only fail the build if the build has the result |
 | `BugseeSymbolUploadTimeoutSeconds` | `300` | overall budget |
 | `BugseeTokenVariable` | `BUGSEE_APP_TOKEN` | **name** of the variable holding the token |
 | `BugseeEndpoint` | empty | else `BUGSEE_ENDPOINT`; host only, no version |
@@ -189,9 +194,11 @@ lines contain the credential the process holds is refused.
 10. **Target placement**: `AfterTargets="Build"` is proven on a plain console project only; the right hook for the Android
     package/aab and the iOS dSYM generation is unverified.
 11. **Binlog/diag logs and the environment** (above).
-12. 16.12 (do not make the build wait for the symbol upload) is **not followed**: an MSBuild task cannot daemonize
-    safely, so the upload is synchronous with a 300 s budget and a warning on failure, the trade 16.18 makes for source
-    maps. A background mode would need a decision.
+12. 16.12 is followed by default: the task starts `bugsee-symbols upload --log-file ...` detached (token only in the child's
+    environment, never an argument) and returns; the build log says only that it started and where the log is. The
+    synchronous path (`BugseeSymbolUploadWait=true`, or `FailOnError=true`) is the opt-in. **Unproven**: that a child
+    survives its MSBuild node on Windows (job objects) and in CI runners that kill the process group; that the tool is
+    resolvable from the package layout (not decided; `BugseeSymbolsTool` is the seam). A failed launch warns once.
 13. **Trimming / AOT / assembly stores**: the PDB beside the output may not belong to the assembly the app actually loads
     (16.7). A device proof that "every debug id in the report equals the id of the file we upload" (16.8) is needed.
 

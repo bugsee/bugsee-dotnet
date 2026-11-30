@@ -109,7 +109,7 @@ internal static class SymbolDiscovery
 
     private static bool Contained(string root, string path, SymbolKind kind, DiscoveryResult result)
     {
-        if (FileWalker.IsInside(root, FileWalker.ResolveReal(path)))
+        if (FileWalker.IsInside(FileWalker.ResolveReal(root), FileWalker.ResolveReal(path)))
         {
             return true;
         }
@@ -130,7 +130,7 @@ internal static class SymbolDiscovery
             case PdbPairing.NotManaged:
                 return; // a native dll: not ours to report
             case PdbPairing.Match:
-                if (!Contained(root, pair.PdbPath!, SymbolKind.ManagedPdb, result) || !seen.Add(FileWalker.Canonical(pair.PdbPath!)))
+                if (!Contained(root, pair.PdbPath!, SymbolKind.ManagedPdb, result) || !seen.Add(FileWalker.ResolveReal(pair.PdbPath!)))
                 {
                     return;
                 }
@@ -140,7 +140,7 @@ internal static class SymbolDiscovery
                     notes.Add("found under an obj/ directory: the loaded copy may be a later one (workbook 16.7)");
                 }
                 result.Included.Add(new SymbolCandidate(SymbolKind.ManagedPdb, FileWalker.Canonical(pair.PdbPath!),
-                    Path.GetFileName(pair.PdbPath!), new FileInfo(pair.PdbPath!).Length, pair.DebugId, false, notes));
+                    Path.GetFileName(pair.PdbPath!), FileWalker.RealLength(pair.PdbPath!), pair.DebugId, false, notes));
                 return;
             case PdbPairing.Stale: result.Skipped.Add(new SkippedItem(SymbolKind.ManagedPdb, name, SkipReason.StalePdb)); return;
             case PdbPairing.NonPortablePdb: result.Skipped.Add(new SkippedItem(SymbolKind.ManagedPdb, name, SkipReason.NonPortablePdb)); return;
@@ -163,10 +163,10 @@ internal static class SymbolDiscovery
             result.Skipped.Add(new SkippedItem(SymbolKind.AndroidMapping, Path.GetFileName(path), SkipReason.NotAMappingFile));
             return;
         }
-        if (seen.Add(FileWalker.Canonical(path)))
+        if (seen.Add(FileWalker.ResolveReal(path)))
         {
             result.Included.Add(new SymbolCandidate(SymbolKind.AndroidMapping, FileWalker.Canonical(path), Path.GetFileName(path),
-                new FileInfo(path).Length, info.MapId, false, Array.Empty<string>()));
+                FileWalker.RealLength(path), info.MapId, false, Array.Empty<string>()));
         }
     }
 
@@ -189,17 +189,17 @@ internal static class SymbolDiscovery
             result.Skipped.Add(new SkippedItem(SymbolKind.NativeSymbols, name, SkipReason.PreStrippedNative));
             return;
         }
-        if (seen.Add(FileWalker.Canonical(path)))
+        if (seen.Add(FileWalker.ResolveReal(path)))
         {
             result.Included.Add(new SymbolCandidate(SymbolKind.NativeSymbols, FileWalker.Canonical(path), name,
-                new FileInfo(path).Length, elf.BuildId, false, Array.Empty<string>()));
+                FileWalker.RealLength(path), elf.BuildId, false, Array.Empty<string>()));
         }
     }
 
     private static void AddDsym(string dir, string root, DiscoveryResult result, HashSet<string> seen)
     {
         var name = Path.GetFileName(dir);
-        if (!FileWalker.IsInside(root, FileWalker.Canonical(dir)) || new DirectoryInfo(dir).LinkTarget != null)
+        if (!FileWalker.IsInside(FileWalker.ResolveReal(root), FileWalker.ResolveReal(dir)) || new DirectoryInfo(dir).LinkTarget != null)
         {
             result.Skipped.Add(new SkippedItem(SymbolKind.AppleDsym, name, SkipReason.OutsideRoot));
             return;

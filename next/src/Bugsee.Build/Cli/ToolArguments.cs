@@ -36,6 +36,8 @@ internal sealed class ToolArguments
     public string? EditKinds { get; set; }
     public bool Disable { get; set; }
     public bool Help { get; set; }
+    /// <summary>When set, all output goes to this file and nothing to the console (the detached launch).</summary>
+    public string? LogFile { get; set; }
 
     public static (ToolArguments? Args, string? Error) Parse(IReadOnlyList<string> argv)
     {
@@ -112,6 +114,7 @@ internal sealed class ToolArguments
                         return (null, "--type must look like kind=cliType, kind one of: pdb, dsym, mapping, native.");
                     a.Types[tk] = parts[1];
                     break;
+                case "--log-file": if ((v = Value()) == null) return Missing(name); a.LogFile = v; break;
                 case "--dry-run": a.DryRun = true; break;
                 case "--allow-empty": a.AllowEmpty = true; break;
                 case "--strict": a.Strict = true; break;

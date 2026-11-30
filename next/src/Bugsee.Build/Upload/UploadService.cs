@@ -30,6 +30,7 @@ internal sealed class UploadServices
 {
     public Func<HttpMessageHandler> HttpHandlerFactory { get; init; } = HttpTransportFactory.CreateHandler;
     public IProcessRunner ProcessRunner { get; init; } = new SystemProcessRunner();
+    public IDetachedLauncher Launcher { get; init; } = new SystemDetachedLauncher();
     public IDelayer Delayer { get; init; } = new RealDelayer();
     public Func<double>? Random { get; init; }
     public TimeProvider Time { get; init; } = TimeProvider.System;
@@ -51,6 +52,20 @@ internal static class UploadService
     {
         var log = new RedactingLog(rawLog, request.Token);
         var report = new UploadReport();
+
+        // ---- credential preflight, BEFORE any discovery (16.18) ----
+        // A machine with no token (or a placeholder) gets exactly one skip line and nothing else: no discovery, so no
+        // discovery warnings either. Decided before the endpoint is judged, so an unconfigured machine never sees a
+        // configuration warning.
+        Uri? endpointUri = null;
+        if (!request.DryRun)
+        {
+            var early = Preflight(request.Token, request.Endpoint, request.StrictCredentials, log, report, out endpointUri);
+            if (early != null)
+            {
+                return early;
+            }
+        }
 
         var discovery = SymbolDiscovery.Run(request.Discovery);
         report.Discovery = discovery;
@@ -91,24 +106,6 @@ internal static class UploadService
             return report;
         }
 
-        // ---- preflight: everything that must be true before a credential leaves the machine ----
-        // No token at all is the normal state of a machine that does not upload: a quiet skip, decided BEFORE the
-        // endpoint is judged, so an unconfigured developer machine never sees a configuration warning (16.18).
-        var tokenState = TokenPolicy.Classify(request.Token);
-        if (tokenState == TokenState.Missing)
-        {
-            return SkipOrRefuse(report, log, request, "No app token is configured; symbol upload was skipped.");
-        }
-        var endpoint = EndpointPolicy.Parse(request.Endpoint);
-        if (endpoint.Endpoint == null)
-        {
-            return Refuse(report, log, endpoint.Refusal!);
-        }
-        if (tokenState == TokenState.Placeholder && !EndpointPolicy.IsDead(endpoint.Endpoint))
-        {
-            return SkipOrRefuse(report, log, request, "The app token looks like a placeholder; symbol upload was skipped (a placeholder is never sent to a live endpoint).");
-        }
-
         IUploadTransport transport;
         if (request.Transport == TransportKind.Http)
         {
@@ -116,7 +113,7 @@ internal static class UploadService
             {
                 return Refuse(report, log, "The HTTP request contract (route, file field, token header) is not configured; it is not specified by the workbook and is not guessed.");
             }
-            transport = new HttpUploadTransport(services.HttpHandlerFactory(), endpoint.Endpoint, request.Token, request.Http, services.Time);
+            transport = new HttpUploadTransport(services.HttpHandlerFactory(), endpointUri!, request.Token, request.Http, services.Time);
         }
         else
         {
@@ -124,7 +121,7 @@ internal static class UploadService
             {
                 return Refuse(report, log, "The upload CLI contract (executable and the token and endpoint environment variable names) is not configured; the names are not specified by the workbook and are not guessed.");
             }
-            transport = new CliUploadTransport(services.ProcessRunner, request.Cli, endpoint.Endpoint, request.Token);
+            transport = new CliUploadTransport(services.ProcessRunner, request.Cli, endpointUri!, request.Token);
         }
 
         var missingType = items.Where(i => i.CliType == null && request.Transport == TransportKind.Cli).Select(i => i.Kind).Distinct().ToList();
@@ -187,6 +184,32 @@ internal static class UploadService
         return ToolExit.Ok;
     }
 
+    /// <summary>
+    /// Everything that must be true before a credential leaves the machine, in the order that keeps an unconfigured
+    /// machine quiet: token missing (one skip line), endpoint, placeholder against a live endpoint. Returns the finished
+    /// report when the run must stop, or null when it may go on. Shared by the in-process upload and the detached launch.
+    /// </summary>
+    internal static UploadReport? Preflight(Secret token, string? endpointText, bool strict, IToolLog log, UploadReport report, out Uri? endpointUri)
+    {
+        endpointUri = null;
+        var tokenState = TokenPolicy.Classify(token);
+        if (tokenState == TokenState.Missing)
+        {
+            return SkipOrRefuse(report, log, strict, "No app token is configured; symbol upload was skipped.");
+        }
+        var endpoint = EndpointPolicy.Parse(endpointText);
+        if (endpoint.Endpoint == null)
+        {
+            return Refuse(report, log, endpoint.Refusal!);
+        }
+        if (tokenState == TokenState.Placeholder && !EndpointPolicy.IsDead(endpoint.Endpoint))
+        {
+            return SkipOrRefuse(report, log, strict, "The app token looks like a placeholder; symbol upload was skipped (a placeholder is never sent to a live endpoint).");
+        }
+        endpointUri = endpoint.Endpoint;
+        return null;
+    }
+
     private static UploadReport Refuse(UploadReport report, IToolLog log, string message)
     {
         report.Exit = ToolExit.Refused;
@@ -195,11 +218,11 @@ internal static class UploadService
         return report;
     }
 
-    private static UploadReport SkipOrRefuse(UploadReport report, IToolLog log, UploadRequest request, string message)
+    private static UploadReport SkipOrRefuse(UploadReport report, IToolLog log, bool strict, string message)
     {
         report.Skipped = true;
         report.RunNote = message;
-        if (request.StrictCredentials)
+        if (strict)
         {
             report.Exit = ToolExit.Refused;
             log.Error(message);
