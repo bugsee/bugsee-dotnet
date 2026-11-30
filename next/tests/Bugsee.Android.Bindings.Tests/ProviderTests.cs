@@ -103,14 +103,78 @@ public class ProviderTests
             (string?)e.Attribute(XName.Get("value", android)) == "true");
     }
 
-    /// <summary>True when a managed C# source under next/src/Bugsee calls notifyWrapperReady (bin/obj excluded).</summary>
-    private static bool ManagedCallerExists(string srcDir)
+    /// <summary>
+    /// Blanks out comments and string/char literals (regular, verbatim, interpolated text, raw) so a mention in a
+    /// comment or a string is not taken for a call. Newlines are kept. Interpolation holes are blanked too, which
+    /// can only hide a caller, never invent one; nobody releases the hold from inside an interpolated string.
+    /// </summary>
+    internal static string StripCommentsAndLiterals(string src)
     {
-        var call = new Regex(@"\bnotifyWrapperReady\s*\(", RegexOptions.IgnoreCase);
-        return Directory.EnumerateFiles(srcDir, "*.cs", SearchOption.AllDirectories)
-            .Where(f => !f.Split(Path.DirectorySeparatorChar).Any(s => s is "obj" or "bin"))
-            .Any(f => call.IsMatch(File.ReadAllText(f)));
+        var o = new System.Text.StringBuilder(src.Length);
+        int i = 0, n = src.Length;
+        char At(int k) => k < n ? src[k] : '\0';
+        while (i < n)
+        {
+            char c = src[i];
+            if (c == '/' && At(i + 1) == '/')
+            {
+                while (i < n && src[i] != '\n') i++;
+            }
+            else if (c == '/' && At(i + 1) == '*')
+            {
+                i += 2;
+                while (i < n && !(src[i] == '*' && At(i + 1) == '/')) { if (src[i] == '\n') o.Append('\n'); i++; }
+                i += 2;
+                o.Append(' ');
+            }
+            else if (c == '"' && At(i + 1) == '"' && At(i + 2) == '"')
+            {
+                int q = 0;
+                while (At(i + q) == '"') q++;
+                i += q;
+                while (i < n)
+                {
+                    int r = 0;
+                    while (At(i + r) == '"') r++;
+                    if (r >= q) { i += r; break; }
+                    if (src[i] == '\n') o.Append('\n');
+                    i += Math.Max(r, 1);
+                }
+                o.Append(' ');
+            }
+            else if (c == '"' || c == '\'' || ((c == '@' || c == '$') && (At(i + 1) == '"' || ((At(i + 1) == '@' || At(i + 1) == '$') && At(i + 2) == '"'))))
+            {
+                bool verbatim = false;
+                while (src[i] != '"' && src[i] != '\'') { if (src[i] == '@') verbatim = true; i++; }
+                char quote = src[i++];
+                while (i < n)
+                {
+                    if (src[i] == '\\' && !verbatim && quote == '"' || src[i] == '\\' && quote == '\'') { i += 2; continue; }
+                    if (src[i] == quote)
+                    {
+                        if (verbatim && At(i + 1) == quote) { i += 2; continue; }
+                        i++;
+                        break;
+                    }
+                    if (src[i] == '\n') { o.Append('\n'); if (!verbatim) break; }
+                    i++;
+                }
+                o.Append(' ');
+            }
+            else { o.Append(c); i++; }
+        }
+        return o.ToString();
     }
+
+    private static readonly Regex NotifyCall = new(@"\bnotifyWrapperReady\s*\(", RegexOptions.IgnoreCase);
+
+    internal static bool SourceCallsNotifyWrapperReady(string src) => NotifyCall.IsMatch(StripCommentsAndLiterals(src));
+
+    /// <summary>True when a managed C# source under next/src/Bugsee calls notifyWrapperReady (bin/obj excluded).</summary>
+    private static bool ManagedCallerExists(string srcDir) =>
+        Directory.EnumerateFiles(srcDir, "*.cs", SearchOption.AllDirectories)
+            .Where(f => !f.Split(Path.DirectorySeparatorChar).Any(s => s is "obj" or "bin"))
+            .Any(f => SourceCallsNotifyWrapperReady(File.ReadAllText(f)));
 
     [Fact]
     public void NoSecondProviderExistsAndTheHoldKeyIsTheSdksOwn()
@@ -141,7 +205,20 @@ public class ProviderTests
             Assert.False(ManagedCallerExists(dir));
             File.WriteAllText(Path.Combine(dir, "X.cs"), "class X { void F() { DotNetWrapper.notifyWrapperReady(); } }");
             Assert.True(ManagedCallerExists(dir));
-            
+
+            // a mention in a comment or a string is not a caller (a TODO comment must not turn the guard green)
+            foreach (var notCall in new[]
+            {
+                "// TODO: the facade must call DotNetWrapper.notifyWrapperReady() here\nclass A {}",
+                "/* DotNetWrapper.notifyWrapperReady(); */ class A {}",
+                "class A { string s = \"DotNetWrapper.notifyWrapperReady()\"; }",
+                "class A { string s = @\"x \"\" notifyWrapperReady()\"; }",
+                "class A { string s = \"\"\"\nnotifyWrapperReady()\n\"\"\"; }",
+            })
+                Assert.False(SourceCallsNotifyWrapperReady(notCall), notCall);
+            // real calls after a comment or a string on the same line still count
+            Assert.True(SourceCallsNotifyWrapperReady("class A { void F() { var s = \"a//b\"; /* c */ DotNetWrapper.NotifyWrapperReady(); } }"));
+
             Assert.True(ManifestDeclaresHoldOn(
                 "<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\"><application><meta-data android:name=\"com.bugsee.wrapper-hold\" android:value=\"true\"/></application></manifest>"));
         }

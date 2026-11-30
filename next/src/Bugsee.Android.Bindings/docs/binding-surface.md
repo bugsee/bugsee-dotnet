@@ -38,7 +38,7 @@ shows it was removed in 4.0.7. Both rules are tested.
 **Decision: the hold is ON by default. Current state: OFF, until the facade lands.** The shipped manifest does not yet
 carry `com.bugsee.wrapper-hold=true`, because nothing in `next/src/Bugsee` calls `DotNetWrapper.notifyWrapperReady()`
 yet, and with the hold on and no release every recording stays black. `ProviderTests` enforces the pairing mechanically:
-it fails if the manifest declares the hold while no managed C# source calls `notifyWrapperReady`, and fails if a caller
+it fails if the manifest declares the hold while no managed C# source contains a call to `notifyWrapperReady` (comments and string literals are stripped first, so a TODO mention does not count), and fails if a caller
 exists while the hold is absent. So the facade change that adds the call is the one that adds the meta-data. With the hold
 on, the SDK blacks out every display (video, touches, view hierarchy, screenshots) from the first frame until
 `channel.onWrapperReady()`, which closes the privacy window before the managed side has published its secure rectangles.
