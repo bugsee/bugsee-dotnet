@@ -44,7 +44,9 @@ BugseePlugin.BugseeViewNodeKind.Page = 2 -> BugseePlugin.BugseeViewNodeKind
 BugseePlugin.BugseeViewNodeKind.View = 4 -> BugseePlugin.BugseeViewNodeKind
 BugseePlugin.BugseeViewNodeKind.Window = 1 -> BugseePlugin.BugseeViewNodeKind
 BugseePlugin.IBugsee
+BugseePlugin.IBugsee.CaptureViewHierarchy() -> void
 BugseePlugin.IBugsee.IsSupported.get -> bool
+BugseePlugin.IBugsee.SetViewHierarchyProvider(BugseePlugin.IBugseeViewHierarchyProvider? provider) -> void
 BugseePlugin.IBugseeViewHierarchyProvider
 BugseePlugin.IBugseeViewHierarchyProvider.Framework.get -> string!
 BugseePlugin.IBugseeViewHierarchyProvider.FrameworkVersion.get -> string?
@@ -68,8 +70,10 @@ BugseePlugin.IBugseeViewNode.ZIndex.get -> int
 override BugseePlugin.BugseeColor.Equals(object? obj) -> bool
 override BugseePlugin.BugseeColor.GetHashCode() -> int
 override BugseePlugin.BugseeColor.ToString() -> string!
+static BugseePlugin.Bugsee.CaptureViewHierarchy() -> void
 static BugseePlugin.Bugsee.GetInstance() -> BugseePlugin.IBugsee!
 static BugseePlugin.Bugsee.IsSupported.get -> bool
+static BugseePlugin.Bugsee.SetViewHierarchyProvider(BugseePlugin.IBugseeViewHierarchyProvider? provider) -> void
 static BugseePlugin.BugseeColor.Empty.get -> BugseePlugin.BugseeColor
 static BugseePlugin.BugseeColor.FromArgb(byte a, byte r, byte g, byte b) -> BugseePlugin.BugseeColor
 static BugseePlugin.BugseeColor.FromArgb(int argb) -> BugseePlugin.BugseeColor

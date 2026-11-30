@@ -42,6 +42,12 @@ namespace BugseePlugin.Internal.Facade.ViewHierarchy
         double NowMs { get; }
     }
 
+    /// <summary>The production clock: a monotonic stopwatch.</summary>
+    internal sealed class StopwatchWalkClock : IWalkClock
+    {
+        public double NowMs => 0; // stub
+    }
+
     /// <summary>A registered secure rectangle in the native unit and the same space as the probe. Right and bottom are exclusive.</summary>
     internal readonly record struct ScreenRect(double Left, double Top, double Right, double Bottom);
 
