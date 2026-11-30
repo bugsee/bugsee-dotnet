@@ -10,6 +10,10 @@ namespace BugseePlugin.Internal.Facade.Core
     internal sealed partial class FacadeRuntime
     {
         private INativePrivacy? _privacy;
+        private int _privacyFactoryCalls;
+
+        /// <summary>How many times the native seam factory ran (test hook: must never exceed 1).</summary>
+        internal int PrivacyFactoryCalls => Volatile.Read(ref _privacyFactoryCalls);
         private ManualSecureRegions? _manualRegions;
         private readonly object _privacyGate = new object();
 
@@ -29,6 +33,7 @@ namespace BugseePlugin.Internal.Facade.Core
 
         private INativePrivacy CreateOrNeutralPrivacy()
         {
+            Interlocked.Increment(ref _privacyFactoryCalls);
             INativePrivacy? native = null;
             CreatePrivacyNative(ref native);
             return native ?? new NeutralPrivacy();

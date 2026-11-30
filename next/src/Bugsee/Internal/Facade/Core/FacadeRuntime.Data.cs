@@ -9,11 +9,16 @@ namespace BugseePlugin.Internal.Facade.Core
     internal sealed partial class FacadeRuntime
     {
         private INativeData? _data;
+        private int _dataFactoryCalls;
+
+        /// <summary>How many times the native seam factory ran (test hook: must never exceed 1).</summary>
+        internal int DataFactoryCalls => Volatile.Read(ref _dataFactoryCalls);
 
         public INativeData Data => LazyInitializer.EnsureInitialized(ref _data, CreateOrNeutralData)!;
 
         private INativeData CreateOrNeutralData()
         {
+            Interlocked.Increment(ref _dataFactoryCalls);
             INativeData? native = null;
             CreateDataNative(ref native);
             return native ?? new NeutralData();

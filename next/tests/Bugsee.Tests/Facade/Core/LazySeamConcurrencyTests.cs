@@ -13,33 +13,29 @@ public class LazySeamConcurrencyTests
     private const int Threads = 8;
     private const int Rounds = 500;
 
-    private static T[] Race<T>(Func<FacadeRuntime, T> get)
-    {
-        var rt = new FacadeRuntime(new FakeNativeCore(null));
-        using var barrier = new Barrier(Threads);
-        var tasks = Enumerable.Range(0, Threads)
-            .Select(_ => Task.Factory.StartNew(() => { barrier.SignalAndWait(); return get(rt); }, TaskCreationOptions.LongRunning))
-            .ToArray();
-        return tasks.Select(t => t.Result).ToArray();
-    }
-
-    private static void AssertSingle<T>(Func<FacadeRuntime, T> get) where T : class
+    private static void AssertSingle<T>(Func<FacadeRuntime, T> get, Func<FacadeRuntime, int> calls) where T : class
     {
         for (var i = 0; i < Rounds; i++)
         {
-            var got = Race(get);
+            var rt = new FacadeRuntime(new FakeNativeCore(null));
+            using var barrier = new Barrier(Threads);
+            var got = Enumerable.Range(0, Threads)
+                .Select(_ => Task.Factory.StartNew(() => { barrier.SignalAndWait(); return get(rt); }, TaskCreationOptions.LongRunning))
+                .ToArray().Select(t => t.Result).ToArray();
             Assert.All(got, g => Assert.Same(got[0], g));
+            // The native seam constructors have side effects (lifecycle subscription), so the factory must run exactly once.
+            Assert.Equal(1, calls(rt));
         }
     }
 
     [Fact]
-    public void ConcurrentFirstAccessToDataYieldsOneInstance() => AssertSingle(r => r.Data);
+    public void ConcurrentFirstAccessToDataYieldsOneInstance() => AssertSingle(r => r.Data, r => r.DataFactoryCalls);
 
     [Fact]
-    public void ConcurrentFirstAccessToPrivacyYieldsOneInstance() => AssertSingle(r => r.Privacy);
+    public void ConcurrentFirstAccessToPrivacyYieldsOneInstance() => AssertSingle(r => r.Privacy, r => r.PrivacyFactoryCalls);
 
     [Fact]
-    public void ConcurrentFirstAccessToPerformanceYieldsOneInstance() => AssertSingle(r => r.Performance);
+    public void ConcurrentFirstAccessToPerformanceYieldsOneInstance() => AssertSingle(r => r.Performance, r => r.PerformanceFactoryCalls);
 
     [Fact]
     public async Task ManualRegionsBindToThePrivacyTheRuntimeReturns()
