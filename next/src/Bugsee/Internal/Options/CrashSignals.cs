@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.InteropServices;
 using Bugsee.Internal.Safety;
 
 namespace Bugsee.Internal.Options;
@@ -8,14 +9,12 @@ namespace Bugsee.Internal.Options;
 /// <c>CrashSignals</c>: "the bit values are the same as the iOS SDK's"). Extracted from the pinned sources and checked
 /// by tests against Reports/Fixtures/native-enums.txt; do not hand-edit.
 ///
-/// NO DEFAULT IS CHOSEN HERE. The mask for .NET is an open question for the SDK team (iOS leaves SEGV and BUS out
-/// by default for type DOTNET/XAMARIN; whether that is right for CoreCLR/NativeAOT on iOS is unanswered; Android's
-/// NDK default is every signal). Callers must pass a mask explicitly or leave the option unset; <see cref="Default"/>
-/// is the SDK's own "let the SDK choose" sentinel, not a .NET choice, and is only valid ALONE (iOS: "this bit is only
-/// honoured on its own"). Not public API; the facade will hide it.
+/// <see cref="Default"/> is the SDK's own "let the SDK choose" sentinel (valid only ALONE: iOS "this bit is only
+/// honoured on its own"), not a .NET choice. The .NET choice is <see cref="CrashSignalMask.DefaultForDotNet()"/>.
+/// Not public API; the facade will hide it.
 /// </summary>
 [Flags]
-public enum CrashSignals
+internal enum CrashSignals
 {
     None = 0,
     Abrt = 1 << 0,
@@ -30,8 +29,37 @@ public enum CrashSignals
 }
 
 /// <summary>Crash-signal mask rules. Not public API; the facade will hide it.</summary>
-public static class CrashSignalMask
+internal static class CrashSignalMask
 {
+    /// <summary>
+    /// The mask the .NET wrapper passes when the embedder does not choose one. PROPOSAL, pending SDK-team
+    /// confirmation. The .NET runtimes (CoreCLR, Mono, NativeAOT) turn hardware faults into managed exceptions
+    /// with their own signal handlers: SIGSEGV is a <c>NullReferenceException</c>, SIGBUS is the same fault on some
+    /// Apple and Android arm64 paths, and on x86/x64 SIGFPE is a <c>DivideByZeroException</c>. A crash reporter that
+    /// treats those as native crashes reports every caught exception as a crash (Sentry documents exactly this for
+    /// .NET on Android and iOS and offers chain-at-start or suppressing SIGSEGV). So:
+    /// <list type="bullet">
+    /// <item>SIGSEGV and SIGBUS are left out everywhere (the iOS SDK's own default for type DOTNET does the same).</item>
+    /// <item>SIGFPE is left out on x86 and x64 (emulators, Intel simulators), where the runtime relies on it; on arm64
+    /// the JIT checks the divisor itself, so it stays in.</item>
+    /// <item>SIGABRT (fail-fast, runtime abort, uncaught NSException), SIGILL and SIGTRAP stay in.</item>
+    /// </list>
+    /// Trade-off, to be documented to embedders: a genuine native null dereference in a .NET app is not reported as
+    /// a native crash with this mask; an embedder who wants it passes a mask explicitly.
+    /// </summary>
+    public static CrashSignals DefaultForDotNet(Architecture processArchitecture)
+    {
+        var mask = CrashSignals.Abrt | CrashSignals.Ill | CrashSignals.Trap;
+        if (processArchitecture != Architecture.X86 && processArchitecture != Architecture.X64)
+        {
+            mask |= CrashSignals.Fpe;
+        }
+        return mask;
+    }
+
+    /// <summary>The proposal for the architecture this process runs on.</summary>
+    public static CrashSignals DefaultForDotNet() => DefaultForDotNet(RuntimeInformation.ProcessArchitecture);
+
     /// <summary>
     /// Validates a caller-supplied mask: only known bits, and the <see cref="CrashSignals.Default"/> sentinel only on
     /// its own. Throws naming the rule, not the value.
@@ -52,7 +80,7 @@ public static class CrashSignalMask
 }
 
 /// <summary>iOS <c>BugseeCrashHandlerType</c> (iOS only option capture.crash-handler-type).</summary>
-public enum CrashHandlerType
+internal enum CrashHandlerType
 {
     Bsd = 1,
     Mach = 2,

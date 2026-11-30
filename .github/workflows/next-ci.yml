@@ -1,0 +1,45 @@
+name: next-ci
+
+# Builds and tests the next-generation SDK under next/. The existing SDK is not touched by this workflow.
+on:
+  push:
+    branches: [main, next-gen]
+    paths: ['next/**', '.github/workflows/next-ci.yml']
+  pull_request:
+    paths: ['next/**', '.github/workflows/next-ci.yml']
+
+permissions:
+  contents: read
+
+# A newer push to the same PR supersedes its running run. Every push to a long-lived branch keeps its own run.
+concurrency:
+  group: next-ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    name: build and test (net8 android + ios + core)
+    # macOS: the net8-ios target needs Xcode, and restoring the multi-targeted facade needs both workloads.
+    runs-on: macos-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: next
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      # global.json pins 8.0.428 with rollForward latestFeature.
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: next/global.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: dotnet workload install android ios
+      # iOS binding: fetch the checksum-pinned native SDK, then build the glue (needs Xcode).
+      - run: bash src/Bugsee.iOS.Bindings/scripts/fetch-native.sh
+      - run: bash src/Bugsee.iOS.Bindings/scripts/build-glue.sh
+      - run: dotnet build Bugsee.Next.sln -c Release
+      - run: dotnet test Bugsee.Next.sln -c Release --no-build

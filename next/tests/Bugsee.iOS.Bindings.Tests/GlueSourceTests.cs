@@ -22,12 +22,16 @@ public class GlueSourceTests
         var all = ObjcSource.AllGlue();
         var literal = new Regex("@?\"DOTNET\"", RegexOptions.IgnoreCase);
         var hits = all.SelectMany(f => literal.Matches(f.Text).Select(_ => f.Path)).ToList();
-        Assert.Equal(new[] { "include/BGSNetIdentity.h" }, hits.Select(h => h.Replace('\\', '/')).ToArray());
-        Assert.Matches("#define\\s+BGS_NET_WRAPPER_TYPE\\s+@\"DOTNET\"", ObjcSource.ReadGlue("include/BGSNetIdentity.h"));
-        // ... and the same constant feeds both registrations.
+        // Two spellings, each defined once, both in the identity header: "dotnet" (setWrapper:) and the exact
+        // upper-case "DOTNET" the SDK recognises in wrapper_info.type.
+        Assert.Equal(new[] { "include/BGSNetIdentity.h", "include/BGSNetIdentity.h" }, hits.Select(h => h.Replace('\\', '/')).ToArray());
+        var header = ObjcSource.ReadGlue("include/BGSNetIdentity.h");
+        Assert.Matches("#define\\s+BGS_NET_WRAPPER_TYPE\\s+@\"dotnet\"", header);
+        Assert.Matches("#define\\s+BGS_NET_WRAPPER_INFO_TYPE\\s+@\"DOTNET\"", header);
+        // ... each constant feeds its own registration.
         var bridge = Bridge();
         Assert.Contains("return BGS_NET_WRAPPER_TYPE;", Method(@"-\s*\(NSString \*\)wrapperType"));
-        Assert.Contains("info[kBGSNetWrapperInfoTypeKey] = BGS_NET_WRAPPER_TYPE;", bridge);
+        Assert.Contains("info[kBGSNetWrapperInfoTypeKey] = BGS_NET_WRAPPER_INFO_TYPE;", bridge);
     }
 
     [Fact]
@@ -35,7 +39,7 @@ public class GlueSourceTests
     {
         using var fixture = ApiModel.Fixture();
         var sdkType = fixture.RootElement.GetProperty("wrapperInfo").GetProperty("dotnetType").GetString();
-        Assert.Matches("#define\\s+BGS_NET_WRAPPER_TYPE\\s+@\"" + Regex.Escape(sdkType!) + "\"", ObjcSource.ReadGlue("include/BGSNetIdentity.h"));
+        Assert.Matches("#define\\s+BGS_NET_WRAPPER_INFO_TYPE\\s+@\"" + Regex.Escape(sdkType!) + "\"", ObjcSource.ReadGlue("include/BGSNetIdentity.h"));
     }
 
     // ---- registration before launch (2.3)
@@ -82,7 +86,7 @@ public class GlueSourceTests
     {
         var body = Method(@"\+\s*\(NSDictionary<NSString \*, id> \*\)launchOptionsFromOptions:");
         Assert.Contains("result[kBGSNetWrapperInfoKey] = info;", body);
-        Assert.Contains("info[kBGSNetWrapperInfoTypeKey] = BGS_NET_WRAPPER_TYPE;", body);
+        Assert.Contains("info[kBGSNetWrapperInfoTypeKey] = BGS_NET_WRAPPER_INFO_TYPE;", body);
         // Explicit mask only when the caller supplied one, through the SDK's own exported key symbol.
         Assert.Matches(@"if \(crashSignals != nil\) \{\s*result\[BugseeOptionCaptureCrashSignals\] = crashSignals;\s*\}", body);
         var all = string.Join("\n", ObjcSource.AllGlue().Select(f => f.Text));

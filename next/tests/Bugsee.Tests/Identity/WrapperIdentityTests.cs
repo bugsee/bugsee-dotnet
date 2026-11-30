@@ -14,16 +14,25 @@ public class WrapperIdentityTests
     [Fact]
     public void TypeIsTheWorkingValue()
     {
-        // OPEN QUESTION: the backend-agreed string. iOS crash handling keys off exactly "DOTNET" or "XAMARIN".
-        Assert.Equal("DOTNET", WrapperIdentity.TypeString);
-        Assert.Equal("DOTNET", WrapperIdentity.Bootstrap("1.0").Type);
+        // Decided: the registered wrapper type is lowercase "dotnet".
+        Assert.Equal("dotnet", WrapperIdentity.TypeString);
+        Assert.Equal("dotnet", WrapperIdentity.Bootstrap("1.0").Type);
+    }
+
+    [Fact]
+    public void TheIosLaunchOptionKeepsTheUpperCaseSpellingTheSdkRecognises()
+    {
+        // iOS compares wrapper_info.type with isEqualToString:@"DOTNET" (case sensitive); lowercase would silently
+        // lose the SDK's .NET crash handling. The two spellings are deliberately different constants.
+        Assert.Equal("DOTNET", Bugsee.Internal.Options.OptionKeys.WrapperInfoTypeDotNet);
+        Assert.NotEqual(WrapperIdentity.TypeString, Bugsee.Internal.Options.OptionKeys.WrapperInfoTypeDotNet);
     }
 
     [Theory]
-    [InlineData("DOTNET", true)]
-    [InlineData("dotnet", false)]
-    [InlineData("DOTNET ", false)]
-    [InlineData(" DOTNET", false)]
+    [InlineData("dotnet", true)]
+    [InlineData("DOTNET", false)]
+    [InlineData("dotnet ", false)]
+    [InlineData(" dotnet", false)]
     [InlineData("DotNet", false)]
     [InlineData("", false)]
     [InlineData(null, false)]
@@ -38,7 +47,7 @@ public class WrapperIdentityTests
         // Scoped to this task's folders; the integrated tree adds its own checks for the other layers.
         var hits = new[] { "Channel", "Identity", "Lifecycle" }
             .SelectMany(d => Directory.GetFiles(Path.Combine(RepoPaths.NextRoot, "src", "Bugsee", "Internal", d), "*.cs", SearchOption.AllDirectories))
-            .Where(f => File.ReadAllText(f).Contains("\"DOTNET\""))
+            .Where(f => File.ReadAllText(f).Contains("\"dotnet\""))
             .Select(Path.GetFileName).ToList();
         Assert.Equal(new[] { "WrapperIdentity.cs" }, hits);
     }

@@ -10,7 +10,7 @@ namespace Bugsee.Internal.Privacy;
 /// before step 3, and no epsilon is applied: a value a hair above an integer rounds outward (over-redaction is the
 /// safe direction). Not public API; the facade will hide it.
 /// </summary>
-public static class SecureRectConverter
+internal static class SecureRectConverter
 {
     /// <summary>Scale applied to managed units for the given native unit.</summary>
     public static double ScaleFor(NativeUnit unit, double density) => unit == NativeUnit.PhysicalPixels ? density : 1.0;

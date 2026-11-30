@@ -17,7 +17,7 @@ public enum ReportPath
     DyingProcess,
 }
 
-public enum HandlerThread
+internal enum HandlerThread
 {
     /// <summary>Android dedicated report-handler thread, never main.</summary>
     DedicatedHandlerThread,
@@ -33,7 +33,7 @@ public enum HandlerThread
     NoProducer,
 }
 
-public enum EditDelivery
+internal enum EditDelivery
 {
     /// <summary>The SDK waits for the completion; edits made before it reach the report.</summary>
     WaitedFor,
@@ -46,7 +46,7 @@ public enum EditDelivery
 }
 
 /// <summary>One row of the per-path table.</summary>
-public sealed record ReportHandlerPolicyRow(
+internal sealed record ReportHandlerPolicyRow(
     NativePlatform Platform,
     ReportPath Path,
     bool IsTerminating,
@@ -70,7 +70,7 @@ public sealed record ReportHandlerPolicyRow(
 /// path never round-trips (8.1.3 assume neither main thread nor an unbounded deadline) and the completion is
 /// completed natively. Not public API; the facade will hide it.
 /// </summary>
-public static class ReportHandlerPolicy
+internal static class ReportHandlerPolicy
 {
     private static readonly TimeSpan Live = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan Chain = TimeSpan.FromSeconds(60);

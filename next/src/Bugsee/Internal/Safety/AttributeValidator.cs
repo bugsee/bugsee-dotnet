@@ -4,7 +4,7 @@ using System.Numerics;
 
 namespace Bugsee.Internal.Safety;
 
-public enum AttributeRejection
+internal enum AttributeRejection
 {
     None = 0,
     NameMissing,
@@ -15,7 +15,7 @@ public enum AttributeRejection
 }
 
 /// <summary>How safely a string value fits the platforms' limits (workbook 3.5.3, trap after 3.5.4).</summary>
-public enum StringFit
+internal enum StringFit
 {
     /// <summary>Not a string.</summary>
     NotApplicable = 0,
@@ -28,7 +28,7 @@ public enum StringFit
 }
 
 /// <summary>Outcome of <see cref="AttributeValidator.Validate"/>. The message never contains the value.</summary>
-public sealed class AttributeValidation
+internal sealed class AttributeValidation
 {
     internal AttributeValidation(AttributeRejection reason, string? message, StringFit fit)
     {
@@ -50,7 +50,7 @@ public sealed class AttributeValidation
 /// decimal derived from <see cref="BigInteger"/> (a double or an interpolated 1e19 would round and lie); they NEVER
 /// echo the value. Not public API; the facade will hide it.
 /// </summary>
-public static class AttributeValidator
+internal static class AttributeValidator
 {
     /// <summary>Android's per-value cap, in UTF-16 units.</summary>
     public const int MaxStringUnits = 1024;

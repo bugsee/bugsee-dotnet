@@ -37,7 +37,7 @@ namespace Bugsee.Internal.Channel
         public LogEvent(string? tag, string? message, LogLevel? level, LogSource source, long timestampMillis)
         {
             Tag = tag;
-            Message = message;
+            Text = message;
             Level = level;
             Source = source;
             TimestampMillis = timestampMillis;
@@ -45,7 +45,8 @@ namespace Bugsee.Internal.Channel
 
         /// <summary>Reaches Android only; iOS drops it (5.2.3).</summary>
         public string? Tag { get; }
-        public string? Message { get; }
+        /// <summary>The log line text (not an exception message).</summary>
+        public string? Text { get; }
         public LogLevel? Level { get; }
         public LogSource Source { get; }
         public long TimestampMillis { get; }

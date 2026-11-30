@@ -7,7 +7,7 @@ namespace Bugsee.Internal.Reports;
 /// Report severity value rules (workbook 8.4.1, 8.4.2, 8.5). Severity crosses as the native VALUE 1..5, never an
 /// ordinal and never a name. Not public API; the facade will hide it.
 /// </summary>
-public static class SeverityRules
+internal static class SeverityRules
 {
     public const int Min = 1;
     public const int Max = 5;

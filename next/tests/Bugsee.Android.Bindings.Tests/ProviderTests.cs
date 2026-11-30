@@ -94,7 +94,7 @@ public class ProviderTests
     }
 
     [Fact]
-    public void NoProviderCanBeStrippedBecauseNoSecondProviderExistsAndTheStartupHoldIsOffByDecision()
+    public void NoProviderCanBeStrippedBecauseNoSecondProviderExistsAndTheStartupHoldIsOnByDecision()
     {
         var manifest = File.ReadAllText(Paths.Manifest);
         Assert.Single(XDocument.Parse(manifest).Descendants("provider"));
@@ -102,7 +102,21 @@ public class ProviderTests
         var holdKey = "com.bugsee." + "wrapper-hold";
         var coreClasses = BuildProducts.NestedZipEntryBytes();
         Assert.Contains(holdKey, System.Text.Encoding.UTF8.GetString(coreClasses));
-        Assert.DoesNotContain(holdKey, manifest);
-        Assert.DoesNotContain("meta-data", manifest);
+
+        // Decided: the hold ships ON. Exactly one meta-data entry, the SDK's key, value true.
+        XNamespace android = "http://schemas.android.com/apk/res/android";
+        var meta = XDocument.Parse(manifest).Descendants("meta-data").ToList();
+        var entry = Assert.Single(meta);
+        Assert.Equal(holdKey, (string)entry.Attribute(android + "name")!);
+        Assert.Equal("true", (string)entry.Attribute(android + "value")!);
+    }
+
+    [Fact]
+    public void TheManagedSideCanReleaseTheHold()
+    {
+        // The hold is only safe because the adapter exposes the release the managed layer calls.
+        var java = File.ReadAllText(Path.Combine(Paths.JavaDir, "com", "bugsee", "dotnet", "wrapper", "DotNetWrapper.java"));
+        Assert.Contains("public static void notifyWrapperReady()", java);
+        Assert.Contains("channel.onWrapperReady()", java);
     }
 }

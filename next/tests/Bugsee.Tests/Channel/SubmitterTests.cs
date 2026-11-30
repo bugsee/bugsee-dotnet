@@ -159,7 +159,7 @@ public class LogSubmitterTests
         r.Submitter.Log("t", "m", LogLevel.Warning, null);
         Assert.Empty(r.Channel.Logs5);
         var l = Assert.Single(r.Channel.Logs4);
-        Assert.Equal("m", l.Message);
+        Assert.Equal("m", l.Text);
         Assert.Equal(LogSource.Custom, l.Source);
     }
 
@@ -179,7 +179,7 @@ public class LogSubmitterTests
         var r = new Rig();
         r.Submitter.SetFilter(ManagedFilters.FromSync<LogEvent>(e => e.With("redacted", e.TimestampMillis)));
         r.Submitter.Log(null, "secret", null, null);
-        Assert.Equal("redacted", r.Channel.Logs5.Single().Message);
+        Assert.Equal("redacted", r.Channel.Logs5.Single().Text);
     }
 
     [Fact]

@@ -5,7 +5,7 @@ using Bugsee.Internal.Safety;
 namespace Bugsee.Internal.Reports;
 
 /// <summary>Why a <see cref="CompletionGate"/> settled.</summary>
-public enum SettleReason
+internal enum SettleReason
 {
     None = 0,
     /// <summary>The work finished and called <see cref="CompletionGate.Complete"/>.</summary>
@@ -19,14 +19,14 @@ public enum SettleReason
 }
 
 /// <summary>Injectable one-shot scheduler so tests (and platforms) control time.</summary>
-public interface IDeadlineScheduler
+internal interface IDeadlineScheduler
 {
     /// <summary>Runs <paramref name="callback"/> once after <paramref name="delay"/>; disposing cancels it.</summary>
     IDisposable Schedule(TimeSpan delay, Action callback);
 }
 
 /// <summary><see cref="System.Threading.Timer"/> based scheduler.</summary>
-public sealed class TimerDeadlineScheduler : IDeadlineScheduler
+internal sealed class TimerDeadlineScheduler : IDeadlineScheduler
 {
     public IDisposable Schedule(TimeSpan delay, Action callback)
     {
@@ -44,7 +44,7 @@ public sealed class TimerDeadlineScheduler : IDeadlineScheduler
 /// (<see cref="CompletionFaultText"/>, class name only): it must not unwind into the native caller.
 /// Not public API; the facade will hide it.
 /// </summary>
-public sealed class CompletionGate
+internal sealed class CompletionGate
 {
     private readonly Action _completion;
     private int _settled;

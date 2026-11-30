@@ -76,11 +76,11 @@ namespace Bugsee.Internal.Channel
         {
             if ((channel.Capabilities & ChannelCapabilities.TimestampedLog) != 0)
             {
-                channel.Log(line.Tag, line.Message, line.Level, line.Source, line.TimestampMillis);
+                channel.Log(line.Tag, line.Text, line.Level, line.Source, line.TimestampMillis);
             }
             else
             {
-                channel.Log(line.Tag, line.Message, line.Level, line.Source);
+                channel.Log(line.Tag, line.Text, line.Level, line.Source);
             }
         }
     }

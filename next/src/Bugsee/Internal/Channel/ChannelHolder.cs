@@ -13,27 +13,6 @@ namespace Bugsee.Internal.Channel
     }
 
     /// <summary>
-    /// What to do with items produced while the SDK cannot take them: before launch, after stop, between a
-    /// stop and a relaunch (workbook 5.1.4, 5.2.7). The SDK drops such calls silently, so the managed layer
-    /// has to choose.
-    /// </summary>
-    internal enum PreLaunchPolicy
-    {
-        /// <summary>
-        /// DEFAULT. Keep the items (they were stamped with the SDK clock when produced, 5.2.5) and submit them
-        /// when the SDK accepts them. They are recorded at the session start as a burst. Early host console
-        /// output is why the channel exists.
-        /// </summary>
-        KeepWithStamp = 0,
-
-        /// <summary>
-        /// Drop items produced while the SDK is not running, and discard anything still queued the moment
-        /// <c>Launching</c> arrives, before submitting anything (5.2.7, second bullet).
-        /// </summary>
-        Drop = 1,
-    }
-
-    /// <summary>
     /// Stores the LATEST native channel and is the single gate every submission passes through.
     ///
     /// Rules it keeps:
@@ -72,14 +51,11 @@ namespace Bugsee.Internal.Channel
         private readonly bool[] _backlogInFlight = new bool[KindCount];
         private long _sendFailures;
 
-        public ChannelHolder(PreLaunchPolicy policy = PreLaunchPolicy.KeepWithStamp, int maxBufferedPerKind = 1000)
+        public ChannelHolder(int maxBufferedPerKind = 1000)
         {
             if (maxBufferedPerKind < 1) throw new ArgumentOutOfRangeException(nameof(maxBufferedPerKind));
-            Policy = policy;
             _maxBufferedPerKind = maxBufferedPerKind;
         }
-
-        public PreLaunchPolicy Policy { get; }
 
         /// <summary>The latest channel, or null if none arrived yet (or it was cleared).</summary>
         public IWrapperChannel? Current => Volatile.Read(ref _channel);
@@ -131,22 +107,13 @@ namespace Bugsee.Internal.Channel
 
         /// <summary>
         /// Seeds or sets the status (for the managed layer that started after the SDK already launched and
-        /// missed the event, 4.4). Entering Launching under <see cref="PreLaunchPolicy.Drop"/> discards the queue.
+        /// missed the event, 4.4).
         /// </summary>
         public void SetStatus(SdkStatus status)
         {
             lock (_gate)
             {
-                var previous = (SdkStatus)_status;
                 Volatile.Write(ref _status, (int)status);
-                if (status == SdkStatus.Launching && previous != SdkStatus.Launching && Policy == PreLaunchPolicy.Drop)
-                {
-                    for (var i = 0; i < KindCount; i++)
-                    {
-                        _dropped[i] += _queues[i].Count;
-                        _queues[i].Clear();
-                    }
-                }
             }
             Pump();
         }
@@ -166,12 +133,6 @@ namespace Bugsee.Internal.Channel
             {
                 var status = (SdkStatus)_status;
                 var runningOrStarting = status == SdkStatus.Launching || status == SdkStatus.Launched;
-                if (!runningOrStarting && Policy == PreLaunchPolicy.Drop)
-                {
-                    _dropped[(int)kind]++;
-                    return;
-                }
-
                 var queue = _queues[(int)kind];
                 var channel = Volatile.Read(ref _channel);
                 if (queue.Count == 0 && !_backlogInFlight[(int)kind] && channel != null

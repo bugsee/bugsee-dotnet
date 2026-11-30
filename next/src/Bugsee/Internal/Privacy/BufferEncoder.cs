@@ -8,7 +8,7 @@ namespace Bugsee.Internal.Privacy;
 /// little-endian int32 bytes (the content of an <c>NSData</c>) for iOS. Each call returns a fresh array, so a buffer
 /// handed to the SDK is never rewritten. Not public API; the facade will hide it.
 /// </summary>
-public static class BufferEncoder
+internal static class BufferEncoder
 {
     public static int[] ToInt32Array(SecureSnapshot snapshot)
     {

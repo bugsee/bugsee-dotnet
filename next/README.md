@@ -20,7 +20,11 @@ workbook, the sync report (read from source) wins until the specs PR lands.
 | Bindings | Written from scratch, one project per platform, only what the new SDK needs. Hand-written Java/Objective-C lives in the bindings projects |
 | Two layers | (1) Customer-facing API forwards to the **public** SDK APIs (launch, stop, user filters, ...). (2) Everything the wrapper itself exchanges with the SDK (its filters, logs, network events, breadcrumbs, lifecycle, `requestData`, secure rectangles, report handlers) goes **only** through the object passed to `setWrapper` (Android `BugseeWrapper` + channel, iOS `BugseeSPI.h`), never through public APIs |
 | Filters | The wrapper's managed filters run in C# before submit; submit through the channel with `requiresFiltering = true`, so the embedder's native filter still runs afterwards (Flutter style). Wrapper-owned filter getters (`specs/sdk/wrapper-filters`) are proposed, not shipped in 7.6.1 / 7.1.0; keep the filter logic in one place so it can move |
-| Crash signals | Pass `capture.crash-signals` explicitly at launch on both platforms; iOS also needs `wrapper_info.type = "DOTNET"` (the SDK's .NET defaults key off it, not off `setWrapper:`). Default mask is **undecided** (open question for the SDK team) |
+| Wrapper type | Registered type (`setWrapper` / `getWrapperType`) is lowercase `dotnet`. The iOS `wrapper_info.type` launch option stays upper-case `DOTNET`: the SDK compares it case-sensitively and keys its crash handling off it |
+| Crash signals | Pass `capture.crash-signals` explicitly at launch on both platforms, plus `wrapper_info.type = "DOTNET"` on iOS. Default for .NET (**proposed**, `CrashSignalMask.DefaultForDotNet`): ABRT, ILL, TRAP, plus FPE on arm64; SEGV and BUS left out because the .NET runtimes turn them into `NullReferenceException`. Pending SDK-team confirmation |
+| Android startup hold | `com.bugsee.wrapper-hold=true` ships in the bindings manifest (recording is blacked out until the managed side calls `DotNetWrapper.notifyWrapperReady()`); an app opts out by overriding the meta-data |
+| Attachments | 5 per report, 3 MB (3 * 1024 * 1024 bytes) each, enforced by the wrapper until the SDKs ship the limit |
+| Pre-launch queue | One policy for logs, network events and breadcrumbs: keep with the production stamp, submit on `Launching` |
 | Privacy | Nothing from a native error message or user value in a reject or a log (workbook 1.6) |
 
 ## Layout

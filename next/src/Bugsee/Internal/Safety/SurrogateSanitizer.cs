@@ -7,7 +7,7 @@ namespace Bugsee.Internal.Safety;
 /// payload that contains a lone surrogate escape, Android accepts it, so the managed side sanitises keys and values
 /// BEFORE any JSON text is built. Not public API; the facade will hide it.
 /// </summary>
-public static class SurrogateSanitizer
+internal static class SurrogateSanitizer
 {
     public const char Replacement = '�';
 

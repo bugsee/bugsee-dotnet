@@ -179,7 +179,7 @@ public class ChannelHolderTests
     public void KeepWithStampBuffersBeforeLaunchAndFlushesInOrderOnLaunching()
     {
         var ch = new FakeChannel();
-        var h = new ChannelHolder(PreLaunchPolicy.KeepWithStamp);
+        var h = new ChannelHolder();
         h.OnChannelAvailable(ch);
         Put(h, "1"); Put(h, "2"); Put(h, "3");
         Assert.Empty(ch.Calls);
@@ -190,36 +190,10 @@ public class ChannelHolderTests
     }
 
     [Fact]
-    public void DropPolicyDiscardsBeforeLaunchAndWhatWasQueued()
-    {
-        var ch = new FakeChannel();
-        var h = new ChannelHolder(PreLaunchPolicy.Drop);
-        h.OnChannelAvailable(ch);
-        Put(h, "before");                    // dropped immediately
-        Assert.Equal(1, h.DroppedCount(SubmissionKind.Log));
-        h.SetStatus(SdkStatus.Launching);
-        Put(h, "after");                     // produced after Launching: kept
-        Assert.Equal(new[] { "log4:after" }, ch.Calls);
-    }
-
-    [Fact]
-    public void DropPolicyDiscardsAnAlreadyQueuedItemWhenLaunchingArrives()
-    {
-        var h = new ChannelHolder(PreLaunchPolicy.Drop);
-        h.SetStatus(SdkStatus.Launching);    // status says running, but no channel yet: items wait
-        Put(h, "waiting");
-        Assert.Equal(1, h.BufferedCount(SubmissionKind.Log));
-        h.SetStatus(SdkStatus.Stopped);
-        h.SetStatus(SdkStatus.Launching);    // relaunch: the choice applies again, queue is discarded first
-        Assert.Equal(0, h.BufferedCount(SubmissionKind.Log));
-        Assert.Equal(1, h.DroppedCount(SubmissionKind.Log));
-    }
-
-    [Fact]
-    public void AfterStopItemsAreBufferedOrDroppedPerPolicy()
+    public void AfterStopItemsAreBufferedAndSubmittedOnTheNextLaunching()
     {
         var keepCh = new FakeChannel();
-        var keep = new ChannelHolder(PreLaunchPolicy.KeepWithStamp);
+        var keep = new ChannelHolder();
         keep.OnChannelAvailable(keepCh);
         keep.SetStatus(SdkStatus.Launched);
         keep.SetStatus(SdkStatus.Stopping);
@@ -228,12 +202,6 @@ public class ChannelHolderTests
         Assert.Empty(keepCh.Calls);
         keep.SetStatus(SdkStatus.Launching);
         Assert.Single(keepCh.Calls);
-
-        var drop = new ChannelHolder(PreLaunchPolicy.Drop);
-        drop.SetStatus(SdkStatus.Stopped);
-        Put(drop, "d");
-        Assert.Equal(1, drop.DroppedCount(SubmissionKind.Log));
-        Assert.Equal(0, drop.BufferedCount(SubmissionKind.Log));
     }
 
     [Fact]

@@ -252,7 +252,7 @@ static BGSNetWrapper *BGSNetSharedWrapper(void) {
     NSMutableDictionary<NSString *, id> *result = options ? [options mutableCopy] : [NSMutableDictionary dictionary];
     // The SDK keys its .NET crash defaults off wrapper_info, not off setWrapper:.
     NSMutableDictionary<NSString *, id> *info = [NSMutableDictionary dictionary];
-    info[kBGSNetWrapperInfoTypeKey] = BGS_NET_WRAPPER_TYPE;
+    info[kBGSNetWrapperInfoTypeKey] = BGS_NET_WRAPPER_INFO_TYPE;
     info[kBGSNetWrapperInfoVersionKey] = BGS_NET_WRAPPER_VERSION;
     NSString *build = BGSNetSharedWrapper().build;
     if (build.length > 0) {
