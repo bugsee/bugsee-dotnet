@@ -3,7 +3,7 @@
     Reflection guards over the BUILT assemblies of every shipped package, for every target framework
     (facade plan 5.2). Nothing here references the library types directly: the assemblies are read with
     MetadataLoadContext, so the android and ios builds can be inspected on a plain host.
-    The three target builds of src/Bugsee are produced by BuildShippedAssemblies below; the paths reach the tests
+    The three target builds of src/Bugsee are ordered by the project references below; the paths reach the tests
     through assembly metadata (see ShippedAssemblies.cs).
   -->
   <PropertyGroup>
@@ -31,16 +31,16 @@
     <SrcBinRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../src/'))</SrcBinRoot>
   </PropertyGroup>
 
-  <!-- The android and ios builds of every multi-targeted package (net8.0 comes with the project references above). -->
+  <!-- The android and ios builds of every multi-targeted package (net8.0 comes with the references above). Project
+       references, not an MSBuild task: the solution then builds each instance once, so Rebuild Solution cannot collide. -->
   <ItemGroup>
-    <MultiTargeted Include="../../src/Bugsee/Bugsee.csproj" />
-    <MultiTargeted Include="../../src/Bugsee.Maui/Bugsee.Maui.csproj" />
-    <MultiTargeted Include="../../src/Bugsee.Feedback/Bugsee.Feedback.csproj" />
+    <ProjectReference Include="../../src/Bugsee/Bugsee.csproj" SetTargetFramework="TargetFramework=net8.0-android" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../src/Bugsee/Bugsee.csproj" SetTargetFramework="TargetFramework=net8.0-ios" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../src/Bugsee.Maui/Bugsee.Maui.csproj" SetTargetFramework="TargetFramework=net8.0-android" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../src/Bugsee.Maui/Bugsee.Maui.csproj" SetTargetFramework="TargetFramework=net8.0-ios" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../src/Bugsee.Feedback/Bugsee.Feedback.csproj" SetTargetFramework="TargetFramework=net8.0-android" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../src/Bugsee.Feedback/Bugsee.Feedback.csproj" SetTargetFramework="TargetFramework=net8.0-ios" ReferenceOutputAssembly="false" />
   </ItemGroup>
-  <Target Name="BuildShippedAssemblies" AfterTargets="ResolveProjectReferences">
-    <MSBuild Projects="@(MultiTargeted)" Targets="Build" Properties="TargetFramework=net8.0-android;Configuration=$(Configuration)" BuildInParallel="false" />
-    <MSBuild Projects="@(MultiTargeted)" Targets="Build" Properties="TargetFramework=net8.0-ios;Configuration=$(Configuration)" BuildInParallel="false" />
-  </Target>
 
   <ItemGroup>
     <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
