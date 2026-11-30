@@ -44,9 +44,110 @@ BugseePlugin.BugseeViewNodeKind.Page = 2 -> BugseePlugin.BugseeViewNodeKind
 BugseePlugin.BugseeViewNodeKind.View = 4 -> BugseePlugin.BugseeViewNodeKind
 BugseePlugin.BugseeViewNodeKind.Window = 1 -> BugseePlugin.BugseeViewNodeKind
 BugseePlugin.IBugsee
+BugseePlugin.IBugsee.Appearance.get -> BugseePlugin.IBugseeAppearance!
 BugseePlugin.IBugsee.CaptureViewHierarchy() -> void
 BugseePlugin.IBugsee.IsSupported.get -> bool
+BugseePlugin.IBugsee.SetKeyboardVisibility(bool isVisible) -> void
 BugseePlugin.IBugsee.SetViewHierarchyProvider(BugseePlugin.IBugseeViewHierarchyProvider? provider) -> void
+BugseePlugin.IBugseeAppearance
+BugseePlugin.IBugseeAppearance.Feedback.get -> BugseePlugin.IBugseeFeedbackAppearance!
+BugseePlugin.IBugseeAppearance.Report.get -> BugseePlugin.IBugseeReportAppearance!
+BugseePlugin.IBugseeFeedbackAppearance
+BugseePlugin.IBugseeFeedbackAppearance.ActionBarButtonBackgroundClickedColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeFeedbackAppearance.ActionBarButtonBackgroundClickedColor.set -> void
+BugseePlugin.IBugseeFeedbackAppearance.ActionBarColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeFeedbackAppearance.ActionBarColor.set -> void
+BugseePlugin.IBugseeFeedbackAppearance.BackgroundColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeFeedbackAppearance.BackgroundColor.set -> void
+BugseePlugin.IBugseeFeedbackAppearance.BarsColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeFeedbackAppearance.BarsColor.set -> void
+BugseePlugin.IBugseeFeedbackAppearance.BottomDelimiterColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeFeedbackAppearance.BottomDelimiterColor.set -> void
+BugseePlugin.IBugseeFeedbackAppearance.CloseButtonColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeFeedbackAppearance.CloseButtonColor.set -> void
+BugseePlugin.IBugseeFeedbackAppearance.DateTextColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeFeedbackAppearance.DateTextColor.set -> void
+BugseePlugin.IBugseeFeedbackAppearance.EmailBackgroundColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeFeedbackAppearance.EmailBackgroundColor.set -> void
+BugseePlugin.IBugseeFeedbackAppearance.EmailContinueActiveColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeFeedbackAppearance.EmailContinueActiveColor.set -> void
+BugseePlugin.IBugseeFeedbackAppearance.EmailContinueClickedColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeFeedbackAppearance.EmailContinueClickedColor.set -> void
+BugseePlugin.IBugseeFeedbackAppearance.EmailContinueNotActiveColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeFeedbackAppearance.EmailContinueNotActiveColor.set -> void
+BugseePlugin.IBugseeFeedbackAppearance.EmailSkipBackgroundClickedColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeFeedbackAppearance.EmailSkipBackgroundClickedColor.set -> void
+BugseePlugin.IBugseeFeedbackAppearance.EmailSkipColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeFeedbackAppearance.EmailSkipColor.set -> void
+BugseePlugin.IBugseeFeedbackAppearance.EmailSkipTextColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeFeedbackAppearance.EmailSkipTextColor.set -> void
+BugseePlugin.IBugseeFeedbackAppearance.ErrorTextColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeFeedbackAppearance.ErrorTextColor.set -> void
+BugseePlugin.IBugseeFeedbackAppearance.FeedbackVersionChangedTextColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeFeedbackAppearance.FeedbackVersionChangedTextColor.set -> void
+BugseePlugin.IBugseeFeedbackAppearance.IncomingBubbleColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeFeedbackAppearance.IncomingBubbleColor.set -> void
+BugseePlugin.IBugseeFeedbackAppearance.IncomingTextColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeFeedbackAppearance.IncomingTextColor.set -> void
+BugseePlugin.IBugseeFeedbackAppearance.InputBackgroundColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeFeedbackAppearance.InputBackgroundColor.set -> void
+BugseePlugin.IBugseeFeedbackAppearance.InputTextColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeFeedbackAppearance.InputTextColor.set -> void
+BugseePlugin.IBugseeFeedbackAppearance.InputTextHintColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeFeedbackAppearance.InputTextHintColor.set -> void
+BugseePlugin.IBugseeFeedbackAppearance.LoadingBarBackgroundColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeFeedbackAppearance.LoadingBarBackgroundColor.set -> void
+BugseePlugin.IBugseeFeedbackAppearance.LoadingTextColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeFeedbackAppearance.LoadingTextColor.set -> void
+BugseePlugin.IBugseeFeedbackAppearance.NavigationBarColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeFeedbackAppearance.NavigationBarColor.set -> void
+BugseePlugin.IBugseeFeedbackAppearance.OutgoingBubbleColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeFeedbackAppearance.OutgoingBubbleColor.set -> void
+BugseePlugin.IBugseeFeedbackAppearance.OutgoingTextColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeFeedbackAppearance.OutgoingTextColor.set -> void
+BugseePlugin.IBugseeFeedbackAppearance.TitleTextColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeFeedbackAppearance.TitleTextColor.set -> void
+BugseePlugin.IBugseeFeedbackAppearance.VersionChangedBackgroundColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeFeedbackAppearance.VersionChangedBackgroundColor.set -> void
+BugseePlugin.IBugseeFeedbackAppearance.VersionChangedTextColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeFeedbackAppearance.VersionChangedTextColor.set -> void
+BugseePlugin.IBugseeReportAppearance
+BugseePlugin.IBugseeReportAppearance.ActionBarButtonBackgroundClickedColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeReportAppearance.ActionBarButtonBackgroundClickedColor.set -> void
+BugseePlugin.IBugseeReportAppearance.ActionBarColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeReportAppearance.ActionBarColor.set -> void
+BugseePlugin.IBugseeReportAppearance.ActionBarTextColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeReportAppearance.ActionBarTextColor.set -> void
+BugseePlugin.IBugseeReportAppearance.BackgroundColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeReportAppearance.BackgroundColor.set -> void
+BugseePlugin.IBugseeReportAppearance.CellBackgroundColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeReportAppearance.CellBackgroundColor.set -> void
+BugseePlugin.IBugseeReportAppearance.CloseButtonColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeReportAppearance.CloseButtonColor.set -> void
+BugseePlugin.IBugseeReportAppearance.DescriptionPlaceholder.get -> string?
+BugseePlugin.IBugseeReportAppearance.DescriptionPlaceholder.set -> void
+BugseePlugin.IBugseeReportAppearance.EditTextBackgroundColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeReportAppearance.EditTextBackgroundColor.set -> void
+BugseePlugin.IBugseeReportAppearance.EmailPlaceholder.get -> string?
+BugseePlugin.IBugseeReportAppearance.EmailPlaceholder.set -> void
+BugseePlugin.IBugseeReportAppearance.HintColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeReportAppearance.HintColor.set -> void
+BugseePlugin.IBugseeReportAppearance.LabelsPlaceholder.get -> string?
+BugseePlugin.IBugseeReportAppearance.LabelsPlaceholder.set -> void
+BugseePlugin.IBugseeReportAppearance.NavigationBarColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeReportAppearance.NavigationBarColor.set -> void
+BugseePlugin.IBugseeReportAppearance.PlaceholderColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeReportAppearance.PlaceholderColor.set -> void
+BugseePlugin.IBugseeReportAppearance.SendButtonColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeReportAppearance.SendButtonColor.set -> void
+BugseePlugin.IBugseeReportAppearance.SeverityLabelActiveColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeReportAppearance.SeverityLabelActiveColor.set -> void
+BugseePlugin.IBugseeReportAppearance.SummaryPlaceholder.get -> string?
+BugseePlugin.IBugseeReportAppearance.SummaryPlaceholder.set -> void
+BugseePlugin.IBugseeReportAppearance.TextColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeReportAppearance.TextColor.set -> void
+BugseePlugin.IBugseeReportAppearance.VersionColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeReportAppearance.VersionColor.set -> void
 BugseePlugin.IBugseeViewHierarchyProvider
 BugseePlugin.IBugseeViewHierarchyProvider.Framework.get -> string!
 BugseePlugin.IBugseeViewHierarchyProvider.FrameworkVersion.get -> string?
@@ -70,9 +171,11 @@ BugseePlugin.IBugseeViewNode.ZIndex.get -> int
 override BugseePlugin.BugseeColor.Equals(object? obj) -> bool
 override BugseePlugin.BugseeColor.GetHashCode() -> int
 override BugseePlugin.BugseeColor.ToString() -> string!
+static BugseePlugin.Bugsee.Appearance.get -> BugseePlugin.IBugseeAppearance!
 static BugseePlugin.Bugsee.CaptureViewHierarchy() -> void
 static BugseePlugin.Bugsee.GetInstance() -> BugseePlugin.IBugsee!
 static BugseePlugin.Bugsee.IsSupported.get -> bool
+static BugseePlugin.Bugsee.SetKeyboardVisibility(bool isVisible) -> void
 static BugseePlugin.Bugsee.SetViewHierarchyProvider(BugseePlugin.IBugseeViewHierarchyProvider? provider) -> void
 static BugseePlugin.BugseeColor.Empty.get -> BugseePlugin.BugseeColor
 static BugseePlugin.BugseeColor.FromArgb(byte a, byte r, byte g, byte b) -> BugseePlugin.BugseeColor
