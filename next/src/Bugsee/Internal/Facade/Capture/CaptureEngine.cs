@@ -124,10 +124,11 @@ namespace BugseePlugin.Internal.Facade.Capture
 
         private TimeSpan? DeadlineFor(FilterKind kind) => FilterDeadlinePolicy.For(kind, _holder?.Current?.Platform.Platform);
 
-        private void NativeLog(LogEvent line, bool isProtected, Action<LogEvent?> decide)
+        private void NativeLog(LogEvent line, bool isProtected, bool fromWrapper, Action<LogEvent?> decide)
         {
-            // The echo drop comes first and ahead of the user's filter (5.5.2); a protected line is kept (5.5.3).
-            if (_echo.Classify(line.Text, isProtected) == EchoVerdict.DropAsEcho)
+            // The echo drop comes first and ahead of the user's filter (5.5.2); a protected line is kept (5.5.3), and so is a
+            // wrapper-origin line: the forwarded copy must never spend the credit meant for the native echo.
+            if (!fromWrapper && _echo.Classify(line.Text, isProtected) == EchoVerdict.DropAsEcho)
             {
                 Answer(decide, null);
                 return;

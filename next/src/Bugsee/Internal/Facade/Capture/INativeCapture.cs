@@ -6,9 +6,11 @@ namespace BugseePlugin.Internal.Facade.Capture
     /// <summary>
     /// The native log filter as the SDK calls it: the line, whether the line is PROTECTED (a line the app wrote through
     /// the SDK's own log call, which an echo drop must never remove, workbook 5.5.3) and the decision callback.
+    /// <paramref name="fromWrapper"/> is true when the line is one the wrapper itself submitted through the channel (the SDK
+    /// runs its filter on those too); such a line is never an echo of the process output and is exempt from the echo drop.
     /// <paramref name="decide"/> with null drops the line. The adapter calls it exactly as the SDK asks and never blocks.
     /// </summary>
-    internal delegate void NativeLogFilter(LogEvent line, bool isProtected, Action<LogEvent?> decide);
+    internal delegate void NativeLogFilter(LogEvent line, bool isProtected, bool fromWrapper, Action<LogEvent?> decide);
 
     /// <summary>
     /// SEAM of the capture area (docs/facade/design-rules.md, "Seams"; phase (b) members are listed in docs/facade/capture.md).

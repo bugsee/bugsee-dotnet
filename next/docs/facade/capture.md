@@ -81,7 +81,7 @@ Android's `AndroidMessageHandler` is not OkHttp and is not captured natively. Ne
 ## Console and Trace capture (D7, D8)
 
 * `ConsoleCapture` tees `Out` and `Error` (`IConsoleSurface`, real or fake). Per completed line the order is **channel submit, echo note, write to the original writer**: the note is recorded synchronously before the line can reach
-  the original (and with it the process output a debug build captures natively), and submitting first keeps the forwarded copy from spending its own credit. The echo drop is installed before the tee starts (5.5.4).
+  the original (and with it the process output a debug build captures natively), and submitting first narrows the window in which the forwarded copy could meet the credit. The real protection is the `fromWrapper` flag: the native filter is told which lines the wrapper itself submitted and never echo-drops those, so the forwarded copy cannot spend the native echo's credit whenever the SDK filters it (a test pins this before and after launch, including a line buffered before launch). This order departs from the channel README (note before forward) on purpose: a forward the pre-submit filter drops must not leave a credit behind that would eat a genuine native line. The echo drop is installed before the tee starts (5.5.4).
   A write made by a user filter during a forward is not forwarded again (re-entrancy guard); a pending line without a newline is cut at 16 KiB; empty lines are written through but not recorded; StdOut is Info, StdErr is Error.
   `CaptureConsole(false)` restores the original writers and removes the echo drop if nothing else needs it.
 * `TraceCapture` adds and removes one `BugseeTraceListener` (`ITraceSurface`, real `Trace.Listeners` or fake). `Debug.WriteLine` reaches it in debug builds. No echo credit is recorded for trace output
@@ -99,7 +99,7 @@ twice (once from each); the provider's remarks say to use one.
 
 * `Internal/Facade/Capture/INativeCapture.cs` (seam), `NeutralCapture.cs` (plain net8.0), `Internal/Facade/Core/FacadeRuntime.Capture.cs` (composition root partial with `partial void CreateCaptureNative`),
   `tests/Bugsee.Tests/Facade/Capture/FakeNativeCapture.cs` (records installed filters, owns a real `ChannelHolder` over the existing `FakeChannel`).
-* Seam members: `Channel` (the process-wide `ChannelHolder` of the platform host), `MaxNetworkBodyBytes`, `SetLogFilter(NativeLogFilter?)` (line, isProtected, decide), `SetNetworkEventFilter`, `SetBreadcrumbFilter`.
+* Seam members: `Channel` (the process-wide `ChannelHolder` of the platform host), `MaxNetworkBodyBytes`, `SetLogFilter(NativeLogFilter?)` (line, isProtected, fromWrapper, decide), `SetNetworkEventFilter`, `SetBreadcrumbFilter`.
 * `Platforms/*/Facade/Capture/` is intentionally empty: until phase (b) writes `partial void CreateCaptureNative`, an Android or iOS build uses the neutral seam (captures nothing, installs nothing).
 
 ## What phase (b) needs from P1 (exact native members)
@@ -136,8 +136,7 @@ Probe: `tests/Bugsee.Consumer.Compile/Probe.Capture.cs` builds for net8.0, net8.
 ## Not verified (needs a device, a simulator or the bindings)
 
 * Everything native: the seam implementations do not exist yet; the filters, the echo drop and the console tee have never run against a real SDK.
-* Whether the SDK exempts channel submissions from its own native log filter (the composite's echo check): the ordering "submit, note, write" is built to give one line in debug and in release either way, but the exact interplay
-  (and the line's source, StdOut from the wrapper versus the native copy) needs the device scenario "one line, not two, in debug builds; one in release".
+* The console echo guarantee (one line in debug, one in release) rests on an assumption that needs the device scenario "one line, not two, in debug builds; one in release": the adapter must be able to tell the filter that a line came through the wrapper channel (`fromWrapper`), which means the SDK either filters channel lines synchronously with a recognisable origin or exempts them. If the adapter cannot tell, a forwarded line filtered after the echo note can be dropped as the echo, and in a release build (no native echo) the line is lost. The host tests prove the engine's side only; the native side is unverified.
 * The HttpClient double-capture question above, and Android's `AndroidMessageHandler` capture.
 * The previous SDK's exact numeric types for `IBugseeNetworkEvent` members, the `BugseeNetworkEventNoBodyReason` numeric values, and the Android and iOS network stage names beyond the four used.
 * The log filter's behavior of the iOS decision block after a late reply (the bridge sends null at 9 s; workbook 5.5.6 says the iOS decision has no deadline and a late reply still records, so on iOS this can drop a line the SDK would have kept; kept deliberately fail-closed, revisit with the device run).

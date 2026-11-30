@@ -77,7 +77,7 @@ internal sealed class FakeNativeCapture : INativeCapture
     {
         var decisions = new List<LogEvent?>();
         var filter = LogFilter ?? throw new InvalidOperationException("no log filter installed");
-        filter(line, isProtected, d => decisions.Add(d));
+        filter(line, isProtected, fromWrapper, d => decisions.Add(d));
         return decisions;
     }
 }
