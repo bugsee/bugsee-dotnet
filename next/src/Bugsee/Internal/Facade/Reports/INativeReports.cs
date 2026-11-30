@@ -77,7 +77,7 @@ namespace BugseePlugin.Internal.Facade.Reports
 
     /// <summary>
     /// The seam of the reports area (docs/facade/design-rules.md, "Seams"). Phase (a) ships it, the neutral implementation
-    /// and a fake; the Android and iOS implementations are phase (b), see docs/facade/reports.md for the native members.
+    /// and a fake; the Android and iOS implementations are phase (b), see docs/facade/p5-exceptions-reports.md for the native members.
     /// </summary>
     internal interface INativeReports
     {

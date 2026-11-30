@@ -15,7 +15,7 @@ namespace MyApp
             }
             catch (Exception e)
             {
-                _ = Bugsee.LogException(e);                      // old call site (was void): inside an async method it now needs a discard, see docs/facade/exceptions.md
+                _ = Bugsee.LogException(e);                      // old call site (was void): inside an async method it now needs a discard, see docs/facade/p5-exceptions-reports.md
                 bool filed = await Bugsee.LogException(e, "payments");
                 await Bugsee.LogUnhandledException(e);
                 _ = filed;

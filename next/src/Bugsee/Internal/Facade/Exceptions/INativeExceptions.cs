@@ -5,7 +5,7 @@ namespace BugseePlugin.Internal.Facade.Exceptions
     /// <summary>
     /// The seam of the exceptions area (docs/facade/design-rules.md, "Seams"): what the facade needs from the native SDK to
     /// record a managed exception, in managed types. Phase (a) ships this interface, the neutral implementation and a fake;
-    /// the Android and iOS implementations (phase b) are conversions only and are listed in docs/facade/exceptions.md.
+    /// the Android and iOS implementations (phase b) are conversions only and are listed in docs/facade/p5-exceptions-reports.md.
     /// </summary>
     internal interface INativeExceptions
     {

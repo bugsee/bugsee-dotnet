@@ -3,7 +3,7 @@ namespace BugseePlugin.Internal.Facade.Exceptions
     /// <summary>
     /// What crosses to the native SDK for one exception (plan F1): a carrier NAME (kept from the previous SDK so the
     /// backend route does not change) and a JSON document as the reason. The document never holds an exception message
-    /// or any user value (privacy rule); see docs/facade/exceptions.md for the schema.
+    /// or any user value (privacy rule); see docs/facade/p5-exceptions-reports.md for the schema.
     /// </summary>
     internal sealed class ManagedExceptionPayload
     {

@@ -17,9 +17,9 @@ consumer probes `tests/Bugsee.Consumer.Compile/Probe.{Exceptions,Reports}.cs`.
 | `[Flags] enum BugseeExceptionHandlers { None, AppDomain, UnobservedTask, Platform, Default, All }` | none | |
 | `ShowReport(string? summary = null, string? description = null, BugseeSeverityLevel? severity = null, IReadOnlyList<string>? labels = null)` | `string` defaults were `""` | `""` and `null` are the same. |
 | `Upload(string? summary = null, ...same...)`, `Upload(IBugseeExtendedReport)` | same | Plan G2 wrote `string summary`; kept optional so `Bugsee.Upload()` keeps compiling. |
-| `CreateReport(Action<IBugseeExtendedReport?>)`, `Task<IBugseeExtendedReport?> CreateReportAsync(TimeSpan? timeout = null, CancellationToken = default)` | handler was the delegate `BugseeExtendedReportCreationHandler` | The handler runs exactly once, with null on failure, before launch, without a native SDK, or after a 10 s deadline. See "Deviations". |
+| `CreateReport(BugseeExtendedReportCreationHandler)`, `Task<IBugseeExtendedReport?> CreateReportAsync(TimeSpan? timeout = null, CancellationToken = default)` | same delegate type (restored, plan G3) | The handler runs exactly once, with null on failure, before launch, without a native SDK, or after a 10 s deadline. See "Deviations". |
 | `SetReportHandler(IBugseeReportHandler?)` | none | One handler; the last call wins. |
-| `[Obsolete] SetAttachmentsHandler(Func<IBugseeReport, IList<IBugseeAttachment>>?)` | delegate `BugseeAttachmentsHandler` | Adapter: after creation it adds the returned attachments through the proxy (limits apply). |
+| `[Obsolete] SetAttachmentsHandler(BugseeAttachmentsHandler?)` | same delegate type (restored, plan G4) | Adapter: after creation it adds the returned attachments through the proxy (limits apply). |
 | `IBugseeReportHandler { ValueTask OnBeforeReportCreatedAsync(proxy, ct); ValueTask OnAfterReportCreatedAsync(proxy, ct) }` | none | Plan spelled them without `Async`; the design-rule test requires the suffix. |
 | `IBugseeReportProxy`: `Id, Type, Severity?, Summary, Description, UserIdentifier, Labels{get;set}, Attributes, AddAttachment(path,name,mime?,move), AddAttachment(bytes,name[,mime]), ClearAttachments()` | `IBugseeReport` (Severity, Type) kept for the old adapter | Bytes overload is split in two because RS0026 forbids two overloads with optional parameters. |
 | `IBugseeExtendedReport`, `IBugseeAttachment`, `BugseeAttachment`, `IBugseeReport` | same | Verbatim names and members. |
@@ -47,8 +47,8 @@ consumer probes `tests/Bugsee.Consumer.Compile/Probe.{Exceptions,Reports}.cs`.
   The platform glue (`AndroidReportHandlerGlue`, `IosReportHandlerRouter`) repeats the policy decision on its side by design.
 * **Hooks.** `AppDomain.UnhandledException`: record as unhandled (crash), then, when `isTerminating`, call libc `abort()` once
   (`IProcessTerminator`) because CoreCLR restores the startup-time SIGABRT handler before it aborts, so a reporter that started later
-  never sees the signal (dotnet/runtime#137726; Mono's host aborts anyway). Order is record, then abort; the abort still happens
-  if the SDK is not running, the record failed or the exception object is not an `Exception`. `Platform` hook: record only,
+  never sees the signal (dotnet/runtime#137726; Mono's host aborts anyway). Order is record, then abort. There is no abort when the SDK is not running, when state is unreadable, or when the object is not an `Exception`
+  (nothing was recorded); a record that was attempted but failed still aborts. `Platform` hook: record only,
   never abort. `UnobservedTask`: error report with the `AggregateException`, the task is not marked observed. One incident, one
   report: an `IncidentRegistry` keeps exceptions weakly by identity and kind (handled / unhandled); automatic hooks skip an
   exception already reported as that kind (by another hook or by the app's own `LogException` / `LogUnhandledException`).
@@ -64,7 +64,7 @@ stamp, 8 hex digits; read from the module file with `PEReader`, null when the mo
 + `method_token` + `il_offset`. `signature` is SHA-256 over type name and `mvid-token-trace` per frame; with an inner exception
 it is hashed with the inner signature; an aggregate hashes its inner signatures.
 
-`reason` is the exception's `Message` per plan F1, as in the old serializer, for every node of the chain; it is read in one audited file (`ReportReason.cs`; the scanner exemption is a request to G0, see `p5-requests.md`, and P5 does not edit the G0-owned scanner) and never reaches a log or an SDK exception. Differences from the old serializer, for the privacy rule: no
+`reason` is the exception's `Message` per plan F1, as in the old serializer, for every node of the chain; it is read in one audited file (`ReportReason.cs`; the rule R1 exemption for that one path is G0-owned scanner code and is NOT in this branch: it is a G0 follow-up, see `p5-requests.md` item 4; until it lands `RawMessageScannerTests.LibrarySourceTreeHasNoRawMessageUse` fails at `ReportReason.cs` R1) and never reaches a log or an SDK exception. Differences from the old serializer, for the privacy rule: no
 `Exception.Data` (`user_info`), no `original_stack_trace` text, no Ben.Demystifier alternative frames. Depth is capped at 16 and
 the document at 64 exceptions, frames at 256. A hidden flag marks leading frames of the library's own assembly.
 
@@ -100,9 +100,9 @@ implementing `CreateExceptionsNative` / `CreateReportsNative`; the exception sea
 ## Deviations from the plan, and why
 
 * The public delegates `BugseeAttachmentsHandler` and `BugseeExtendedReportCreationHandler` are kept (plan G3, G4): `Public/Reports/ReportDelegates.cs`,
-  `Bugsee.CreateReport`, `Bugsee.SetAttachmentsHandler` and the `IBugsee` mirrors take them. To allow that, `PublicDocumentationTests` (`PublicDocumentation.Missing`) and
-  `DesignRules.Nullability` now skip the compiler-generated members of a delegate (constructor, `BeginInvoke`, `EndInvoke`; documentation: the `T:` entry is the contract;
-  nullability: `Invoke` is still checked). `LegacyDelegateTests` pins the names and signatures. This edits G0-owned guard code: G0 to confirm.
+  `Bugsee.CreateReport`, `Bugsee.SetAttachmentsHandler` and the `IBugsee` mirrors take them. To allow that, `PublicDocumentationTests` and
+  `DesignRules.Nullability` must skip the compiler-generated members of a delegate (constructor, `BeginInvoke`, `EndInvoke`; documentation: the `T:` entry is the contract;
+  nullability: `Invoke` is still checked). That guard code is G0-owned (`tests/Bugsee.ApiSurface.Tests/**`), so it is NOT in this branch: the tested change sits on branch `next-gen-facade-g0-p5-guards` (based on `next-gen-facade-g0`) for G0 to merge, see `p5-requests.md` items 3 and 4. Until it lands, `EveryPublicTypeAndMemberIsDocumented` and the nullability guard fail on the two delegates and `LibrarySourceTreeHasNoRawMessageUse` fails on `ReportReason.cs`.
 * The AppDomain hook aborts the process only when the SDK was running and a record was attempted (an abort with nothing recorded gains nothing, and on Android it
   skips the rest of the Java uncaught-exception chain: platform default handler, other crash reporters). Not running, unreadable state, or a non-exception object: no abort.
 * `OnBeforeReportCreatedAsync` / `OnAfterReportCreatedAsync` carry the `Async` suffix (design rule).
@@ -111,8 +111,7 @@ implementing `CreateExceptionsNative` / `CreateReportsNative`; the exception sea
 
 ## Test evidence
 
-Red/green commit pairs in `git log` (`red:` then `green:`), 4 slices: payload, `LogException` family, hooks, requests, proxy and handler. `dotnet test tests/Bugsee.Tests`: 836 passed (all green; the earlier "known failing" `RawMessageScannerTests.LibrarySourceTreeHasNoRawMessageUse` is fixed by the `ReportReason.cs` scanner exemption below);
-`tests/Bugsee.ApiSurface.Tests`: 145 passed; consumer probes build for net8.0, android, ios; Release solution build with 0 warnings.
+Red/green commit pairs in `git log` (`red:` then `green:`), 4 slices: payload, `LogException` family, hooks, requests, proxy and handler. `dotnet test tests/Bugsee.Tests` was green with the G0 guard edits applied; without them (this branch alone) the known failures above remain until G0 merges the follow-up; consumer probes build for net8.0, android, ios; Release solution build with 0 warnings.
 Mutation checks (each applied to the source, the module tests run, the mutant must fail; every mutant listed here failed a test): no running check (exceptions, reports);
 payload reason from `ToString()`; deadline ignored (exceptions, create); native throw not faulted (survived once, test strengthened); no abort; abort before record;
 no dedupe for hooks; abort more than once; platform hook aborts; uninstall does not detach; install replaces; assert reason dropped; severity unchecked; blank labels accepted;
