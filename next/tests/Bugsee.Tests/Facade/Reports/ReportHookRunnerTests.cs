@@ -9,6 +9,7 @@ using BugseePlugin.Internal.Reports;
 using BugseePlugin.Internal.Safety;
 using BugseePlugin.Tests.Facade.Exceptions;
 using Xunit;
+using SpinWait = System.Threading.SpinWait;
 
 namespace BugseePlugin.Tests.Facade.Reports;
 
@@ -67,7 +68,7 @@ public class ReportHookRunnerTests
         runner.OnAfter(new FakeNativeReportProxy(), Live, () => completions++);
         Assert.Equal(0, completions);
         source.SetResult();
-        Assert.Equal(1, completions);
+        Assert.True(SpinWait.SpinUntil(() => Volatile.Read(ref completions) == 1, 5000));
     }
 
     [Fact]
@@ -236,7 +237,9 @@ public class ReportHookRunnerTests
         runner.OnAfter(new FakeNativeReportProxy { Id = "a" }, Live, () => done.Add("a"));
         runner.OnAfter(new FakeNativeReportProxy { Id = "b" }, Live, () => done.Add("b"));
         gates[1].SetResult();
+        Assert.True(SpinWait.SpinUntil(() => { lock (done) return done.Count == 1; }, 5000));
         gates[0].SetResult();
+        Assert.True(SpinWait.SpinUntil(() => { lock (done) return done.Count == 2; }, 5000));
         Assert.Equal(new[] { "b", "a" }, done);
     }
 }

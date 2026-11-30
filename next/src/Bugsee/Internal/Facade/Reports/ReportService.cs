@@ -34,9 +34,11 @@ namespace BugseePlugin.Internal.Facade.Reports
         /// <summary>Runs the app's report handler for the native hooks.</summary>
         public ReportHookRunner Runner { get; }
 
-        /// <summary>SKELETON (red).</summary>
+        /// <summary>Stores the app's handler and (de)registers the sink with the seam; the last handler wins.</summary>
         public void SetHandler(IBugseeReportHandler? handler)
         {
+            Runner.Handler = handler;
+            _native.SetHookSink(handler == null ? null : Runner);
         }
 
         public bool Show(ReportRequest request) => _native.ShowReportDialog(request);
