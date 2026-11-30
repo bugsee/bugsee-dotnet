@@ -206,6 +206,12 @@ namespace Bugsee.Internal.Channel
             }
 
             var lastKind = -1;
+            int budget;
+            lock (_gate)
+            {
+                budget = 0;
+                for (var i = 0; i < KindCount; i++) budget += _queues[i].Count;
+            }
             while (true)
             {
                 Action<IWrapperChannel>? next = null;
@@ -215,7 +221,7 @@ namespace Bugsee.Internal.Channel
                 {
                     if (lastKind >= 0) _backlogInFlight[lastKind] = false;
                     lastKind = -1;
-                    if (Volatile.Read(ref _registering) == 0)
+                    if (budget > 0 && Volatile.Read(ref _registering) == 0)
                     {
                         channel = Volatile.Read(ref _channel);
                         if (channel != null)
@@ -226,6 +232,7 @@ namespace Bugsee.Internal.Channel
                                 {
                                     next = _queues[i].Dequeue();
                                     nextKind = i;
+                                    budget--;
                                     _backlogInFlight[i] = true;
                                 }
                             }

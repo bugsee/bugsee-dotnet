@@ -38,9 +38,19 @@ namespace Bugsee.Internal.Channel
             => (item, decide) =>
             {
                 var task = filter(item);
+                if (task == null) { decide(null); return; }
                 task.ContinueWith(
-                    t => decide(t.Status == TaskStatus.RanToCompletion ? t.Result : null),
-                    TaskContinuationOptions.ExecuteSynchronously);
+                    t =>
+                    {
+                        // Observe the fault so it never reaches TaskScheduler.UnobservedTaskException (1.6, 5.4.2).
+                        T? result = null;
+                        if (t.IsFaulted) { _ = t.Exception; }
+                        else if (t.Status == TaskStatus.RanToCompletion) { result = t.Result; }
+                        try { decide(result); } catch (Exception) { }
+                    },
+                    CancellationToken.None,
+                    TaskContinuationOptions.ExecuteSynchronously,
+                    TaskScheduler.Default);
             };
     }
 

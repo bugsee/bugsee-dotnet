@@ -82,6 +82,25 @@ public class ChannelHolderTests
     }
 
     [Fact]
+    public void DrainerPassIsBoundedUnderASustainedProducerFlood()
+    {
+        var h = new ChannelHolder();
+        for (var i = 0; i < 3; i++) Put(h, "b" + i);
+        var sends = 0;
+        var ch = new FakeChannel();
+        ch.OnCall = _ =>
+        {
+            // a producer that outpaces the drain: every send is answered by a new submission
+            if (Interlocked.Increment(ref sends) < 10000) Put(h, "flood");
+        };
+        h.OnChannelAvailable(ch);
+        var drainer = Task.Run(() => h.SetStatus(SdkStatus.Launched));
+        Assert.True(Blocking.Within(drainer, 5000), "the drainer must return");
+        Assert.Equal(3, Volatile.Read(ref sends));
+        Assert.Equal(3, h.BufferedCount(SubmissionKind.Log));
+    }
+
+    [Fact]
     public void OnChannelAvailableTakesNoLockSoNativeRegistrationCannotDeadlock()
     {
         var h = new ChannelHolder();

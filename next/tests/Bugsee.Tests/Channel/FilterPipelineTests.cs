@@ -200,6 +200,53 @@ public class FilterPipelineTests
         Assert.Equal(2, o.Count(x => x == FilterOutcome.DroppedByFilter));
     }
 
+    private static async Task<List<string>> RunUnobserved(Func<Task> body)
+    {
+        var seen = new List<string>();
+        EventHandler<UnobservedTaskExceptionEventArgs> h = (_, e) => { lock (seen) seen.Add(e.Exception.ToString()); };
+        TaskScheduler.UnobservedTaskException += h;
+        try
+        {
+            await body();
+            for (var i = 0; i < 3; i++)
+            {
+                GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
+                await Task.Delay(20);
+            }
+        }
+        finally { TaskScheduler.UnobservedTaskException -= h; }
+        lock (seen) return seen.ToList();
+    }
+
+    [Fact]
+    public async Task FaultingAsyncFilterIsObservedAndLeaksNothingToUnobservedTaskException()
+    {
+        var seen = await RunUnobserved(async () =>
+        {
+            var (p, t, o, d) = Make();
+            p.Run(new Item(), ManagedFilters.FromTask<Item>(async i => { await Task.Yield(); throw new InvalidOperationException("user-secret-xyz"); }), d.Add, TimeSpan.FromSeconds(9));
+            // and one that faults only after its deadline fired
+            var tcs = new TaskCompletionSource<Item?>();
+            p.Run(new Item(), ManagedFilters.FromTask<Item>(i => tcs.Task), d.Add, TimeSpan.FromSeconds(9));
+            t.Advance(TimeSpan.FromSeconds(11));
+            tcs.SetException(new InvalidOperationException("user-secret-xyz"));
+            await Task.Delay(100);
+            Assert.Empty(d);
+        });
+        Assert.DoesNotContain(seen, x => x.Contains("user-secret-xyz"));
+        Assert.Empty(seen);
+    }
+
+    [Fact]
+    public async Task NullTaskFromFilterDrops()
+    {
+        var (p, _, o, d) = Make();
+        p.Run(new Item(), ManagedFilters.FromTask<Item>(i => null!), d.Add, TimeSpan.FromSeconds(9));
+        await Task.Delay(20);
+        Assert.Empty(d);
+        Assert.Contains(FilterOutcome.DroppedByFilter, o);
+    }
+
     [Fact]
     public void ThrowingObserverCannotBreakSubmission()
     {
