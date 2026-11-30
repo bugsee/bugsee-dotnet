@@ -11,6 +11,8 @@ namespace BugseePlugin.ApiSurface.Tests.Fixtures
         public string Name(string input) => input;
     }
 
+    public delegate string BadDelegate(string input);
+
     public class BadAsync
     {
         public Task Flush() => Task.CompletedTask;
@@ -36,6 +38,8 @@ namespace BugseePlugin.ApiSurface.Tests.Fixtures
     }
 
 #nullable enable
+    public delegate string GoodDelegate(string? input);
+
     public class GoodSurface
     {
         public string Name(string? input) => input ?? string.Empty;

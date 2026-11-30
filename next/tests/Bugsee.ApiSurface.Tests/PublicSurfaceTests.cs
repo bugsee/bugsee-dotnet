@@ -56,6 +56,36 @@ public class PublicSurfaceTests
     }
 }
 
+/// <summary>Plan G3/G4: the old public delegate types stay, so customer fields and variables declared with them still compile.</summary>
+public class LegacyDelegateTests
+{
+    [Theory]
+    [InlineData("BugseePlugin.BugseeAttachmentsHandler", "System.Collections.Generic.IList`1", "BugseePlugin.IBugseeReport")]
+    [InlineData("BugseePlugin.BugseeExtendedReportCreationHandler", "System.Void", "BugseePlugin.IBugseeExtendedReport")]
+    public void TheOldDelegateTypeIsPublicWithItsOldSignature(string name, string returns, string parameter)
+    {
+        foreach (var tfm in ShippedPackages.Library.Tfms)
+        {
+            using var asm = ShippedPackages.Library.Open(tfm);
+            var type = asm.Assembly.GetType(name);
+            Assert.True(type != null && type.IsPublic, $"{name} is missing or not public on {tfm}");
+            Assert.Equal("System.MulticastDelegate", type!.BaseType!.FullName);
+            var invoke = type.GetMethod("Invoke")!;
+            Assert.StartsWith(returns, invoke.ReturnType.FullName);
+            Assert.Equal(parameter, Assert.Single(invoke.GetParameters()).ParameterType.FullName);
+        }
+    }
+
+    [Fact]
+    public void TheStaticApiTakesTheOldDelegateTypes()
+    {
+        using var asm = ShippedPackages.Library.Open(ShippedPackages.Library.Tfms.First());
+        var bugsee = asm.Assembly.GetType("BugseePlugin.Bugsee")!;
+        Assert.Equal("BugseePlugin.BugseeExtendedReportCreationHandler", bugsee.GetMethod("CreateReport")!.GetParameters()[0].ParameterType.FullName);
+        Assert.Equal("BugseePlugin.BugseeAttachmentsHandler", bugsee.GetMethod("SetAttachmentsHandler")!.GetParameters()[0].ParameterType.FullName);
+    }
+}
+
 /// <summary>Every package of the solution is built, named after its project, and keeps off the shadowing namespace.</summary>
 public class PackageShellTests
 {
