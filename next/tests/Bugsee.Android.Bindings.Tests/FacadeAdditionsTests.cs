@@ -74,4 +74,42 @@ public class FacadeAdditionsTests
         }
         Assert.Contains("com.bugsee.library.contracts.options.OptionsContainer", doc);
     }
+
+    // ---- group 1: the managed-exception carrier (P5 F1)
+
+    private static string CarrierSource() =>
+        File.ReadAllText(Path.Combine(Paths.JavaDir, "com", "bugsee", "library", "DotnetManagedException.java"));
+
+    [Fact]
+    public void TheCarrierIsAThrowableKeepingTheOldSdksNameAndPackage()
+    {
+        var src = CarrierSource();
+        Assert.Contains("package com.bugsee.library;", src);
+        Assert.Matches(@"public final class DotnetManagedException extends (Throwable|Exception|RuntimeException)", src);
+        Assert.Matches(@"public DotnetManagedException\(String reason\)", src);
+    }
+
+    [Fact]
+    public void TheCarrierIsBoundWithItsStringConstructor()
+    {
+        var type = TypeOrNull("com.bugsee.library", "DotnetManagedException");
+        Assert.NotNull(type);
+        var ctor = Assert.Single(type!.Elements("constructor"));
+        Assert.Equal(new[] { "java.lang.String" }, ctor.Elements("parameter").Select(p => (string)p.Attribute("type")!).ToArray());
+        Assert.Contains((string)type.Attribute("extends")!, new[] { "java.lang.Throwable", "java.lang.Exception", "java.lang.RuntimeException" });
+        Assert.True(BuildProducts.NestedZipHasEntry(BuildProducts.WrapperAar(), "classes.jar", "com/bugsee/library/DotnetManagedException.class"));
+    }
+
+    [Fact]
+    public void TheCarrierNeverLogsOrFormatsTheReason()
+    {
+        var src = CarrierSource();
+        Assert.DoesNotMatch(@"Log\.|System\.(out|err)|printStackTrace|getMessage|toString\s*\(", src);
+    }
+
+    [Fact]
+    public void TheCarrierIsDocumented()
+    {
+        Assert.Contains("com.bugsee.library.DotnetManagedException", File.ReadAllText(Paths.SurfaceDoc));
+    }
 }
