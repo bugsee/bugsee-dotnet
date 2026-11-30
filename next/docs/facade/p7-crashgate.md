@@ -134,15 +134,16 @@ All in `namespace BugseePlugin.Internal.Crash`, under `src/Bugsee/Internal/Crash
 
 ```csharp
 // 1. When P2 assembles the launch options (before the native launch):
-CrashGatePlan plan = CrashGateHook.Resolve(
+CrashGateResolution resolution = CrashGateHook.Resolve(
     int requestedStrategy,          // (int)options.CrashHandlerStrategy: Default=0 ChainAtStart=1 Preload=2 Auto=3
     CrashGatePlatform platform,     // Android | Apple
     int apiLevel,                   // Android SdkInt, 0 on Apple
     CrashSignals? explicitMask);    // the embedder's mask, or null = use the policy default
-// plan.EffectiveMask  -> pass as capture.crash-signals (policy default unless explicitMask was given)
+// resolution.EffectiveMask -> pass as capture.crash-signals (policy default unless explicitMask was given)
+// resolution.Plan          -> Active, Reason, GatedSignals, BlockMode (all documented in section 5)
 
 // 2. Immediately BEFORE the native SDK launches:
-CrashGateController controller = CrashGateController.Create(plan);     // uses the P/Invoke seam
+CrashGateController controller = CrashGateController.Create(resolution.Plan);     // uses the P/Invoke seam
 controller.BeforeLaunch();           // bgcg_snapshot; never throws
 // 3. Immediately AFTER the native launch call returned:
 controller.AfterLaunch();            // bgcg_install; never throws; controller.Installed tells the result
