@@ -1,0 +1,53 @@
+using System;
+
+namespace BugseePlugin
+{
+    public partial interface IBugsee
+    {
+        /// <summary>See <see cref="Bugsee.SetLogFilter(BugseeLogEventFilterHandler?)"/>.</summary>
+        void SetLogFilter(BugseeLogEventFilterHandler? handler);
+
+        /// <summary>See <see cref="Bugsee.SetLogFilter(Func{BugseeLogEvent, BugseeLogEvent?}?)"/>.</summary>
+        void SetLogFilter(Func<BugseeLogEvent, BugseeLogEvent?>? filter);
+
+        /// <summary>See <see cref="Bugsee.ClearLogFilter"/>.</summary>
+        void ClearLogFilter();
+
+        /// <summary>See <see cref="Bugsee.SetNetworkEventFilter(BugseeNetworkEventFilterHandler?)"/>.</summary>
+        void SetNetworkEventFilter(BugseeNetworkEventFilterHandler? handler);
+
+        /// <summary>See <see cref="Bugsee.SetNetworkEventFilter(Func{BugseeNetworkEvent, BugseeNetworkEvent?}?)"/>.</summary>
+        void SetNetworkEventFilter(Func<BugseeNetworkEvent, BugseeNetworkEvent?>? filter);
+
+        /// <summary>See <see cref="Bugsee.ClearNetworkEventFilter"/>.</summary>
+        void ClearNetworkEventFilter();
+
+        /// <summary>See <see cref="Bugsee.AddLogEntry"/>.</summary>
+        bool AddLogEntry(string? tag, string? message, BugseeLogLevel level = BugseeLogLevel.Debug);
+
+        /// <summary>See <see cref="Bugsee.AddNetworkEvent"/>.</summary>
+        bool AddNetworkEvent(BugseeNetworkEvent? networkEvent);
+    }
+}
+
+namespace BugseePlugin.Internal.Facade.Core
+{
+    internal sealed partial class BugseeInstance
+    {
+        public void SetLogFilter(BugseeLogEventFilterHandler? handler) => Bugsee.SetLogFilter(handler);
+
+        public void SetLogFilter(Func<BugseeLogEvent, BugseeLogEvent?>? filter) => Bugsee.SetLogFilter(filter);
+
+        public void ClearLogFilter() => Bugsee.ClearLogFilter();
+
+        public void SetNetworkEventFilter(BugseeNetworkEventFilterHandler? handler) => Bugsee.SetNetworkEventFilter(handler);
+
+        public void SetNetworkEventFilter(Func<BugseeNetworkEvent, BugseeNetworkEvent?>? filter) => Bugsee.SetNetworkEventFilter(filter);
+
+        public void ClearNetworkEventFilter() => Bugsee.ClearNetworkEventFilter();
+
+        public bool AddLogEntry(string? tag, string? message, BugseeLogLevel level = BugseeLogLevel.Debug) => Bugsee.AddLogEntry(tag, message, level);
+
+        public bool AddNetworkEvent(BugseeNetworkEvent? networkEvent) => Bugsee.AddNetworkEvent(networkEvent);
+    }
+}
