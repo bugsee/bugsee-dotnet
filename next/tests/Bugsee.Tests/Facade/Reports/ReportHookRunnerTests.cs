@@ -242,4 +242,23 @@ public class ReportHookRunnerTests
         Assert.True(SpinWait.SpinUntil(() => { lock (done) return done.Count == 2; }, 5000));
         Assert.Equal(new[] { "b", "a" }, done);
     }
+
+    [Fact]
+    public void AThrowingCancellationCallbackStillCompletesTheNativeHookOnce()
+    {
+        var source = new TaskCompletionSource();
+        var handler = new Handler
+        {
+            OnAfter = (_, t) =>
+            {
+                t.Register(() => throw new InvalidOperationException("app callback"));
+                return new ValueTask(source.Task);
+            },
+        };
+        var (runner, scheduler) = Make(handler);
+        var completions = 0;
+        runner.OnAfter(new FakeNativeReportProxy(), Live, () => completions++);
+        scheduler.FireAll();
+        Assert.Equal(1, completions);
+    }
 }

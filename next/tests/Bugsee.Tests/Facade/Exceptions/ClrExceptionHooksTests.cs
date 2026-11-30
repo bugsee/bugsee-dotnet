@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using BugseePlugin.Internal.Facade.Exceptions;
 using Xunit;
@@ -89,5 +90,38 @@ public class ClrExceptionHooksTests
     public void TheLibcTerminatorIsTheProcessTerminatorOfThePlatforms()
     {
         Assert.IsAssignableFrom<IProcessTerminator>(new LibcProcessTerminator());
+    }
+
+    private static int Subscribed(object owner)
+    {
+        var field = typeof(TaskScheduler).GetFields(System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)
+            .Single(f => f.FieldType == typeof(EventHandler<UnobservedTaskExceptionEventArgs>));
+        var current = (Delegate?)field.GetValue(null);
+        return current == null ? 0 : current.GetInvocationList().Count(d => ReferenceEquals(d.Target, owner));
+    }
+
+    [Fact]
+    public void ConcurrentAttachesLeaveNoHookBehindAfterDetach()
+    {
+        for (var round = 0; round < 200; round++)
+        {
+            var hooks = new ClrExceptionHooks();
+            var sink = new RecordingSink();
+            using var barrier = new System.Threading.Barrier(4);
+            var threads = Enumerable.Range(0, 4).Select(_ => new System.Threading.Thread(() =>
+            {
+                barrier.SignalAndWait();
+                hooks.Attach(sink, BugseeExceptionHandlers.UnobservedTask);
+            })).ToList();
+            threads.ForEach(t => t.Start());
+            threads.ForEach(t => t.Join());
+            hooks.Detach();
+            var left = Subscribed(hooks);
+            if (left != 0)
+            {
+                hooks.Detach();
+            }
+            Assert.Equal(0, left);
+        }
     }
 }
