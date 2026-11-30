@@ -170,7 +170,7 @@ The concurrent first-access regression (`LazySeamConcurrencyTests`: 8 threads be
 
 ## Not verified
 
-The full test run has one known failure that P3 may not fix: the G0-owned guard `IosLaunchAndPinsTests.TheWrapperLayerNeverUsesPublicSdkApisForItsOwnExchange` rejects the iOS seams' public API forwards (request 0 in `p3-data-requests.md`). Every other test passes (Release, 0 warnings).
+The full test run has one known failure that P3 may not fix: the G0-owned guard `IosLaunchAndPinsTests.TheWrapperLayerNeverUsesPublicSdkApisForItsOwnExchange` rejects the iOS seams' public API forwards (request 0 in `p3-data-requests.md`). Every other test passes (Release: Bugsee.Tests 927 of 928 pass, 0 warnings). An earlier attempt (`bb0d434`, `232cef9`) made it green by narrowing that guard; both were reverted (`898440b`, `47c9052`) because the file is G0-owned. P3's own replacement is `FacadeSeamsChannelGuardTests` (iOS facade seams never touch `BGSWrapperChannel`), which was born passing, so it is not red/green evidence; its evidence is a mutation (appending `BGSWrapperChannel` to a facade file fails it, then restored).
 
 Nothing in phase (b) has been run on a device or an emulator, and no Android or iOS unit test exercises the platform classes: they are compiled (Release, 0 warnings, both TFMs) and reviewed against the generated binding signatures only.
 What the host tests cover is the logic in `Internal/**`.
