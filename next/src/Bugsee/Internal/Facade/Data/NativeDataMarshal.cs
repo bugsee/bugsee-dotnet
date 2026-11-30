@@ -57,9 +57,39 @@ namespace BugseePlugin.Internal.Facade.Data
         /// </summary>
         public const int DefaultNotifySeverity = 2;
 
-        public const string CustomerBreadcrumbType = "";
+        /// <summary>
+        /// The <c>type</c> field of a breadcrumb the app added. The seam carries none, so every customer breadcrumb is "manual"
+        /// (an assumption about the SDK's own vocabulary, listed as unverified in docs/facade/p3-data.md).
+        /// </summary>
+        public const string CustomerBreadcrumbType = "manual";
 
-        public static NativeNumberKind NumberKindForObjCType(string? code) => NativeNumberKind.Unknown;
+        /// <summary>
+        /// How to read an <c>NSNumber</c> back, from its <c>objCType</c> code (an NSNumber made from a bool reports "c" or "B"):
+        /// booleans first, then integers, then floating point; anything else is unknown.
+        /// </summary>
+        public static NativeNumberKind NumberKindForObjCType(string? code)
+        {
+            switch (code)
+            {
+                case "c":
+                case "B":
+                    return NativeNumberKind.Boolean;
+                case "s":
+                case "i":
+                case "l":
+                case "q":
+                case "S":
+                case "I":
+                case "L":
+                case "Q":
+                    return NativeNumberKind.Integer;
+                case "f":
+                case "d":
+                    return NativeNumberKind.Floating;
+                default:
+                    return NativeNumberKind.Unknown;
+            }
+        }
 
         /// <summary>A validated leaf or container as string, bool, long, double, a dictionary or a list; anything else becomes null.</summary>
         public static object? Normalize(object? value)
