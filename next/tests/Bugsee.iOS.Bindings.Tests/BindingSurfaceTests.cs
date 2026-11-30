@@ -125,7 +125,12 @@ public class BindingSurfaceTests
                 var parts = Regex.Matches(d.Groups[2].Value, @"(\w+)\s*:\s*\(").Select(x => x.Groups[1].Value + ":").ToList();
                 declared.Add(parts.Count > 0 ? string.Concat(parts) : d.Groups[2].Value.Trim().Split(' ')[0]);
             }
-            foreach (Match p in Regex.Matches(m.Value, @"@property\(class[^)]*\)[^;]*?(\w+);")) declared.Add(p.Groups[1].Value);
+            foreach (Match p in Regex.Matches(m.Value, @"@property\((?<attrs>class[^)]*)\)[^;]*?(?<name>\w+);"))
+            {
+                var name = p.Groups["name"].Value;
+                declared.Add(name);
+                if (!p.Groups["attrs"].Value.Contains("readonly")) declared.Add("set" + char.ToUpperInvariant(name[0]) + name.Substring(1) + ":");
+            }
 
             var ours = ApiModel.Selectors(ApiModel.Types().Single(t => t.ObjcName == objc));
             var union = ours.Class.Concat(ours.Instance).ToHashSet();

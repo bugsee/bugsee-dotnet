@@ -15,6 +15,17 @@
         "BGSLogEventSourceWebView": 5
       }
     },
+    "BGSSpanStatus": {
+      "underlying": "NSInteger",
+      "values": {
+        "BGSSpanStatusCancelled": 3,
+        "BGSSpanStatusDeadlineExceeded": 4,
+        "BGSSpanStatusError": 1,
+        "BGSSpanStatusOK": 0,
+        "BGSSpanStatusTimeout": 2,
+        "BGSSpanStatusUnknown": 5
+      }
+    },
     "BugseeCrashSignals": {
       "underlying": "NSUInteger",
       "values": {
@@ -60,6 +71,8 @@
     }
   },
   "headers": {
+    "BGSSpan.h": "325c94f1e77d6bdd402fc185c234010fe0ea7286f96854e9d8667719db475522",
+    "BGSTransaction.h": "1124f596876b823c5b7841ba42d5b92f1617f8591f1a31bf57e12fbd7b65bc3b",
     "Bugsee.h": "0b6a72688d8e964697959ef963e2f8dad25391139f6db3d95d4e924eed0f0d68",
     "BugseeAttachment.h": "3b63f32eb8865628bf81c0be6d91f6325e7f6c70b9756a10c15ad4339e31f3ee",
     "BugseeConstants.h": "216f0f761c50985a6157a21b663d263ddf8a0c83bf00a5356b40a3ec29e73205",
@@ -69,7 +82,8 @@
     "BugseeLogger.h": "acc6ea9e11639aa8a0741949454c05d2ac44e0bb29bf3fa2915e5164ecec2616",
     "BugseeNetworkEvent.h": "4665398a8af2f635bd3d57cb76982530a9e382adba77a692c842b268bfe4ec21",
     "BugseeOptions.h": "0f27c373d21ddfae98b75bbac195f0a03d1519d7ca45ea2f28da0a64fab78472",
-    "BugseeSPI.h": "c0d1ca66a78d32e1157dea0d148a29c1ed87b393376aa6b688d09e9b93f26dcc"
+    "BugseeSPI.h": "c0d1ca66a78d32e1157dea0d148a29c1ed87b393376aa6b688d09e9b93f26dcc",
+    "BugseeTheme.h": "3df928761d29fed585b83d43bdd9e0bdc1059375f1732cb97bcb17314c6f4b63"
   },
   "lifecycleEventPrefix": "com.bugsee.lifecycle.",
   "lifecycleEvents": {
@@ -328,6 +342,48 @@
         "updateFromReport:completion:"
       ]
     },
+    "BGSSpan": {
+      "class": [],
+      "instance": [
+        "attributes",
+        "finish",
+        "finishWithStatus:",
+        "isFinished",
+        "operation",
+        "setAttribute:value:",
+        "setName:",
+        "setSpanDescription:",
+        "setStatus:",
+        "spanDescription",
+        "spanId",
+        "startChildSpanWithOperation:",
+        "startChildSpanWithOperation:description:",
+        "status",
+        "traceId"
+      ]
+    },
+    "BGSTransaction": {
+      "class": [],
+      "instance": [
+        "attributes",
+        "finish",
+        "finishWithStatus:",
+        "isFinished",
+        "isSampled",
+        "name",
+        "operation",
+        "setAttribute:value:",
+        "setName:",
+        "setSpanDescription:",
+        "setStatus:",
+        "spanDescription",
+        "spanId",
+        "startChildSpanWithOperation:",
+        "startChildSpanWithOperation:description:",
+        "status",
+        "traceId"
+      ]
+    },
     "BGSWrapperChannel": {
       "class": [],
       "instance": [
@@ -532,6 +588,202 @@
     }
   },
   "sourceCommit": "b65bdca0",
+  "theme": {
+    "properties": [
+      {
+        "deprecated": false,
+        "name": "dotSelectorColor",
+        "readonly": true,
+        "type": "UIColor"
+      },
+      {
+        "deprecated": false,
+        "name": "feedbackBackgroundColor",
+        "readonly": false,
+        "type": "UIColor"
+      },
+      {
+        "deprecated": false,
+        "name": "feedbackBarsColor",
+        "readonly": false,
+        "type": "UIColor"
+      },
+      {
+        "deprecated": false,
+        "name": "feedbackCloseButtonColor",
+        "readonly": false,
+        "type": "UIColor"
+      },
+      {
+        "deprecated": false,
+        "name": "feedbackEmailBackgroundColor",
+        "readonly": false,
+        "type": "UIColor"
+      },
+      {
+        "deprecated": false,
+        "name": "feedbackEmailContinueActiveColor",
+        "readonly": false,
+        "type": "UIColor"
+      },
+      {
+        "deprecated": false,
+        "name": "feedbackEmailContinueNotActiveColor",
+        "readonly": false,
+        "type": "UIColor"
+      },
+      {
+        "deprecated": false,
+        "name": "feedbackEmailSkipColor",
+        "readonly": false,
+        "type": "UIColor"
+      },
+      {
+        "deprecated": false,
+        "name": "feedbackIncomingBubbleColor",
+        "readonly": false,
+        "type": "UIColor"
+      },
+      {
+        "deprecated": false,
+        "name": "feedbackIncomingTextColor",
+        "readonly": false,
+        "type": "UIColor"
+      },
+      {
+        "deprecated": false,
+        "name": "feedbackInputBackgroundColor",
+        "readonly": false,
+        "type": "UIColor"
+      },
+      {
+        "deprecated": false,
+        "name": "feedbackInputTextColor",
+        "readonly": false,
+        "type": "UIColor"
+      },
+      {
+        "deprecated": false,
+        "name": "feedbackNavigationBarColor",
+        "readonly": false,
+        "type": "UIColor"
+      },
+      {
+        "deprecated": false,
+        "name": "feedbackOutgoingBubbleColor",
+        "readonly": false,
+        "type": "UIColor"
+      },
+      {
+        "deprecated": false,
+        "name": "feedbackOutgoingTextColor",
+        "readonly": false,
+        "type": "UIColor"
+      },
+      {
+        "deprecated": false,
+        "name": "feedbackTitleTextColor",
+        "readonly": false,
+        "type": "UIColor"
+      },
+      {
+        "deprecated": false,
+        "name": "lowBugColor",
+        "readonly": true,
+        "type": "UIColor"
+      },
+      {
+        "deprecated": false,
+        "name": "mainBugseeColor",
+        "readonly": true,
+        "type": "UIColor"
+      },
+      {
+        "deprecated": false,
+        "name": "mediumBugColor",
+        "readonly": true,
+        "type": "UIColor"
+      },
+      {
+        "deprecated": false,
+        "name": "reportBackgroundColor",
+        "readonly": false,
+        "type": "UIColor"
+      },
+      {
+        "deprecated": false,
+        "name": "reportCellBackgroundColor",
+        "readonly": false,
+        "type": "UIColor"
+      },
+      {
+        "deprecated": true,
+        "name": "reportCloseButtonColor",
+        "readonly": false,
+        "type": "UIColor"
+      },
+      {
+        "deprecated": false,
+        "name": "reportDescriptionPlaceholder",
+        "readonly": false,
+        "type": "NSString"
+      },
+      {
+        "deprecated": false,
+        "name": "reportEmailPlaceholder",
+        "readonly": false,
+        "type": "NSString"
+      },
+      {
+        "deprecated": false,
+        "name": "reportLabelsPlaceholder",
+        "readonly": false,
+        "type": "NSString"
+      },
+      {
+        "deprecated": false,
+        "name": "reportNavigationBarColor",
+        "readonly": false,
+        "type": "UIColor"
+      },
+      {
+        "deprecated": false,
+        "name": "reportPlaceholderColor",
+        "readonly": false,
+        "type": "UIColor"
+      },
+      {
+        "deprecated": true,
+        "name": "reportSendButtonColor",
+        "readonly": false,
+        "type": "UIColor"
+      },
+      {
+        "deprecated": false,
+        "name": "reportSummaryPlaceholder",
+        "readonly": false,
+        "type": "NSString"
+      },
+      {
+        "deprecated": false,
+        "name": "reportTextColor",
+        "readonly": false,
+        "type": "UIColor"
+      },
+      {
+        "deprecated": false,
+        "name": "reportVersionColor",
+        "readonly": false,
+        "type": "UIColor"
+      },
+      {
+        "deprecated": false,
+        "name": "style",
+        "readonly": false,
+        "type": "BugseeStyle"
+      }
+    ]
+  },
   "wrapperInfo": {
     "buildKey": "build",
     "dotnetType": "DOTNET",

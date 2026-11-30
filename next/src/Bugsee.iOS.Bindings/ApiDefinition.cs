@@ -110,6 +110,39 @@ interface BGSNetBridge
 	[Static]
 	[Export ("deleteCollectedDataIncludingIntermediate:includingBundles:completion:")]
 	void DeleteCollectedData (bool includingIntermediate, bool includingBundles, [NullAllowed] BGSNetDeleteHandler completion);
+
+	// ---- facade additions, commit group 2. UIKit-touching public calls: inline on main, asynchronous hop otherwise.
+	[Static]
+	[Export ("captureViewHierarchy")]
+	void CaptureViewHierarchy ();
+
+	[Static]
+	[Export ("addSecureView:")]
+	void AddSecureView (UIView view);
+
+	[Static]
+	[Export ("removeSecureView:")]
+	void RemoveSecureView (UIView view);
+
+	[Static]
+	[Export ("addSecureWebView:")]
+	void AddSecureWebView ([NullAllowed] NSObject webView);
+
+	// Appearance by property name (BugseeTheme report* / feedback*; the names are in native-surface.json "theme").
+	// A SYNCHRONOUS hop: inline on main, otherwise queued to main with a bounded wait. false = rejected name or not
+	// applied within the bound (the value may still land later).
+	[Static]
+	[Export ("setAppearanceValue:forName:")]
+	bool SetAppearanceValue ([NullAllowed] NSObject value, string name);
+
+	[Static]
+	[return: NullAllowed]
+	[Export ("appearanceValueForName:")]
+	NSObject GetAppearanceValue (string name);
+
+	[Static]
+	[Export ("mainSyncTimeoutSeconds")]
+	double MainSyncTimeoutSeconds { get; set; }
 }
 
 // ==================================================================================== SDK: SPI
@@ -307,6 +340,89 @@ interface BGSBugseeExchangeFactory
 }
 
 // ==================================================================================== SDK: public headers
+
+/// <summary>BGSSpan.h. A span as the SDK hands it out (transactions are spans). Facade J1, commit group 2.</summary>
+[Internal]
+[Protocol (Name = "BGSSpan")]
+[BaseType (typeof (NSObject))]
+interface BGSSpan
+{
+	[Abstract]
+	[Export ("setName:")]
+	BGSSpan SetName (string name);
+
+	[Abstract]
+	[Export ("setSpanDescription:")]
+	BGSSpan SetDescription ([NullAllowed] string description);
+
+	[Abstract]
+	[Export ("setAttribute:value:")]
+	BGSSpan SetAttribute (string key, NSObject value);
+
+	[Abstract]
+	[Export ("setStatus:")]
+	BGSSpan SetStatus (BGSSpanStatus status);
+
+	[Abstract]
+	[Export ("startChildSpanWithOperation:")]
+	BGSSpan StartChildSpan (string operation);
+
+	[Abstract]
+	[Export ("startChildSpanWithOperation:description:")]
+	BGSSpan StartChildSpan (string operation, [NullAllowed] string description);
+
+	[Abstract]
+	[Export ("spanId")]
+	string SpanId { get; }
+
+	[Abstract]
+	[Export ("traceId")]
+	string TraceId { get; }
+
+	[Abstract]
+	[Export ("status")]
+	BGSSpanStatus Status { get; }
+
+	[Abstract]
+	[Export ("operation")]
+	string Operation { get; }
+
+	[Abstract]
+	[NullAllowed, Export ("spanDescription")]
+	string SpanDescription { get; }
+
+	[Abstract]
+	[Export ("attributes")]
+	NSDictionary<NSString, NSObject> Attributes { get; }
+
+	// property "finished" with getter=isFinished: bound as a method so the selector is the header's.
+	[Abstract]
+	[Export ("isFinished")]
+	bool IsFinished ();
+
+	[Abstract]
+	[Export ("finish")]
+	void Finish ();
+
+	[Abstract]
+	[Export ("finishWithStatus:")]
+	void Finish (BGSSpanStatus status);
+}
+
+/// <summary>BGSTransaction.h. The root span of a trace.</summary>
+[Internal]
+[Protocol (Name = "BGSTransaction")]
+[BaseType (typeof (NSObject))]
+interface BGSTransaction : BGSSpan
+{
+	[Abstract]
+	[Export ("name")]
+	string Name { get; }
+
+	[Abstract]
+	[Export ("isSampled")]
+	bool IsSampled ();
+}
 
 /// <summary>BugseeNetworkEvent.h. Built by the wrapper for the channel; handed to a user network filter.</summary>
 [Internal]
@@ -611,4 +727,24 @@ interface BugseeNative
 	[Static]
 	[Export ("getHostLaunchOptions")]
 	NSDictionary<NSString, NSObject> GetHostLaunchOptions ();
+
+	// ============ facade additions, commit group 2 ============
+	// ---- spans (P3: J1). The SDK returns a shared no-op span when APM is off or there is no active span: every call is safe.
+	// The native "active span" is per thread; the facade keeps its own async-aware active span and passes parents explicitly.
+	[Static]
+	[Export ("startTransactionWithName:operation:")]
+	BGSTransaction StartTransaction (string name, string operation);
+
+	[Static]
+	[Export ("startTransactionWithName:operation:attributes:")]
+	BGSTransaction StartTransaction (string name, string operation, [NullAllowed] NSDictionary<NSString, NSObject> attributes);
+
+	[Static]
+	[Export ("startSpanWithOperation:description:")]
+	BGSSpan StartSpan (string operation, [NullAllowed] string description);
+
+	[Static]
+	[return: NullAllowed]
+	[Export ("getActiveSpan")]
+	BGSSpan GetActiveSpan ();
 }
