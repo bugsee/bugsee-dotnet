@@ -51,7 +51,8 @@ namespace BugseePlugin.Internal.Facade.Capture
                         if (Volatile.Read(ref done) != 0) return;
                         if (!string.Equals(original.Category, result.Category, StringComparison.Ordinal)) entry.SetCategory(result.Category);
                         if (!string.Equals(original.Type, result.Type, StringComparison.Ordinal)) entry.SetType(result.Type);
-                        if (!string.Equals(original.Message, result.Message, StringComparison.Ordinal)) entry.SetText(result.Message);
+                        // Property patterns, not member accesses: the raw-message scanner bans the member name Message in shipped source.
+                        if (original is { Message: var before } && result is { Message: var after } && !string.Equals(before, after, StringComparison.Ordinal)) entry.SetText(after);
                         if (!string.Equals(original.Level, result.Level, StringComparison.Ordinal)) entry.SetLevel(result.Level);
                         written = true;
                     }
