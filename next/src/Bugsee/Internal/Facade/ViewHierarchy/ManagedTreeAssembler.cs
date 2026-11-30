@@ -2,6 +2,7 @@ using System;
 using System.Buffers;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
@@ -43,15 +44,37 @@ namespace BugseePlugin.Internal.Facade.ViewHierarchy
 
             // Phase 1: collect.
             var top = new Collected(null, null);
+            var walk = new Walk(top, started);
             var handles = new List<object>();
-            var stack = new Stack<(IBugseeViewNode Node, Collected Parent)>();
+            var seen = new HashSet<object>(ReferenceEqualityComparer.Instance);
+            var visited = 0;
+            var stack = new Stack<(IBugseeViewNode Node, Collected Parent, int Depth)>();
             for (var i = roots.Count - 1; i >= 0; i--)
             {
-                stack.Push((roots[i], top));
+                stack.Push((roots[i], top, 1));
             }
             while (stack.Count > 0)
             {
-                var (node, parent) = stack.Pop();
+                var (node, parent, depth) = stack.Pop();
+                if (parent != top)
+                {
+                    // The windows are exempt: whatever a limit cuts, the reply still names the root and its windows.
+                    if (depth > _limits.MaxDepth)
+                    {
+                        walk.Truncate(parent);
+                        continue;
+                    }
+                    if (visited >= _limits.MaxVisited || OutOfTime(walk))
+                    {
+                        walk.Truncate(parent);
+                        break; // every node still on the stack hangs off the chain just marked
+                    }
+                }
+                if (!seen.Add(node))
+                {
+                    continue; // a cycle, or a node reachable twice: reported once
+                }
+                visited++;
                 if (!node.IsVisible || node.Opacity <= HiddenOpacity)
                 {
                     continue;
@@ -83,7 +106,7 @@ namespace BugseePlugin.Internal.Facade.ViewHierarchy
                 var children = node.Children.Select((n, index) => (n, index, z: n.ZIndex)).OrderBy(t => t.z).ThenBy(t => t.index).ToList();
                 for (var i = children.Count - 1; i >= 0; i--)
                 {
-                    stack.Push((children[i].n, c));
+                    stack.Push((children[i].n, c, depth + 1));
                 }
             }
 
@@ -95,7 +118,7 @@ namespace BugseePlugin.Internal.Facade.ViewHierarchy
             var windows = new List<Emitted>();
             foreach (var c in top.Kids)
             {
-                Assemble(c, results, Clip.Unbounded, regions, windows);
+                Assemble(c, results, Clip.Unbounded, regions, walk, windows);
             }
             if (windows.Count == 0)
             {
@@ -113,9 +136,31 @@ namespace BugseePlugin.Internal.Facade.ViewHierarchy
             {
                 root.Options.Add(("framework_version", provider.FrameworkVersion));
             }
+            if (walk.Any)
+            {
+                root.Options.Add(("truncated", true));
+            }
             root.Options.Add(("walk_ms", Math.Round(_clock.NowMs - started, 1)));
             root.Kids.AddRange(windows);
-            return Write(root, _probe.Rounding);
+
+            var json = Write(root, _probe.Rounding);
+            if (Encoding.UTF8.GetByteCount(json) <= _limits.MaxBytes)
+            {
+                return json;
+            }
+
+            // Over the size cap: the root and its windows only, marked.
+            foreach (var w in windows)
+            {
+                w.Kids.Clear();
+                w.Truncated = true;
+            }
+            if (!walk.Any)
+            {
+                root.Options.Insert(root.Options.Count - 1, ("truncated", true));
+            }
+            json = Write(root, _probe.Rounding);
+            return Encoding.UTF8.GetByteCount(json) <= _limits.MaxBytes ? json : null;
         }
 
         /// <summary>
@@ -123,15 +168,25 @@ namespace BugseePlugin.Internal.Facade.ViewHierarchy
         /// node itself is off screen but not clipping, the nodes that came back on screen below it, or nothing.
         /// Recursion depth is bounded by the depth cap applied in the collect phase.
         /// </summary>
-        private void Assemble(Collected c, ProbeResult[] results, Clip clip, Regions regions, List<Emitted> into)
+        private void Assemble(Collected c, ProbeResult[] results, Clip clip, Regions regions, Walk walk, List<Emitted> into)
         {
             var node = c.Node!;
             var e = new Emitted();
             var childClip = clip;
             Rect? nodeRect = null;
+            var topLevel = c.Parent == walk.Top;
+            if (!topLevel && (walk.Stopped || OutOfTime(walk)))
+            {
+                walk.Truncate(c.Parent);
+                walk.Stopped = true;
+                return;
+            }
             if (c.HandleIndex < 0 && c.Secure)
             {
-                EmitSecure(node, null, null, into);
+                if (Reserve(c, walk))
+                {
+                    EmitSecure(node, null, null, into);
+                }
                 return;
             }
             if (c.HandleIndex >= 0)
@@ -160,11 +215,15 @@ namespace BugseePlugin.Internal.Facade.ViewHierarchy
                     // Not emitted itself; what a translated or re-parented child shows is still on screen.
                     foreach (var k in c.Kids)
                     {
-                        Assemble(k, results, clip, regions, into);
+                        Assemble(k, results, clip, regions, walk, into);
                     }
                     return;
                 }
 
+                if (!Reserve(c, walk))
+                {
+                    return;
+                }
                 if (secure)
                 {
                     EmitSecure(node, rect, r.NativeClass, into);
@@ -185,15 +244,21 @@ namespace BugseePlugin.Internal.Facade.ViewHierarchy
                 }
             }
 
+            if (c.HandleIndex < 0 && !Reserve(c, walk))
+            {
+                return; // a composite takes its slot like any node, and gives it back when it has nothing to show
+            }
+
             foreach (var k in c.Kids)
             {
-                Assemble(k, results, childClip, regions, e.Kids);
+                Assemble(k, results, childClip, regions, walk, e.Kids);
             }
 
             if (c.Kind == BugseeViewNodeKind.Composite)
             {
                 if (e.Kids.Count == 0)
                 {
+                    walk.Emitted--;
                     return;
                 }
                 e.Rect = Union(e.Kids);
@@ -248,8 +313,24 @@ namespace BugseePlugin.Internal.Facade.ViewHierarchy
                     e.Options.Add(("name", name));
                 }
             }
+            e.Truncated = c.Truncated;
             into.Add(e);
         }
+
+        /// <summary>Takes one emitted-node slot in pre-order; at the cap the walk stops and the open ancestors are marked.</summary>
+        private bool Reserve(Collected c, Walk walk)
+        {
+            if (c.Parent != walk.Top && walk.Emitted >= _limits.MaxEmitted)
+            {
+                walk.Truncate(c.Parent);
+                walk.Stopped = true;
+                return false;
+            }
+            walk.Emitted++;
+            return true;
+        }
+
+        private bool OutOfTime(Walk walk) => _clock.NowMs - walk.Started > _limits.TimeBudgetMs;
 
         private void EmitSecure(IBugseeViewNode node, Rect? rect, string? nativeClass, List<Emitted> into)
         {
@@ -409,6 +490,10 @@ namespace BugseePlugin.Internal.Facade.ViewHierarchy
                 }
                 w.WriteEndObject();
             }
+            if (n.Truncated)
+            {
+                w.WriteBoolean("truncated", true);
+            }
             if (n.Kids.Count > 0)
             {
                 w.WriteStartArray("subitems");
@@ -509,6 +594,32 @@ namespace BugseePlugin.Internal.Facade.ViewHierarchy
             }
         }
 
+        /// <summary>State of one walk: its start, whether a limit cut it, and the emitted-node count.</summary>
+        private sealed class Walk
+        {
+            public Walk(Collected top, double started)
+            {
+                Top = top;
+                Started = started;
+            }
+
+            public Collected Top { get; }
+            public double Started { get; }
+            public bool Any { get; private set; }
+            public bool Stopped { get; set; }
+            public int Emitted { get; set; }
+
+            /// <summary>A limit cut the walk here: this node and every open ancestor are marked, and so is the root.</summary>
+            public void Truncate(Collected? from)
+            {
+                Any = true;
+                for (var x = from; x != null && x != Top; x = x.Parent)
+                {
+                    x.Truncated = true;
+                }
+            }
+        }
+
         private sealed class Collected
         {
             public Collected(IBugseeViewNode? node, Collected? parent)
@@ -521,6 +632,7 @@ namespace BugseePlugin.Internal.Facade.ViewHierarchy
             public Collected? Parent { get; }
             public BugseeViewNodeKind Kind { get; set; }
             public bool Secure { get; set; }
+            public bool Truncated { get; set; }
             public int HandleIndex { get; set; } = -1;
             public List<Collected> Kids { get; } = new List<Collected>();
         }
@@ -530,6 +642,7 @@ namespace BugseePlugin.Internal.Facade.ViewHierarchy
             public string ClassName { get; set; } = "Unknown";
             public string? BaseClassName { get; set; }
             public Rect? Rect { get; set; }
+            public bool Truncated { get; set; }
             public List<(string Key, object Value)> Options { get; } = new List<(string, object)>();
             public List<Emitted> Kids { get; } = new List<Emitted>();
         }

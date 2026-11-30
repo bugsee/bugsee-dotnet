@@ -128,7 +128,7 @@ public class ManagedTreeCapsTests
         Assert.True(RootTruncated(root));
         var deepest = All(root).Last();
         Assert.True(Truncated(deepest));
-        Assert.All(All(root).Where(n => Subitems(n).Any()), n => Assert.True(Truncated(n)));
+        Assert.All(All(root).Skip(1).Where(n => Subitems(n).Any()), n => Assert.True(Truncated(n)));
     }
 
     [Fact]
@@ -201,6 +201,65 @@ public class ManagedTreeCapsTests
     {
         var h = new WalkHarness { Limits = new ViewTreeLimits { MaxBytes = 10 } };
         Assert.Null(h.Run(Grid()));
+    }
+
+    [Fact]
+    public void ATimeLimitHitWhileCollectingStopsTheCollectionBeforeTheProbe()
+    {
+        var h = new WalkHarness { Limits = new ViewTreeLimits { TimeBudgetMs = 6 } };
+        h.Clock.StepMs = 1;
+        Parse(h.Run(Grid()));
+        Assert.True(h.Probe.HandlesSeen < 20, "collection went on after the budget was spent: " + h.Probe.HandlesSeen);
+    }
+
+    [Fact]
+    public void ATimeLimitHitDuringTheProbeStopsTheAssemblyAtOnce()
+    {
+        var h = new WalkHarness { Limits = new ViewTreeLimits { TimeBudgetMs = 10 } };
+        h.Probe.Override = handles =>
+        {
+            h.Clock.StepMs = 1000; // the native crossing was slow: the next clock read is far past the budget
+            _ = h.Clock.NowMs;
+            return handles.Select(x => new ProbeResult(true, true, true, 0, 0, 100, 100, 1f, false, false, false, null)).ToArray();
+        };
+        var root = Parse(h.Run(Grid()));
+        Assert.True(RootTruncated(root));
+        var window = Subitems(root).Single();
+        Assert.True(Truncated(window));
+        Assert.Empty(Subitems(window));
+    }
+
+    [Fact]
+    public void OnceTheEmitCapTripsNothingMoreIsEmittedEvenWhenACompositeGivesItsSlotBack()
+    {
+        var h = new WalkHarness { Limits = new ViewTreeLimits { MaxEmitted = 3 } };
+        var shell = new FakeNode("Shell", BugseeViewNodeKind.Composite) { Handle = null }.Add(new FakeNode("Y"));
+        var w = WalkHarness.Window(new FakeNode("X"), shell, new FakeNode("Z"));
+        var names = All(Parse(h.Run(w))).Skip(1).Select(n => n.GetProperty("class_name").GetString()).ToArray();
+        Assert.Equal(new[] { "MyApp.MainWindow", "X" }, names);
+    }
+
+    [Fact]
+    public void ACompositeThatEndsUpEmptyGivesItsSlotBack()
+    {
+        var h = new WalkHarness { Limits = new ViewTreeLimits { MaxEmitted = 3 } };
+        var shell = new FakeNode("Shell", BugseeViewNodeKind.Composite) { Handle = null }.Add(new FakeNode("Hidden") { Visible = false });
+        var root = Parse(h.Run(WalkHarness.Window(shell, new FakeNode("A"), new FakeNode("B"))));
+        Assert.Equal(new[] { "MyApp.MainWindow", "A", "B" }, All(root).Skip(1).Select(n => n.GetProperty("class_name").GetString()).ToArray());
+        Assert.False(RootTruncated(root));
+    }
+
+    [Fact]
+    public void WindowsAreNeverCutByTheEmitCapOnlyWhatIsBelowThem()
+    {
+        var h = new WalkHarness { Limits = new ViewTreeLimits { MaxEmitted = 1 } };
+        var w1 = new FakeNode("W1", BugseeViewNodeKind.Window).At(0, 0, 100, 100).Add(new FakeNode("A"));
+        var w2 = new FakeNode("W2", BugseeViewNodeKind.Window).At(0, 0, 100, 100).Add(new FakeNode("B"));
+        var root = Parse(h.Run(w1, w2));
+        var windows = Subitems(root).ToList();
+        Assert.Equal(new[] { "W1", "W2" }, windows.Select(n => n.GetProperty("class_name").GetString()).ToArray());
+        Assert.All(windows, n => Assert.Empty(Subitems(n)));
+        Assert.All(windows, n => Assert.True(Truncated(n)));
     }
 
     [Fact]
