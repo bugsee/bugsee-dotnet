@@ -5,25 +5,34 @@
 -->
 <metadata>
   <!-- 1. Packages -->
-  <remove-node path="/api/package[not(@name='com.bugsee.dotnet.wrapper' or @name='com.bugsee.library' or @name='com.bugsee.library.contracts.common' or @name='com.bugsee.library.contracts.exchange' or @name='com.bugsee.library.contracts.internal' or @name='com.bugsee.library.contracts.lifecycle' or @name='com.bugsee.library.contracts.options' or @name='com.bugsee.library.contracts.reporting')]" />
+  <remove-node path="/api/package[not(@name='com.bugsee.dotnet.wrapper' or @name='com.bugsee.library' or @name='com.bugsee.library.contracts.common' or @name='com.bugsee.library.contracts.exchange' or @name='com.bugsee.library.contracts.internal' or @name='com.bugsee.library.contracts.lifecycle' or @name='com.bugsee.library.contracts.options' or @name='com.bugsee.library.contracts.reporting' or @name='com.bugsee.library.contracts.appearance' or @name='com.bugsee.library.contracts.performance')]" />
 
   <!-- 2. Types inside each kept package -->
   <remove-node path="/api/package[@name='com.bugsee.dotnet.wrapper']/*[not(@name='DotNetWrapper' or @name='WrapperDelegate')]" />
-  <remove-node path="/api/package[@name='com.bugsee.library']/*[not(@name='Bugsee')]" />
+  <remove-node path="/api/package[@name='com.bugsee.library']/*[not(@name='Bugsee' or @name='DotnetManagedException')]" />
   <remove-node path="/api/package[@name='com.bugsee.library.contracts.common']/*[not(@name='Callback1' or @name='DataRequestResultCallback')]" />
   <remove-node path="/api/package[@name='com.bugsee.library.contracts.exchange']/*[not(@name='Breadcrumb' or @name='Breadcrumb.Level' or @name='BugseeExchangeFactory' or @name='Event' or @name='EventFilter' or @name='LogEvent' or @name='NetworkEvent' or @name='NetworkEvent.NetworkBodyAbsenceReason' or @name='NetworkEvent.NetworkEventStage' or @name='NetworkEvent.WebSocketEventType')]" />
   <remove-node path="/api/package[@name='com.bugsee.library.contracts.internal']/*[not(@name='BugseeWrapperChannel' or @name='LogSource')]" />
   <remove-node path="/api/package[@name='com.bugsee.library.contracts.lifecycle']/*[not(@name='BugseeStatus' or @name='LifecycleEventListener' or @name='LifecycleEvents')]" />
-  <remove-node path="/api/package[@name='com.bugsee.library.contracts.options']/*[not(@name='CrashSignals' or @name='IssueSeverity' or @name='IssueType' or @name='LogLevel' or @name='NdkOptions' or @name='Options')]" />
+  <remove-node path="/api/package[@name='com.bugsee.library.contracts.options']/*[not(@name='CrashSignals' or @name='IssueSeverity' or @name='IssueType' or @name='LogLevel' or @name='NdkOptions' or @name='Options' or @name='OptionsContainer')]" />
   <remove-node path="/api/package[@name='com.bugsee.library.contracts.reporting']/*[not(@name='Attachment' or @name='ExceptionOptions' or @name='Report' or @name='ReportCreationListener' or @name='ReportHandler')]" />
+
+  <remove-node path="/api/package[@name='com.bugsee.library.contracts.appearance']/*[not(@name='Appearance' or @name='ReportAppearance')]" />
+  <remove-node path="/api/package[@name='com.bugsee.library.contracts.performance']/*[not(@name='Span' or @name='SpanStatus' or @name='Transaction')]" />
 
   <!-- 3. Members of Bugsee: the public API the customer-facing layer forwards to -->
   <remove-node path="/api/package[@name='com.bugsee.library']/class[@name='Bugsee']/constructor" />
-  <remove-node path="/api/package[@name='com.bugsee.library']/class[@name='Bugsee']/method[not(@name='launch' or @name='stop' or @name='relaunch' or @name='deleteCollectedDataOnDevice' or @name='getLaunched' or @name='getStatus' or @name='getHostLaunchOptions' or @name='getSdkVersion' or @name='getSdkBuild' or @name='setUserIdentifier' or @name='getUserIdentifier' or @name='clearUserIdentifier' or @name='setAttribute' or @name='getAttribute' or @name='clearAttribute' or @name='clearAllAttributes' or @name='getAllAttributes' or @name='createReport' or @name='upload' or @name='showReportDialog' or @name='setNetworkEventFilter' or @name='setLogEventFilter' or @name='setBreadcrumbFilter' or @name='setReportHandler' or @name='setLifecycleEventsListener' or @name='log' or @name='logException' or @name='logUnhandledException' or @name='addBreadcrumb' or @name='getExchangeFactory' or @name='startBlackout' or @name='endBlackout' or @name='isBlackout')]" />
+  <remove-node path="/api/package[@name='com.bugsee.library']/class[@name='Bugsee']/method[not(@name='launch' or @name='stop' or @name='relaunch' or @name='deleteCollectedDataOnDevice' or @name='getLaunched' or @name='getStatus' or @name='getHostLaunchOptions' or @name='getSdkVersion' or @name='getSdkBuild' or @name='setUserIdentifier' or @name='getUserIdentifier' or @name='clearUserIdentifier' or @name='setAttribute' or @name='getAttribute' or @name='clearAttribute' or @name='clearAllAttributes' or @name='getAllAttributes' or @name='createReport' or @name='upload' or @name='showReportDialog' or @name='setNetworkEventFilter' or @name='setLogEventFilter' or @name='setBreadcrumbFilter' or @name='setReportHandler' or @name='setLifecycleEventsListener' or @name='log' or @name='logException' or @name='logUnhandledException' or @name='addBreadcrumb' or @name='getExchangeFactory' or @name='startBlackout' or @name='endBlackout' or @name='isBlackout' or @name='event' or @name='trace' or @name='notify' or @name='getLaunchOptions' or @name='startTransaction' or @name='startSpan' or @name='getActiveSpan' or @name='getAppearance' or @name='captureViewHierarchy' or @name='addSecureView' or @name='removeSecureView' or @name='addSecureWebView' or @name='addSecureActivity' or @name='removeSecureActivity' or @name='isSecureActivity')]" />
   <!-- launch(String) needs the global context; the Context overloads are the only ones kept -->
   <remove-node path="/api/package[@name='com.bugsee.library']/class[@name='Bugsee']/method[@name='launch' and count(parameter)=1]" />
   <!-- deprecated since 7.4.0: only domain and skipFrames were ever read; use the three-argument form -->
   <remove-node path="/api/package[@name='com.bugsee.library']/class[@name='Bugsee']/method[@name='logException' and count(parameter)=2]" />
+  <!-- 3b. Facade additions (group 1): event, trace, notify and getLaunchOptions are customer-facing forwards (facade plan 2.A8, 2.C1, 2.C2, 2.C5). -->
+  <!-- OptionsContainer: the read side only. The generic getOption<T> and the Parcelable/PersistableBundle members are not needed (toMap carries every value). -->
+  <remove-node path="/api/package[@name='com.bugsee.library.contracts.options']/interface[@name='OptionsContainer']/method[not(@name='toMap' or @name='hasOption' or @name='getDefaults')]" />
+  <remove-node path="/api/package[@name='com.bugsee.library.contracts.options']/interface[@name='OptionsContainer']/implements" />
+  <!-- 3c. Facade additions (group 2). The (Object) overloads of addSecureView/removeSecureView are SDK-internal (they take a View-like wrapper object): only the View forms are customer API. -->
+  <remove-node path="/api/package[@name='com.bugsee.library']/class[@name='Bugsee']/method[(@name='addSecureView' or @name='removeSecureView') and parameter[1]/@type='java.lang.Object']" />
   <!-- 4. Members of the adapter: only the managed-facing API. The BugseeWrapper overrides stay Java-side. -->
   <remove-node path="/api/package[@name='com.bugsee.dotnet.wrapper']/class[@name='DotNetWrapper']/implements" />
   <remove-node path="/api/package[@name='com.bugsee.dotnet.wrapper']/class[@name='DotNetWrapper']/method[not(@name='getInstance' or @name='getWrapperTypeString' or @name='getChannel' or @name='setDelegate' or @name='refineIdentity' or @name='publishSecureRectangles' or @name='notifyWrapperReady')]" />

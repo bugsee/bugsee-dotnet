@@ -2,9 +2,11 @@
   <!-- Mirror of ../versions.json. Do not edit one without the other: VersionPinsTests fails on drift. -->
   <PropertyGroup>
     <BugseeAndroidSdkVersion>7.6.1</BugseeAndroidSdkVersion>
+    <BugseeAndroidFeedbackSdkVersion>7.6.1</BugseeAndroidFeedbackSdkVersion>
     <BugseeAndroidGradlePluginVersion>4.1.1</BugseeAndroidGradlePluginVersion>
     <BugseeAndroidMinSdkVersion>21</BugseeAndroidMinSdkVersion>
     <BugseeIosSdkVersion>7.1.0</BugseeIosSdkVersion>
+    <BugseeIosFeedbackSdkVersion>7.1.0</BugseeIosFeedbackSdkVersion>
     <BugseeIosDeploymentTarget>15.0</BugseeIosDeploymentTarget>
   </PropertyGroup>
 </Project>

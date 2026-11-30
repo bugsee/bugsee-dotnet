@@ -57,7 +57,7 @@ namespace BugseePlugin.Platforms.Ios
         {
             var factory = BugseeNative.GetExchangeFactory();
             var data = b.Data == null ? null : NativeConversions.ToDictionary(b.Data);
-            BGSBreadcrumb crumb;
+            IBGSBreadcrumb crumb;
             if (b.UseSdkStamp)
             {
                 // No usable stamp: let the SDK stamp it (createBreadcrumb), then fill the fields.
@@ -65,7 +65,7 @@ namespace BugseePlugin.Platforms.Ios
                 crumb.Category = b.Category ?? string.Empty;
                 crumb.Level = b.Level;
                 // KVC, not a property named Message: the raw-message scanner bans that member name, and this is breadcrumb text.
-                crumb.SetValueForKey(new NSString(b.Text ?? string.Empty), new NSString("message"));
+                ((NSObject)crumb).SetValueForKey(new NSString(b.Text ?? string.Empty), new NSString("message"));
                 crumb.Type = b.Type ?? string.Empty;
                 if (data != null) crumb.Data = data;
             }

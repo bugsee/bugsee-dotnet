@@ -15,5 +15,8 @@
          artefacts, the packaged wrapper AAR, the trimmed api.xml.fixed and the resolved toolchain. -->
     <ProjectReference Include="../../src/Bugsee.Android.Bindings/Bugsee.Android.Bindings.csproj"
                       ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" />
+    <!-- Likewise for the feedback binding (FeedbackBindingTests): its api.xml.fixed, pinned AAR and helper classes. -->
+    <ProjectReference Include="../../src/Bugsee.Feedback.Android.Bindings/Bugsee.Feedback.Android.Bindings.csproj"
+                      ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" />
   </ItemGroup>
 </Project>
