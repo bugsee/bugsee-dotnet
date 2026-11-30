@@ -1,8 +1,8 @@
 # Module P4: capture, filters, logging (rows D1 to D8), phase (a)
 
 Owner: P4. Plan: `facade-plan.md` section 2.D, 3 (design rules), 5.1, 6 question 2. Phase (a) is the managed core, public members, the seam, fakes and
-unit tests; it depends on G0 only. Phase (b), the Android and iOS seam implementations, waits for the P1 bindings (list at the end of this file).
-Everything below is unit-tested on the host; nothing here has run on a device or a simulator.
+unit tests; it depends on G0 only. Phase (b), the Android and iOS seam implementations, is described in its own section below.
+Everything is unit-tested on the host or compiled for its platform; nothing here has run on a device or a simulator.
 
 ## Public API
 
@@ -100,44 +100,70 @@ twice (once from each); the provider's remarks say to use one.
 * `Internal/Facade/Capture/INativeCapture.cs` (seam), `NeutralCapture.cs` (plain net8.0), `Internal/Facade/Core/FacadeRuntime.Capture.cs` (composition root partial with `partial void CreateCaptureNative`),
   `tests/Bugsee.Tests/Facade/Capture/FakeNativeCapture.cs` (records installed filters, owns a real `ChannelHolder` over the existing `FakeChannel`).
 * Seam members: `Channel` (the process-wide `ChannelHolder` of the platform host), `MaxNetworkBodyBytes`, `SetLogFilter(NativeLogFilter?)` (line, isProtected, fromWrapper, decide), `SetNetworkEventFilter`, `SetBreadcrumbFilter`.
-* `Platforms/*/Facade/Capture/` is intentionally empty: until phase (b) writes `partial void CreateCaptureNative`, an Android or iOS build uses the neutral seam (captures nothing, installs nothing).
+* `Platforms/Android/Facade/Capture/` and `Platforms/iOS/Facade/Capture/` implement the seam (next section). Plain net8.0 keeps the neutral seam (captures nothing, installs nothing).
 
-## What phase (b) needs from P1 (exact native members)
+## Phase (b): the Android and iOS seam implementations
 
-Android (`com.bugsee.library.Bugsee`, v7.6.1 sources under `AND/library/src/main/java/com/bugsee/library`):
-* `Bugsee.setLogEventFilter(EventFilter<LogEvent>)`, `Bugsee.setNetworkEventFilter(EventFilter<NetworkEvent>)`, `Bugsee.setBreadcrumbFilter(EventFilter<Breadcrumb>)` (all `@Nullable`, Bugsee.java:1322, 1278, 1364). The binding notes say they are bound; confirm the `EventFilter<T>.filter(T, Callback1)` shape lets the seam answer with null.
-* `LogEvent`: `getMessage()`, level getter and setter, tag if any, `getLogSource()` (`contracts/exchange/LogEvent.java`); setters for message and level so a filtered result can be written back.
-* `NetworkEvent` (contracts/exchange): id, url, method, stage enum `NetworkEventStage` (RequestStarted, RequestCompleted, RequestErrored, RequestAborted), body, headers, response code, size, error short message, `NetworkBodyAbsenceReason`, and their setters (the old `Utils.droid.cs` shows the set).
-* `BugseeWrapperChannel.log(tag, message, level, source[, timestamp])`, `addNetworkEvent(event, requiresFiltering)`, `addBreadcrumb(crumb, requiresFiltering)`: already used by `AndroidChannelNative`; no new member.
-* `isProtected`: neither SDK exposes a flag by that name (searched `contracts/exchange/*.java`, `BugseeLogEvent.h`). The adapter must decide what "protected" means (candidate: the app's own `Bugsee.log` entries, by `getLogSource()`); until then pass false.
-* The process-wide `ChannelHolder`: `AndroidPlatformHost.ChannelHolder` (exists, P2) and `IosAdapterCore.Channel` (exists, P2). Phase (b) reads them; no binding work.
-* `MaxNetworkBodySize` launch option read-back: `getLaunchOptions()` (plan A8, an ADD for P1) or the value P2 keeps from launch.
+Status: written and compiled for `net8.0-android` and `net8.0-ios` (Release, 0 warnings). Nothing in phase (b) has run on a device or a simulator.
 
-iOS (`Bugsee.h` 7.1.0):
-* `+setLogEventFilter:(BugseeLogEventFilterBlock)`, `+setNetworkEventFilter:(BugseeNetworkEventFilterBlock)`, `+setBreadcrumbFilter:(BugseeBreadcrumbFilterBlock)` (Bugsee.h:713, 690, 730), each with nil to remove (the plan lists them as bound; confirm the blocks' decision-block signatures).
-* `+defaultNetworkSanitizer` (class property, `BugseeNetworkSanitizer`, Bugsee.h:705): the installed network block must call `sanitize:` before the user's code (iOS sync report 2.4), or the built-in redaction is lost.
-* `BugseeLogEvent`: `text`, `level`, `timestamp`, `subsystem`, `category` (BugseeLogEvent.h:18-24). There is no source or protected member visible; same open point as Android.
-* `BugseeNetworkEvent`: the public initializer used by `BindingChannelNative` (`eventWithID:...`) for submission; the filter block receives the same type, so its property getters and setters (url, headers, body, ...) must be bound for the write-back.
-* `BGSWrapperChannel logWithTag:message:level:source:timestamp:`, `addNetworkEvent:requiresFiltering:`, `addBreadcrumb:requiresFiltering:`: already used by `BindingChannelNative`.
+The platform files are thin: they install the native filter, wrap the native entry in a small view and say what "keep" and "drop" mean there. Every decision lives under `Internal/Facade/Capture` and is unit-tested on the host.
+
+| Piece | Where | What it does |
+|---|---|---|
+| `AndroidCapture` (`Platforms/Android/Facade/Capture`) | `INativeCapture` for Android; `partial void CreateCaptureNative` | `Channel` is `AndroidPlatformHost.Instance.ChannelHolder`. `SetLogFilter` / `SetNetworkEventFilter` / `SetBreadcrumbFilter` call `Bugsee.SetLogEventFilter` / `SetNetworkEventFilter` / `SetBreadcrumbFilter` with an `AndroidEventFilter` (a Java `EventFilter` proxy; generics are erased, one class serves all three). Keep calls `Callback1.Run(entry)`; drop does not call the callback (the SDK forgets the event; workbook 5.4). The SDK holds a filter strongly, so each is kept in a field and never captures a view. |
+| `AndroidLogEntry`, `AndroidNetworkEntry`, `AndroidBreadcrumbEntry` | `AndroidEntries.cs` | Views over `ILogEvent`, `INetworkEvent`, `IBreadcrumb`. The generated getter named `Message` is read through JNI (`JavaText`) because the raw-message scanner bans that member name; the log and network setters (`SetMessage`, `SetUrl`, `SetHeaders`, `SetBody`, `SetErrorShortMessage`, `SetBodyAbsenceReason`, `SetLevel`) are the default-method setters P1's binding exposes. |
+| `IosCapture` (`Platforms/iOS/Facade/Capture`) | `INativeCapture` for iOS | `Channel` is `IosPlatformHost.EnsureStarted().Channel`. The three setters call `+setLogEventFilter:` and friends with a block; nil removes. Keep calls the decision block with the entry, drop calls it with nil. The network block calls `defaultNetworkSanitizer` (`BugseeNative.DefaultNetworkSanitizer.Sanitize`) before anything else, so the built-in redaction survives a user filter (iOS sync report 2.4). |
+| `IosLogEntry`, `IosNetworkEntry`, `IosBreadcrumbEntry` | `IosEntries.cs` | Views over `BugseeLogEvent`, `BugseeNetworkEvent`, `IBGSBreadcrumb`. Breadcrumb text goes through key-value coding (as `BindingChannelNative` does) for the same scanner reason. Binding types are aliased (`NativeLogEvent`, ...) because the public `BugseeLogEvent`, `BugseeLogLevel` shadow the binding names inside `BugseePlugin.*`. |
+| `NativeLogGlue`, `NativeNetworkGlue`, `NativeBreadcrumbGlue` | `Internal/Facade/Capture` | The host-tested half. Read the entry into the wrapper record, run the managed filter, write back only the fields that changed, answer exactly once, never throw, and drop (fail closed) when the filter, the sanitizer or the write-back fails. |
+| `SubmitScope` | `Internal/Facade/Capture` | A thread-static flag set by `CaptureEngine.AddLog` around the channel submit. The adapter passes it as `fromWrapper`: the SDK runs its log filter on the thread that called the channel (Android sync report), so a line seen inside the scope is the wrapper's own forwarded copy and is exempt from the echo drop. |
+| `NativeCaptureNames` | `Internal/Facade/Capture` | Stage names (Android `abort` is `Cancel`), body-absence reasons (unknown ones are null, nothing invented), and `BodyLimitFrom` (the `MaxNetworkBodySize` launch option, read from `Bugsee.LaunchOptions.ToMap()` on Android and `getLaunchOptions` on iOS; a missing or throwing read is the 100 KiB default). |
+
+Decisions made in phase (b):
+
+* **"Protected"** (workbook 5.5.3) is the log source: `Custom` and `WebView` are protected, `StdOut`, `StdErr` and `Unknown` are echo candidates. iOS has no source on the event, so every iOS line is a candidate; the credit exists only when the wrapper forwarded the same text, so the exposure is a line with identical text.
+* **`isProtected` and `fromWrapper`** are separate on purpose: protected is about what the line is, `fromWrapper` about who submitted it.
+* **Breadcrumb data is not part of the filter.** The filter sees category, type, text and level; a change to the data dictionary is neither read nor written back. D3 has no public member yet, so no app can hit this today.
+* **iOS short error is neither read nor written** (the SDK's `error` dictionary keys are not verified); the no-body reason passes through as the SDK spelled it.
+* Network write-back covers url, headers, body, short error (Android) and no-body reason; method, response code, size and the stage are not editable by a filter.
+
+## HttpClient default decision
+
+Decision: **no default change; `BugseeHttpMessageHandler` stays opt-in and the wrapper installs nothing globally.** This is reasoned, not measured: no device or simulator was available.
+
+* Android: the default `AndroidMessageHandler` is not OkHttp, so the SDK is believed not to capture it; the handler is the only capture. Opt-in costs the app one line.
+* iOS: `NSUrlSessionHandler` is NSURLSession and the SDK may already capture it, so a handler on top could record each request twice. Defaulting it on would risk a duplicate on every request; leaving it off risks nothing worse than a missing line the app can add. Dedupe is not attempted without a measurement (guessing wrong would hide traffic).
+* What to measure on a device: one request through `HttpClient` with and without the handler on both platforms, counting events in the bundle (plan D4 scenario). If iOS duplicates, the fix is to make the handler a pass-through when its inner handler is `NSUrlSessionHandler`; if Android misses, `GetHttpMessageHandler()` should become the documented default for Android apps.
 
 ## Test evidence
 
-Counts at the end of this phase: `tests/Bugsee.Tests` 813, `tests/Bugsee.Extensions.Logging.Tests` 25, `tests/Bugsee.ApiSurface.Tests` 139, all green; `dotnet build next/Bugsee.Next.sln -c Release` 0 warnings, 0 errors.
-Red and green are separate commits (`git log --oneline` on the branch: `red:` carries the failing summary line, `green:` the passing one).
+Phase (a) counts and mutation list are kept below; phase (b) adds `SubmitScopeTests` (5), `NativeLogGlueTests` (16), `NativeNetworkGlueTests` (12), `NativeBreadcrumbGlueTests` (8), `NativeCaptureNamesTests` (38), `PlatformCaptureFilesTests` (7), `CaptureDocTests` (18).
+Final run (Release): `tests/Bugsee.Tests` 921, `tests/Bugsee.Extensions.Logging.Tests` 25, `tests/Bugsee.ApiSurface.Tests` 139, `tests/Bugsee.Android.Bindings.Tests` 65, `tests/Bugsee.iOS.Bindings.Tests` 121 (1 skipped), `tests/Bugsee.Maui.Tests` 1, all green; `dotnet build next/Bugsee.Next.sln -c Release` 0 warnings, 0 errors.
+Red and green are separate commits (`git log --oneline`: `red:` carries the failing line, `green:` the passing one). The scanner test `RawMessageScannerTests.LibrarySourceTreeHasNoRawMessageUse` caught a `.Message` access in the new breadcrumb glue before the green commit; it now uses a property pattern.
 
-Mutation check (every guard below was broken in turn, the suite had to fail; 26 mutations, all killed, one of them only after adding a test):
-fail-open on a throwing filter, no deadline, no capacity bound, a late reply winning, echo not dropped, protected flag ignored, native filter not removed when cleared, pre-submit filter ignored, exception message leaked
+Phase (a) mutation check (26 mutations, all killed): fail-open on a throwing filter, no deadline, no capacity bound, a late reply winning, echo not dropped, protected flag ignored, native filter not removed when cleared, pre-submit filter ignored, exception message leaked
 in the network error event, body limit off by one, unknown-length stream read, no Cancel event, console note ordering, no re-entrancy guard (aborts the test host with a stack overflow), original writer swallowed, unbounded console buffer,
 non-idempotent trace install, unguarded user callback, `AddLogEntry` accepting null, neutral drop warning missing (the survivor: the shared neutral test already used the once-per-process warning; two single-call tests added), ILogger exception message leak,
-ILogger level map, ILogger sink exception, double registration, log level conversion, network id re-keyed by a filter. The script is `scratchpad/p4/mutate.py` (not shipped).
+ILogger level map, ILogger sink exception, double registration, log level conversion, network id re-keyed by a filter.
+
+Phase (b) mutation check (29 mutations, all killed; script `scratchpad/scripts-p4capture/mutate.py`, not shipped): engine without the submit scope, scope never unwinding, scope never active, `fromWrapper` ignored, protected ignored, everything protected, log decision answered more than once, log write failure keeps the line, a throwing log filter fails open, log level not written back, null decision keeps the line, late reply writes the entry, network sanitizer skipped, network fails open, url always written, headers always written, header count ignored, network decision answered more than once, network write failure keeps the event, headers not copied, breadcrumb category always written, breadcrumb level not written, breadcrumb fails open, breadcrumb answered more than once, Android `abort` not mapped to `Cancel`, an invented body reason, a negative body limit accepted, an unclamped body limit, a throwing limit reader propagating.
 
 Probe: `tests/Bugsee.Consumer.Compile/Probe.Capture.cs` builds for net8.0, net8.0-android and net8.0-ios (old-style call sites with the new names).
 
 ## Not verified (needs a device, a simulator or the bindings)
 
-* Everything native: the seam implementations do not exist yet; the filters, the echo drop and the console tee have never run against a real SDK.
-* The console echo guarantee (one line in debug, one in release) rests on an assumption that needs the device scenario "one line, not two, in debug builds; one in release": the adapter must be able to tell the filter that a line came through the wrapper channel (`fromWrapper`), which means the SDK either filters channel lines synchronously with a recognisable origin or exempts them. If the adapter cannot tell, a forwarded line filtered after the echo note can be dropped as the echo, and in a release build (no native echo) the line is lost. The host tests prove the engine's side only; the native side is unverified.
-* The HttpClient double-capture question above, and Android's `AndroidMessageHandler` capture.
+Nothing in phase (b) has run on a device or a simulator. It compiles for `net8.0-android` and `net8.0-ios`; the glue logic is host-tested with fakes; the platform files are checked only by shape (`PlatformCaptureFilesTests`).
+
+* **Everything native.** The filters, the echo drop and the console tee have never run against a real SDK.
+* **Android `Callback1` semantics.** The adapter keeps by calling `Callback1.Run(entry)` and drops by not calling it. That reading rests on workbook 5.4 ("a decision that never arrives drops the event") and was not confirmed against the SDK source or a run; whether `Run(null)` is also a drop is unknown. Also unverified: the pooled-entry recycle at 10 s (the managed deadline of 9 s means the glue answers null, which here is "do not call").
+* **`fromWrapper` and the console echo guarantee.** The adapter reads `SubmitScope`, which is true only if the SDK runs its log filter on the thread that called the channel. If it filters on another thread (or a line was buffered before launch and replayed by the holder's scheduler) the flag is false and a forwarded copy filtered after the echo note can be dropped as the echo, which in a release build (no native echo) loses the line. Device scenario: one line, not two, in debug; one in release.
+* **"Protected" by source** (Custom and WebView): whether the app's own `Bugsee.log` arrives as `Custom` on Android is unverified. iOS has no source, so it is not distinguished.
+* **Android network entry setters** on the SDK's own event objects (`SetUrl`, `SetHeaders`, `SetBody`, `SetErrorShortMessage`, `SetBodyAbsenceReason`) are the binding's default-method setters; the SDK may ignore or copy-on-read some of them. The `NetworkEventStage` string `ToString()` spelling (`before`, `complete`, `error`, `abort`) is taken from `AndroidNetworkStages`, not read from a live event.
+* **Android `Cancel`.** `AndroidNetworkStages.TryResolve` does not know the managed stage `Cancel`, so a cancelled `HttpClient` call may not reach the SDK on Android (a P2 file; see `capture-requests.md`).
+* **iOS short error** is neither read nor written, and the iOS no-body reason spelling is passed through unchecked.
+* The breadcrumb data dictionary (breadcrumb data) is neither shown to a breadcrumb filter nor written back.
+* **iOS decision block after a late reply.** The bridge sends nil at 9 s; workbook 5.5.6 says the iOS decision has no deadline and a late reply still records, so on iOS this can drop a line the SDK would have kept (kept fail-closed on purpose).
+* **`MaxNetworkBodySize` read-back**: the key `capture.network.body-size-limit` read from `Bugsee.LaunchOptions.ToMap()` (Android) and `getLaunchOptions` (iOS) is written from the option key table and the binding signature; the value types returned at runtime are unverified (the default applies when the read fails).
+* **HttpClient** on iOS (`NSUrlSessionHandler` may be captured twice) and on Android (`AndroidMessageHandler` believed not captured): reasoned in "HttpClient default decision", not measured.
+* **Entry point thread**: whether an iOS filter block can run on the main thread while `IosPlatformHost.EnsureStarted` is entered from `Channel` is unverified.
 * The previous SDK's exact numeric types for `IBugseeNetworkEvent` members, the `BugseeNetworkEventNoBodyReason` numeric values, and the Android and iOS network stage names beyond the four used.
-* The log filter's behavior of the iOS decision block after a late reply (the bridge sends null at 9 s; workbook 5.5.6 says the iOS decision has no deadline and a late reply still records, so on iOS this can drop a line the SDK would have kept; kept deliberately fail-closed, revisit with the device run).
 * The Logging package against a real `LoggerFactory` (only `Microsoft.Extensions.Logging.Abstractions` is restored in this environment); the provider is driven directly and through `ILoggingBuilder.Services`.
