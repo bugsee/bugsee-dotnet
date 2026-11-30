@@ -53,14 +53,8 @@ internal static class DesignRules
         foreach (var type in Types(assembly, include))
         {
             var typeAnnotated = ContextOnTypeChain(type);
-            var isDelegate = type.BaseType?.FullName == "System.MulticastDelegate";
             foreach (var m in type.GetMembers(Declared))
             {
-                // The compiler writes a delegate's constructor, BeginInvoke and EndInvoke; the author only writes Invoke.
-                if (isDelegate && m.Name != "Invoke")
-                {
-                    continue;
-                }
                 var (api, hasReference, annotated) = Inspect(m);
                 if (!api || !hasReference || typeAnnotated || annotated)
                 {

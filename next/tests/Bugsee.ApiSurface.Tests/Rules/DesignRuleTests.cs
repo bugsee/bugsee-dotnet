@@ -37,21 +37,6 @@ public class DesignRuleTests
     }
 
     [Fact]
-    public void NullabilityRuleSkipsTheCompilerGeneratedMembersOfAnAnnotatedDelegate()
-    {
-        using var asm = OpenFixtures();
-        Assert.Empty(DesignRules.Nullability(asm.Assembly, t => IsFixture(t) && t.Name == "GoodDelegate"));
-    }
-
-    [Fact]
-    public void NullabilityRuleStillFlagsTheInvokeOfAnObliviousDelegate()
-    {
-        using var asm = OpenFixtures();
-        var v = DesignRules.Nullability(asm.Assembly, t => IsFixture(t) && t.Name == "BadDelegate");
-        Assert.Contains(v, x => x.Where.EndsWith("BadDelegate.Invoke", StringComparison.Ordinal));
-    }
-
-    [Fact]
     public void AsyncNamingRuleFlagsTaskReturningMembersWithoutTheSuffixAndAsyncVoid()
     {
         using var asm = OpenFixtures();

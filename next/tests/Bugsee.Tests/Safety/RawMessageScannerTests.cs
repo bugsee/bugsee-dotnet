@@ -1,4 +1,3 @@
-using System;
 using System.IO;
 using System.Linq;
 using Xunit;
@@ -141,44 +140,5 @@ class A
         Assert.Empty(RawMessageScanner.Scan("CompletionGate.cs", real));
         var planted = real.Replace(safe, "\"Report completion callback failed: \" + error");
         Assert.Contains(RawMessageScanner.Scan("CompletionGate.cs", planted), f => f.Rule == "R4");
-    }
-
-    private static string PlantTree(params (string Path, string Source)[] files)
-    {
-        var root = Path.Combine(Path.GetTempPath(), "bugsee-scan-" + Guid.NewGuid().ToString("N"));
-        foreach (var (rel, src) in files)
-        {
-            var full = Path.Combine(root, rel.Replace('/', Path.DirectorySeparatorChar));
-            Directory.CreateDirectory(Path.GetDirectoryName(full)!);
-            File.WriteAllText(full, src);
-        }
-        return root;
-    }
-
-    private const string ReadsMessage = "class C { string F(System.Exception e) { return e.Message; } }";
-
-    [Fact]
-    public void TheAuditedReportReasonFileMayReadMessage()
-    {
-        var root = PlantTree(("Internal/Facade/Exceptions/ReportReason.cs", ReadsMessage));
-        try { Assert.Empty(RawMessageScanner.ScanTree(root)); }
-        finally { Directory.Delete(root, true); }
-    }
-
-    [Fact]
-    public void ASameNamedFileElsewhereIsStillScanned()
-    {
-        var root = PlantTree(("Internal/Other/ReportReason.cs", ReadsMessage), ("ReportReason.cs", ReadsMessage));
-        try { Assert.Equal(2, RawMessageScanner.ScanTree(root).Count(f => f.Rule == "R1")); }
-        finally { Directory.Delete(root, true); }
-    }
-
-    [Fact]
-    public void TheAuditedFileIsExemptFromMessageReadsOnlyNotFromTheOtherRules()
-    {
-        var leak = "class C { string F(System.Exception e) { return $\"x {e}\"; } }";
-        var root = PlantTree(("Internal/Facade/Exceptions/ReportReason.cs", leak));
-        try { Assert.Contains(RawMessageScanner.ScanTree(root), f => f.Rule == "R3"); }
-        finally { Directory.Delete(root, true); }
     }
 }

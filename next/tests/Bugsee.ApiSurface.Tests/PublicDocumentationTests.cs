@@ -15,17 +15,6 @@ namespace BugseePlugin.ApiSurface.Tests;
 /// </summary>
 public class PublicDocumentationTests
 {
-    [Fact]
-    public void ADelegateTypeIsDocumentedByItsTypeEntryAloneItsCompilerGeneratedMembersAreNotRequired()
-    {
-        using var asm = new ShippedAssembly("net8.0", typeof(PublicDocumentationTests).Assembly.Location);
-        var keys = new[] { "T:BugseePlugin.ApiSurface.Tests.Fixtures.GoodDelegate" };
-        var missing = PublicDocumentation.Missing(asm.Assembly, keys)
-            .Where(m => m.Contains("GoodDelegate", StringComparison.Ordinal))
-            .ToList();
-        Assert.Empty(missing);
-    }
-
     [Theory]
     [MemberData(nameof(PublicSurfaceTests.PackageTfms), MemberType = typeof(PublicSurfaceTests))]
     public void EveryPublicTypeAndMemberIsDocumented(string package, string tfm)
@@ -38,32 +27,13 @@ public class PublicDocumentationTests
             .ToList();
 
         using var asm = p.Open(tfm);
-        var missing = PublicDocumentation.Missing(asm.Assembly, keys);
-
-        Assert.True(missing.Count == 0,
-            $"{package} ({tfm}): public API without XML documentation (a generated type that should not ship is a leak, not a doc gap):\n  "
-            + string.Join("\n  ", missing.OrderBy(x => x, StringComparer.Ordinal).Take(40)));
-    }
-}
-
-/// <summary>The documentation gate, over any assembly and a set of documentation-file member keys.</summary>
-internal static class PublicDocumentation
-{
-    public static System.Collections.Generic.List<string> Missing(Assembly assembly, System.Collections.Generic.IReadOnlyCollection<string> keys)
-    {
         var missing = new System.Collections.Generic.List<string>();
-        foreach (var type in assembly.GetExportedTypes())
+        foreach (var type in asm.Assembly.GetExportedTypes())
         {
             var typeName = type.FullName!.Replace('+', '.');
             if (!keys.Contains("T:" + typeName))
             {
                 missing.Add("T:" + typeName);
-            }
-
-            if (type.BaseType?.FullName == "System.MulticastDelegate")
-            {
-                // The compiler generates the members of a delegate; the T: entry (with its param and returns tags) is its contract.
-                continue;
             }
 
             const BindingFlags flags = BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
@@ -92,6 +62,8 @@ internal static class PublicDocumentation
             }
         }
 
-        return missing;
+        Assert.True(missing.Count == 0,
+            $"{package} ({tfm}): public API without XML documentation (a generated type that should not ship is a leak, not a doc gap):\n  "
+            + string.Join("\n  ", missing.OrderBy(x => x, StringComparer.Ordinal).Take(40)));
     }
 }
