@@ -40,11 +40,16 @@ internal static class SymbolDiscovery
             var isDir = Directory.Exists(full);
             if (!isDir && !File.Exists(full))
             {
-                result.Skipped.Add(new SkippedItem(SymbolKind.ManagedPdb, Path.GetFileName(full), SkipReason.MissingExplicitFile));
+                result.Skipped.Add(new SkippedItem(SymbolKind.ManagedPdb, Path.GetFileName(full), SkipReason.MissingExplicitFile) { Explicit = true });
                 continue;
             }
             var parent = Path.GetDirectoryName(full) ?? full;
+            var before = result.Skipped.Count;
             Classify(full, isDir, parent, options.Kinds, result, seen, IsIntermediate(parent), explicitFile: true);
+            for (var i = before; i < result.Skipped.Count; i++)
+            {
+                result.Skipped[i] = result.Skipped[i] with { Explicit = true };
+            }
         }
 
         ApplyLimits(result, options);

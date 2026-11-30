@@ -52,7 +52,7 @@ wired" in the reference (16.20) and nobody has shown a native frame symbolicated
 
 Exit codes (`ToolExit`): 0 ok (including dry run and a deliberate skip), 1 usage, 2 refused before sending (bad
 endpoint, guard, unspecified contract, `--strict` with no token), 3 nothing found, 4 an upload failed, 5 token rejected,
-6 retries exhausted, 7 file problem (too large, unreadable, an explicitly named file that is unusable), 8 time budget spent.
+6 retries exhausted, 7 file problem (a file that was dropped: too large, stale PDB, unreadable, or an explicitly named file that is unusable; set even when other files uploaded, and a dropped file is logged as a warning), 8 time budget spent.
 
 ## What gets uploaded, and what never does
 

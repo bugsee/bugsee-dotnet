@@ -288,4 +288,70 @@ public class DiscoveryTests
         Assert.Single(r.Included);
         Assert.Single(r.Warnings);
     }
+
+    // ---------------------------------------------------------------- malformed binaries must be skipped, not abort the run
+
+    [Fact]
+    public void An_elf_with_a_huge_section_offset_is_skipped_and_the_other_files_are_still_found()
+    {
+        using var t = new TempDir();
+        var bad = Builders.Elf(true, true, "0102030405060708");
+        Assert.Equal(2, bad[4]); // the fixture is ELF64
+        var shoff = (int)BitConverter.ToUInt64(bad, 0x28);
+        var shentsize = BitConverter.ToUInt16(bad, 0x3A);
+        var shnum = BitConverter.ToUInt16(bad, 0x3C);
+        var patched = false;
+        for (var i = 0; i < shnum; i++)
+        {
+            var at = shoff + i * shentsize;
+            if (BitConverter.ToUInt32(bad, at + 4) == 7) // the build-id note: sh_offset gets the high bit (negative as a long)
+            {
+                bad[at + 0x18 + 7] = 0x80;
+                patched = true;
+            }
+        }
+        Assert.True(patched);
+        t.WriteFile("lib/libbad.so", bad);
+        t.WriteFile("lib/libgood.so", Builders.Elf(true, true, "0102030405060708"));
+
+        var r = SymbolDiscovery.Run(Opts(t, SymbolKind.NativeSymbols));
+
+        Assert.Equal("libgood.so", Assert.Single(r.Included).Name);
+    }
+
+    [Fact]
+    public void A_fat64_macho_with_a_huge_slice_offset_does_not_abort_discovery()
+    {
+        using var t = new TempDir();
+        var fat = new byte[8 + 32];
+        new byte[] { 0xCA, 0xFE, 0xBA, 0xBF }.CopyTo(fat, 0); // FAT_MAGIC_64
+        fat[7] = 1;                                           // one arch
+        fat[8 + 8] = 0x80;                                    // slice offset 0x8000_0000_0000_0000
+        t.WriteFile("Bad.dSYM/Contents/Resources/DWARF/Bad", fat);
+        t.WriteFile("Good.dSYM/Contents/Resources/DWARF/Good", Builders.MachO(Builders.Uuid(1)));
+
+        var r = SymbolDiscovery.Run(Opts(t, SymbolKind.AppleDsym));
+
+        Assert.Contains(r.Included, c => c.Name == "Good.dSYM");
+    }
+
+    [Fact]
+    public void A_pdb_that_is_plain_metadata_without_a_pdb_stream_is_unreadable_not_a_crash()
+    {
+        using var t = new TempDir();
+        Copy(Assemblies.Library.Dll, t, "out/App.dll");
+        byte[] metadata;
+        using (var pe = new System.Reflection.PortableExecutable.PEReader(File.OpenRead(Assemblies.Library.Dll)))
+        {
+            metadata = pe.GetMetadata().GetContent().ToArray(); // BSJB magic, no #Pdb stream
+        }
+        t.WriteFile("out/App.pdb", metadata);
+        Copy(Assemblies.Library.Dll, t, "other/Other.dll");
+        Copy(Assemblies.Library.Pdb, t, "other/Other.pdb");
+
+        var r = SymbolDiscovery.Run(Opts(t, SymbolKind.ManagedPdb));
+
+        Assert.Equal("Other.pdb", Assert.Single(r.Included).Name);
+        Assert.Contains(r.Skipped, s => s.Name == "App.pdb" || s.Reason == SkipReason.UnreadableFile);
+    }
 }

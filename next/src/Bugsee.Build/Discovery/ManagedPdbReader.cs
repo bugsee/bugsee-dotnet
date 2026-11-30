@@ -69,7 +69,11 @@ internal static class ManagedPdbReader
             pdbStream.Position = 0;
             using var provider = MetadataReaderProvider.FromPortablePdbStream(pdbStream, MetadataStreamOptions.LeaveOpen);
             var reader = provider.GetMetadataReader();
-            var id = reader.DebugMetadataHeader!.Id.ToArray();
+            if (reader.DebugMetadataHeader == null)
+            {
+                return new PdbPair(PdbPairing.Unreadable, sibling, null);
+            }
+            var id = reader.DebugMetadataHeader.Id.ToArray();
             if (id.Length != 20)
             {
                 return new PdbPair(PdbPairing.Unreadable, sibling, null);
@@ -83,7 +87,7 @@ internal static class ManagedPdbReader
                 ? new PdbPair(PdbPairing.Match, sibling, pdbGuid.ToString("D"))
                 : new PdbPair(PdbPairing.Stale, sibling, null);
         }
-        catch (Exception e) when (e is IOException || e is BadImageFormatException || e is UnauthorizedAccessException || e is InvalidOperationException)
+        catch (Exception e) when (e is IOException || e is BadImageFormatException || e is UnauthorizedAccessException || e is InvalidOperationException || e is ArgumentException)
         {
             return new PdbPair(PdbPairing.Unreadable, null, null);
         }

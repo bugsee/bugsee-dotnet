@@ -56,6 +56,7 @@ internal static class UploadService
         report.Discovery = discovery;
         LogDiscovery(discovery, log);
 
+        var fileProblem = discovery.Skipped.Any(IsFileProblem);
         if (discovery.Skipped.Any(s => s.Reason is SkipReason.MissingExplicitFile or SkipReason.UnrecognizedExplicitFile))
         {
             report.Exit = ToolExit.FileProblem;
@@ -64,7 +65,7 @@ internal static class UploadService
         }
         if (discovery.Included.Count == 0)
         {
-            report.Exit = request.AllowEmpty ? ToolExit.Ok : ToolExit.NothingFound;
+            report.Exit = fileProblem ? ToolExit.FileProblem : request.AllowEmpty ? ToolExit.Ok : ToolExit.NothingFound;
             report.RunNote = "no symbol files were found";
             log.Warn("No symbol files were found under the given roots.");
             return report;
@@ -83,6 +84,10 @@ internal static class UploadService
                          + (i.CliType == null ? " [no upload type configured]" : string.Empty) + ".");
             }
             log.Info("Dry run: nothing was uploaded.");
+            if (fileProblem)
+            {
+                report.Exit = ToolExit.FileProblem;
+            }
             return report;
         }
 
@@ -157,8 +162,18 @@ internal static class UploadService
         }
 
         report.Exit = ExitFor(report.Outcomes);
+        if (fileProblem && report.Exit is ToolExit.Ok or ToolExit.PartialFailure)
+        {
+            // Something the user expected to be uploaded was dropped (too large, stale, unreadable, or named explicitly).
+            report.Exit = ToolExit.FileProblem;
+        }
         return report;
     }
+
+    /// <summary>A skip that means the run uploads less than the user expects, as opposed to an ordinary "not a symbol file".</summary>
+    internal static bool IsFileProblem(SkippedItem s) =>
+        s.Explicit || s.Reason is SkipReason.TooLarge or SkipReason.StalePdb or SkipReason.UnreadableFile
+            or SkipReason.MissingExplicitFile or SkipReason.UnrecognizedExplicitFile;
 
     internal static ToolExit ExitFor(IReadOnlyList<UploadOutcome> outcomes)
     {
@@ -211,7 +226,8 @@ internal static class UploadService
         }
         foreach (var s in d.Skipped)
         {
-            log.Info("Skipped " + s.Kind + " '" + s.Name + "': " + s.Reason + ".");
+            var text = "Skipped " + s.Kind + " '" + s.Name + "': " + s.Reason + ".";
+            if (IsFileProblem(s)) { log.Warn(text); } else { log.Info(text); }
         }
         if (d.Truncated)
         {

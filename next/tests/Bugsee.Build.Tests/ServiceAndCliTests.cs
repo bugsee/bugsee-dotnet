@@ -169,6 +169,56 @@ public class UploadServiceTests
         Assert.Equal(ToolExit.TransientExhausted, (await UploadService.RunAsync(Request(t, Fake.Token, transport: TransportKind.Http), Services(handler: flaky), new ListLog(), CancellationToken.None)).Exit);
     }
 
+    // -------------------------------------------------------------------------- dropped files are a file problem (exit 7)
+
+    private static UploadRequest WithDiscovery(UploadRequest r, DiscoveryOptions d) => r with { Discovery = d };
+
+    [Fact]
+    public async Task A_too_large_file_under_a_root_warns_and_exits_with_file_problem_even_when_others_upload()
+    {
+        using var t = WithMapping();
+        t.WriteText("big/mapping.txt", Builders.Mapping("id1") + new string('x', 5000));
+        var d = new DiscoveryOptions(new[] { t.Path }, Array.Empty<string>(), new HashSet<SymbolKind> { SymbolKind.AndroidMapping }, MaxFileBytes: 2000);
+        var runner = new FakeRunner();
+        var log = new ListLog();
+        var report = await UploadService.RunAsync(WithDiscovery(Request(t, Fake.Token), d), Services(runner), log, CancellationToken.None);
+        Assert.Equal(ToolExit.FileProblem, report.Exit);
+        Assert.Single(runner.Specs); // the other file still uploaded
+        Assert.Contains(log.Lines, l => l.StartsWith("W:") && l.Contains("TooLarge"));
+    }
+
+    [Fact]
+    public async Task An_explicit_too_large_file_exits_with_file_problem_not_nothing_found()
+    {
+        using var t = WithMapping();
+        var d = new DiscoveryOptions(Array.Empty<string>(), new[] { t.Combine("out", "mapping.txt") }, new HashSet<SymbolKind> { SymbolKind.AndroidMapping }, MaxFileBytes: 5);
+        var report = await UploadService.RunAsync(WithDiscovery(Request(t, Fake.Token), d), Services(), new ListLog(), CancellationToken.None);
+        Assert.Equal(ToolExit.FileProblem, report.Exit);
+    }
+
+    [Fact]
+    public async Task A_stale_pdb_under_a_root_warns_and_exits_with_file_problem()
+    {
+        using var t = new TempDir();
+        File.Copy(Assemblies.Library.Dll, t.Combine("App.dll"));
+        File.Copy(Assemblies.Tests.Pdb, t.Combine("App.pdb"));
+        var d = new DiscoveryOptions(new[] { t.Path }, Array.Empty<string>(), new HashSet<SymbolKind> { SymbolKind.ManagedPdb });
+        var log = new ListLog();
+        var report = await UploadService.RunAsync(WithDiscovery(Request(t, Fake.Token), d), Services(), log, CancellationToken.None);
+        Assert.Equal(ToolExit.FileProblem, report.Exit);
+        Assert.Contains(log.Lines, l => l.StartsWith("W:") && l.Contains("StalePdb"));
+    }
+
+    [Fact]
+    public async Task A_dry_run_also_reports_file_problems()
+    {
+        using var t = WithMapping();
+        t.WriteText("big/mapping.txt", Builders.Mapping("id1") + new string('x', 5000));
+        var d = new DiscoveryOptions(new[] { t.Path }, Array.Empty<string>(), new HashSet<SymbolKind> { SymbolKind.AndroidMapping }, MaxFileBytes: 2000);
+        var report = await UploadService.RunAsync(WithDiscovery(Request(t, "", dry: true), d), Services(), new ListLog(), CancellationToken.None);
+        Assert.Equal(ToolExit.FileProblem, report.Exit);
+    }
+
     // -------------------------------------------------------------------------- credentials never leak
 
     [Fact]

@@ -42,6 +42,10 @@ internal static class ElfReader
             }
 
             var table = new byte[shentsize * shnum];
+            if (shoff < 0 || shoff > s.Length)
+            {
+                return new ElfInfo(true, false, false, false, null);
+            }
             s.Position = shoff;
             if (s.Read(table, 0, table.Length) != table.Length)
             {
@@ -57,7 +61,7 @@ internal static class ElfReader
             }
 
             var str = Section(shstrndx);
-            if (str.Size <= 0 || str.Size > MaxNameTableBytes || str.Offset <= 0)
+            if (str.Size <= 0 || str.Size > MaxNameTableBytes || str.Offset <= 0 || str.Offset > s.Length)
             {
                 return new ElfInfo(true, true, false, false, null);
             }
@@ -98,6 +102,10 @@ internal static class ElfReader
                 }
                 else if (name == ".note.gnu.build-id" && sec.Size >= 16 && sec.Size <= 1024)
                 {
+                    if (sec.Offset < 0 || sec.Offset > s.Length)
+                    {
+                        return new ElfInfo(true, false, false, false, null);
+                    }
                     var note = new byte[sec.Size];
                     s.Position = sec.Offset;
                     if (s.Read(note, 0, note.Length) == note.Length)
@@ -114,7 +122,7 @@ internal static class ElfReader
             }
             return new ElfInfo(true, true, symtab, debug, buildId);
         }
-        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is ArgumentException || e is OverflowException)
         {
             return new ElfInfo(false, false, false, false, null);
         }

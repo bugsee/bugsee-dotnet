@@ -46,7 +46,11 @@ internal sealed record SymbolCandidate(
     bool IsDirectory,
     IReadOnlyList<string> Notes);
 
-internal sealed record SkippedItem(SymbolKind Kind, string Name, SkipReason Reason);
+internal sealed record SkippedItem(SymbolKind Kind, string Name, SkipReason Reason)
+{
+    /// <summary>True when the skipped item was named by the user with an explicit file argument.</summary>
+    public bool Explicit { get; init; }
+}
 
 internal sealed class DiscoveryResult
 {

@@ -49,7 +49,7 @@ internal static class MachOReader
                 ReadThin(s, 0, uuids);
             }
         }
-        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is ArgumentException || e is OverflowException)
         {
         }
         return uuids;
@@ -58,6 +58,10 @@ internal static class MachOReader
     private static void ReadThin(FileStream s, long offset, List<string> uuids)
     {
         var h = new byte[32];
+        if (offset < 0 || offset > s.Length)
+        {
+            return;
+        }
         s.Position = offset;
         if (s.Read(h, 0, 32) < 28)
         {
