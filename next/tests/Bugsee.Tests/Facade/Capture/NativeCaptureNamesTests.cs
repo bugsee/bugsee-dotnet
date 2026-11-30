@@ -61,4 +61,12 @@ public class NativeCaptureNamesTests
     [InlineData(true, 102400)]
     public void TheBodyLimitComesFromTheLaunchOptionOrTheDefault(object? raw, int expected)
         => Assert.Equal(expected, NativeCaptureNames.BodyLimit(raw));
+
+    [Fact]
+    public void AReaderThatThrowsFallsBackToTheDefaultAndKeepsTheMessageOut()
+        => Assert.Equal(102400, NativeCaptureNames.BodyLimitFrom(() => throw new System.InvalidOperationException("SECRET-VALUE-123")));
+
+    [Fact]
+    public void AReaderThatReturnsAValueIsConverted()
+        => Assert.Equal(777, NativeCaptureNames.BodyLimitFrom(() => 777L));
 }
