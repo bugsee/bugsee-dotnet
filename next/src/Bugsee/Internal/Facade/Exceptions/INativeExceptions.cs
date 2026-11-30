@@ -21,8 +21,8 @@ namespace BugseePlugin.Internal.Facade.Exceptions
 
         /// <summary>
         /// Files an unhandled exception (a crash report). With <paramref name="processIsTerminating"/> the process is about
-        /// to die: the implementation must persist the report before it returns (nothing runs afterwards) and must not
-        /// wait for anything. Android: <c>logUnhandledException</c>. iOS: <c>logUnhandledException:reason:completion:</c>.
+        /// to die: the implementation must persist the report before it returns (nothing runs afterwards). It waits for nothing,
+        /// except on a platform whose native call only reports completion (iOS), where <c>NativeExceptionsAdapter</c> waits at most 2 seconds for it. Android: <c>logUnhandledException</c>. iOS: <c>logUnhandledException:reason:completion:</c>.
         /// </summary>
         void LogUnhandledException(ManagedExceptionPayload payload, bool processIsTerminating, Action<bool> completion);
 

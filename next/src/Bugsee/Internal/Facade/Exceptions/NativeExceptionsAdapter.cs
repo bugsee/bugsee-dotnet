@@ -36,21 +36,63 @@ namespace BugseePlugin.Internal.Facade.Exceptions
         /// <summary>The longest a dying process waits for the native completion (nothing else is waited for, ever).</summary>
         public static readonly TimeSpan DefaultTerminatingWait = TimeSpan.FromSeconds(2);
 
+        private readonly IExceptionsNativeApi _native;
+        private readonly TimeSpan _terminatingWait;
+
         public NativeExceptionsAdapter(IExceptionsNativeApi native, IExceptionHookSource hooks, IProcessTerminator terminator, TimeSpan? terminatingWait = null)
         {
-            throw new NotImplementedException();
+            _native = native;
+            Hooks = hooks;
+            Terminator = terminator;
+            _terminatingWait = terminatingWait ?? DefaultTerminatingWait;
         }
 
-        public bool IsRunning => throw new NotImplementedException();
+        public bool IsRunning => _native.IsLaunched;
 
-        public IExceptionHookSource Hooks => throw new NotImplementedException();
+        public IExceptionHookSource Hooks { get; }
 
-        public IProcessTerminator Terminator => throw new NotImplementedException();
+        public IProcessTerminator Terminator { get; }
 
-        public void LogException(ManagedExceptionPayload payload, string domain, int skipFrames, Action<bool> completion) =>
-            throw new NotImplementedException();
+        public void LogException(ManagedExceptionPayload payload, string domain, int skipFrames, Action<bool> completion)
+        {
+            if (_native.CompletesNatively)
+            {
+                _native.LogHandled(payload, domain, skipFrames, completion);
+                return;
+            }
+            _native.LogHandled(payload, domain, skipFrames, null);
+            completion(true);
+        }
 
-        public void LogUnhandledException(ManagedExceptionPayload payload, bool processIsTerminating, Action<bool> completion) =>
-            throw new NotImplementedException();
+        public void LogUnhandledException(ManagedExceptionPayload payload, bool processIsTerminating, Action<bool> completion)
+        {
+            if (!_native.CompletesNatively)
+            {
+                _native.LogUnhandled(payload, null);
+                completion(true);
+                return;
+            }
+            if (!processIsTerminating)
+            {
+                _native.LogUnhandled(payload, completion);
+                return;
+            }
+
+            // A dying process: nothing runs after the abort, so give the SDK a bounded moment to finish persisting. The event is
+            // not disposed: a late completion on a native thread would otherwise hit a disposed handle.
+            var persisted = new ManualResetEvent(false);
+            _native.LogUnhandled(payload, ok =>
+            {
+                try
+                {
+                    completion(ok);
+                }
+                finally
+                {
+                    persisted.Set();
+                }
+            });
+            persisted.WaitOne(_terminatingWait);
+        }
     }
 }

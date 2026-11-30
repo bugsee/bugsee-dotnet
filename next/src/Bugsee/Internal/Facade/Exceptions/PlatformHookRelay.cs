@@ -1,4 +1,6 @@
 using System;
+using BugseePlugin.Internal.Facade.Core;
+using BugseePlugin.Internal.Safety;
 
 namespace BugseePlugin.Internal.Facade.Exceptions
 {
@@ -18,13 +20,64 @@ namespace BugseePlugin.Internal.Facade.Exceptions
     /// </summary>
     internal sealed class PlatformHookRelay : IExceptionHookSource
     {
+        private readonly IPlatformUnhandledEvent _source;
+        private readonly object _gate = new object();
+        private IExceptionHookSink? _sink;
+        private bool _subscribed;
+
         public PlatformHookRelay(IPlatformUnhandledEvent source)
         {
-            throw new NotImplementedException();
+            _source = source;
         }
 
-        public void Attach(IExceptionHookSink sink, BugseeExceptionHandlers which) => throw new NotImplementedException();
+        public void Attach(IExceptionHookSink sink, BugseeExceptionHandlers which)
+        {
+            lock (_gate)
+            {
+                DetachLocked();
+                if ((which & BugseeExceptionHandlers.Platform) == 0)
+                {
+                    return;
+                }
+                _sink = sink;
+                _subscribed = true;
+                _source.Subscribe(OnRaised);
+            }
+        }
 
-        public void Detach() => throw new NotImplementedException();
+        public void Detach()
+        {
+            lock (_gate)
+            {
+                DetachLocked();
+            }
+        }
+
+        private void DetachLocked()
+        {
+            _sink = null;
+            if (_subscribed)
+            {
+                _subscribed = false;
+                _source.Unsubscribe();
+            }
+        }
+
+        private void OnRaised(Exception exception)
+        {
+            try
+            {
+                IExceptionHookSink? sink;
+                lock (_gate)
+                {
+                    sink = _sink;
+                }
+                sink?.OnPlatformUnhandled(exception, true);
+            }
+            catch (Exception error)
+            {
+                FacadeDiagnostics.Warn(SafeError.Describe("Platform hook", error));
+            }
+        }
     }
 }
