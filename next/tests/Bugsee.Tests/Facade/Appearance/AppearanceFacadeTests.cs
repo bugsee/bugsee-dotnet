@@ -225,6 +225,23 @@ public class AppearanceFacadeTests
     }
 
     [Fact]
+    public void AnUnknownNameOrTheWrongKindOfValueNeverReachesNative()
+    {
+        var fake = new FakeNativeAppearance();
+        using var log = FacadeDiagnostics.Capture();
+        using (Use(NativePlatform.Android, fake))
+        {
+            AppearanceAccess.SetColor(AppearanceArea.Report, "NoSuchName", BugseeColor.FromArgb(1));
+            AppearanceAccess.SetColor(AppearanceArea.Report, "SummaryPlaceholder", BugseeColor.FromArgb(1)); // a text name
+            AppearanceAccess.SetString(AppearanceArea.Report, "TextColor", "x");                            // a color name
+            Assert.Null(AppearanceAccess.GetColor(AppearanceArea.Report, "NoSuchName"));
+            Assert.Null(AppearanceAccess.GetColor(AppearanceArea.Report, "SummaryPlaceholder"));
+            Assert.Null(AppearanceAccess.GetString(AppearanceArea.Report, "TextColor"));
+        }
+        Assert.Empty(fake.Calls);
+    }
+
+    [Fact]
     public void TheNeutralSeamKeepsNothing()
     {
         var n = NeutralAppearance.Instance;
