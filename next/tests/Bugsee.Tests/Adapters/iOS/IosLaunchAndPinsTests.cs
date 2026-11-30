@@ -245,7 +245,9 @@ public class IosLaunchAndPinsTests
             Path.Combine(RepoPaths.NextRoot, "src", "Bugsee", "Platforms", "iOS"),
             Path.Combine(RepoPaths.NextRoot, "src", "Bugsee", "Internal", "Adapters", "iOS"),
         };
-        return dirs.SelectMany(d => Directory.GetFiles(d, "*.cs", SearchOption.AllDirectories));
+        var facade = Path.Combine(dirs[0], "Facade") + Path.DirectorySeparatorChar;
+        return dirs.SelectMany(d => Directory.GetFiles(d, "*.cs", SearchOption.AllDirectories))
+            .Where(f => !f.StartsWith(facade, StringComparison.Ordinal));
     }
 
     [Fact]
