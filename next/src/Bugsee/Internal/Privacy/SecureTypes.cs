@@ -39,7 +39,9 @@ public readonly record struct IntRect(int Left, int Top, int Right, int Bottom) 
 /// </summary>
 public readonly record struct DisplayGeometry(double Width, double Height, double Density);
 
-/// <summary>Implemented by the platform binding. Called on every snapshot computation, never cached by the core.</summary>
+/// <summary>Implemented by the platform binding. Called on every snapshot computation, never cached by the core.
+/// The registry calls it OUTSIDE its lock, from whichever thread asks for a snapshot; it may block or hop threads
+/// but must not wait for a thread that is itself waiting on a registry call that has not returned.</summary>
 public interface IDisplayMetrics
 {
     DisplayGeometry GetGeometry(int displayId);

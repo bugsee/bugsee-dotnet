@@ -54,6 +54,11 @@ public class RawMessageScannerTests
     [InlineData("R6", "class A { void F() { try { } catch (System.Exception ex) { System.Console.WriteLine(ex); } } }")]
     [InlineData("R6", "class A { void F() { try { } catch (System.Exception ex) { throw new System.InvalidOperationException(\"op\", ex); } } }")]
     [InlineData("R6", "class A { void F(System.Text.StringBuilder sb) { try { } catch (System.Exception ex) { sb.Append(ex); } } }")]
+    [InlineData("R3", "using System; class A { string F() { try { return \"\"; } catch (Exception ex) { return $\"failed: {ex}\"; } } }")]
+    [InlineData("R4", "using System; class A { string F() { try { return \"\"; } catch (Exception error) { return \"failed: \" + error; } } }")]
+    [InlineData("R5", "using System; class A { string F() { try { return \"\"; } catch (Exception ex) { return string.Format(\"{0}\", ex); } } }")]
+    [InlineData("R6", "using System; class A { void F() { try { } catch (Exception ex) { Log(ex); } } void Log(object o) { } }")]
+    [InlineData("R2", "using System; class A { string F() { try { return \"\"; } catch (Exception ex) { return ex.ToString(); } } }")]
     public void HostileFixtureIsFlagged(string rule, string source)
     {
         var findings = RawMessageScanner.Scan("hostile.cs", source);
@@ -105,5 +110,18 @@ class A
     void G(System.Exception error) { if (error == null) throw new System.ArgumentNullException(nameof(error)); }
 }";
         Assert.Empty(RawMessageScanner.Scan("clean.cs", src));
+    }
+
+    [Fact]
+    public void PlantedConcatenationInARealLibraryFileIsFlagged()
+    {
+        // Guards against the scanner going blind on the spelling the library really uses (catch (Exception error)).
+        var path = Path.Combine(LibraryRoot, "Internal", "Reports", "CompletionGate.cs");
+        var real = File.ReadAllText(path);
+        const string safe = "SafeError.Describe(\"Report completion callback\", error)";
+        Assert.Contains(safe, real);
+        Assert.Empty(RawMessageScanner.Scan("CompletionGate.cs", real));
+        var planted = real.Replace(safe, "\"Report completion callback failed: \" + error");
+        Assert.Contains(RawMessageScanner.Scan("CompletionGate.cs", planted), f => f.Rule == "R4");
     }
 }

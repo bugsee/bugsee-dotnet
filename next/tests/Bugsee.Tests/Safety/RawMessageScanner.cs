@@ -15,7 +15,8 @@
 //       Console) or as an argument of a new ...Exception(...) (an inner exception carries its message to whoever
 //       prints it)
 // A "tracked exception variable" is any identifier declared with a type whose name ends in Exception (catch
-// variables, parameters, locals, out/pattern variables), plus simple aliases (x = v;). SafeError.Describe(...) and
+// variables, parameters, locals, out/pattern variables; qualified (System.Exception ex) and unqualified (Exception ex)
+// spellings alike), plus simple aliases (x = v;). SafeError.Describe(...) and
 // SafeError.ClassName(...) calls are the audited sink and are removed before rules R4-R6 run.
 // It FAILS (rule UNREADABLE) on constructs it cannot read: raw string literals ("""), and, in the tree test, on any
 // native-language source (.java .kt .m .mm .h .swift .c .cpp) under src/Bugsee.
@@ -56,7 +57,7 @@ internal static class RawMessageScanner
     };
 
     private static readonly Regex Declaration =
-        new(@"\b[A-Za-z_][\w.]*Exception\??\s+([A-Za-z_]\w*)\b", RegexOptions.Compiled);
+        new(@"\b[\w.]*Exception\??\s+([A-Za-z_]\w*)\b", RegexOptions.Compiled);
 
     private static readonly Regex MessageAccess = new(@"\.\s*Message\b", RegexOptions.Compiled);
 

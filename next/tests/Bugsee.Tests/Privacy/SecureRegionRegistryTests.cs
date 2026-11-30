@@ -383,14 +383,52 @@ public class SecureRegionRegistryTests
     // ---- fail closed on metrics failure ----
 
     [Fact]
-    public void MetricsFailureKeepsThePreviousSnapshot()
+    public void MetricsFailureKeepsThePreviousSnapshotWhenNothingChanged()
     {
         var (registry, metrics, main) = New();
         registry.Update(main, "a", 0, L(R(0, 0, 10, 10)));
         var good = registry.GetSnapshot(0);
         metrics.Throw = true;
-        registry.Update(main, "a", 0, L(R(0, 0, 99, 99)));
         Assert.Same(good, registry.GetSnapshot(0));
+    }
+
+    [Fact]
+    public void RegionAddedOrMovedDuringMetricsFailureIsCovered()
+    {
+        var (registry, metrics, main) = New();
+        registry.Update(main, "a", 0, L(R(0, 0, 10, 10)));
+        registry.GetSnapshot(0);
+        metrics.Throw = true;
+        registry.Update(main, "a", 0, L(R(0, 0, 99, 99)));
+        Assert.Equal(new[] { new IntRect(0, 0, int.MaxValue, int.MaxValue) }, registry.GetSnapshot(0).Rectangles.ToArray());
+    }
+
+    [Fact]
+    public void MetricsAreReadOutsideTheRegistryLock()
+    {
+        // The callback waits for another thread that itself calls into the registry; with the callback inside the
+        // lock this deadlocks (the wait times out and the assertion fails).
+        SecureRegionRegistry? registry = null;
+        var metrics = new ReentrantMetrics(() =>
+        {
+            var t = System.Threading.Tasks.Task.Run(() => registry!.Update(registry.ClaimLane("other"), "o", 0, L(R(0, 0, 1, 1))));
+            return t.Wait(System.TimeSpan.FromSeconds(5));
+        });
+        registry = new SecureRegionRegistry(NativeUnit.PhysicalPixels, metrics);
+        registry.GetSnapshot(0);
+        Assert.True(metrics.OtherThreadFinished);
+    }
+
+    private sealed class ReentrantMetrics : IDisplayMetrics
+    {
+        private readonly System.Func<bool> _probe;
+        public bool OtherThreadFinished;
+        public ReentrantMetrics(System.Func<bool> probe) => _probe = probe;
+        public DisplayGeometry GetGeometry(int displayId)
+        {
+            OtherThreadFinished = _probe();
+            return new DisplayGeometry(1000, 2000, 1);
+        }
     }
 
     [Fact]

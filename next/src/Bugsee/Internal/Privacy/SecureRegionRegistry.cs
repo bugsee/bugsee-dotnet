@@ -25,8 +25,9 @@ namespace Bugsee.Internal.Privacy;
 /// 6.8.5 <see cref="ClaimLane"/> supersedes any earlier claim on the surface (dropping its rectangles and origin);
 ///       writes with a released or superseded <see cref="LaneToken"/> are ignored.
 /// 6.8.8 every served rectangle is clamped to the display, right/bottom included.
-/// If the display metrics cannot be read, the previous snapshot is kept; with none yet, ONE rectangle covering
-/// everything is served (fail closed, 6.6.3). Nothing is ever logged here.
+/// If the display metrics cannot be read, the previous snapshot is kept only while no write happened since it was
+/// computed; otherwise (and with none yet) ONE rectangle covering everything is served (fail closed, 6.6.3).
+/// IDisplayMetrics is called OUTSIDE the registry lock, so it may block or hop threads. Nothing is ever logged here.
 ///
 /// Not public API; the facade will hide it.
 /// </summary>
@@ -38,6 +39,7 @@ public sealed class SecureRegionRegistry
     private readonly Dictionary<string, Lane> _lanes = new(StringComparer.Ordinal);
     private readonly Dictionary<int, DisplayState> _displays = new();
     private long _generation;
+    private long _changes; // bumped by every state-changing call; lets a metrics failure tell removals from additions
 
     public SecureRegionRegistry(NativeUnit unit, IDisplayMetrics metrics)
     {
@@ -53,6 +55,7 @@ public sealed class SecureRegionRegistry
         if (string.IsNullOrEmpty(surface)) throw new ArgumentException("Surface id must not be empty.", nameof(surface));
         lock (_gate)
         {
+            _changes++;
             var lane = new Lane(++_generation);
             _lanes[surface] = lane;
             return new LaneToken(surface, lane.Generation);
@@ -68,6 +71,7 @@ public sealed class SecureRegionRegistry
             {
                 return false;
             }
+            _changes++;
             _lanes.Remove(token.Surface);
             return true;
         }
@@ -90,6 +94,7 @@ public sealed class SecureRegionRegistry
             {
                 return false;
             }
+            _changes++;
             var lane = _lanes[token.Surface];
             lane.OriginKnown = true;
             lane.OriginX = x;
@@ -107,6 +112,7 @@ public sealed class SecureRegionRegistry
             {
                 return false;
             }
+            _changes++;
             _lanes[token.Surface].OriginKnown = false;
             return true;
         }
@@ -127,6 +133,7 @@ public sealed class SecureRegionRegistry
             {
                 return false;
             }
+            _changes++;
             var lane = _lanes[token.Surface];
             if (copy.Length == 0)
             {
@@ -145,7 +152,9 @@ public sealed class SecureRegionRegistry
     {
         lock (_gate)
         {
-            return IsCurrentLocked(token) && _lanes[token.Surface].Entries.Remove((owner, display));
+            if (!IsCurrentLocked(token)) return false;
+            _changes++;
+            return _lanes[token.Surface].Entries.Remove((owner, display));
         }
     }
 
@@ -155,6 +164,7 @@ public sealed class SecureRegionRegistry
         var removed = 0;
         lock (_gate)
         {
+            _changes++;
             foreach (var lane in _lanes.Values)
             {
                 foreach (var key in lane.Entries.Keys.Where(k => k.Owner == owner).ToList())
@@ -170,9 +180,10 @@ public sealed class SecureRegionRegistry
     /// <summary>The current served set for a display; moves the version when it differs from the previous one.</summary>
     public SecureSnapshot GetSnapshot(int display)
     {
+        var geometry = ReadGeometry(display); // outside the gate: the platform callback may block or hop threads
         lock (_gate)
         {
-            return RefreshLocked(display);
+            return RefreshLocked(display, geometry);
         }
     }
 
@@ -182,9 +193,10 @@ public sealed class SecureRegionRegistry
     /// </summary>
     public bool TryTakePublication(int display, out SecureSnapshot snapshot)
     {
+        var geometry = ReadGeometry(display);
         lock (_gate)
         {
-            snapshot = RefreshLocked(display);
+            snapshot = RefreshLocked(display, geometry);
             var state = _displays[display];
             if (state.Published && state.PublishedVersion == snapshot.Version)
             {
@@ -199,7 +211,7 @@ public sealed class SecureRegionRegistry
     private bool IsCurrentLocked(LaneToken token) =>
         token != null && _lanes.TryGetValue(token.Surface, out var lane) && lane.Generation == token.Generation;
 
-    private SecureSnapshot RefreshLocked(int display)
+    private SecureSnapshot RefreshLocked(int display, DisplayGeometry? geometry)
     {
         if (!_displays.TryGetValue(display, out var state))
         {
@@ -207,7 +219,7 @@ public sealed class SecureRegionRegistry
             _displays[display] = state;
         }
 
-        var served = ComputeLocked(display, state);
+        var served = ComputeLocked(display, state, geometry);
         if (state.Snapshot != null && state.Snapshot.RawRects.AsSpan().SequenceEqual(served))
         {
             return state.Snapshot;
@@ -215,24 +227,30 @@ public sealed class SecureRegionRegistry
 
         state.Version = state.Snapshot == null ? 1 : NextVersion(state.Version);
         state.Snapshot = new SecureSnapshot(display, state.Version, served);
+        state.ComputedAtChange = _changes;
         return state.Snapshot;
     }
 
-    private IntRect[] ComputeLocked(int display, DisplayState state)
+    private DisplayGeometry? ReadGeometry(int display)
     {
-        DisplayGeometry geometry;
         try
         {
-            geometry = _metrics.GetGeometry(display);
-            if (!IsUsable(geometry))
-            {
-                throw new InvalidOperationException("Display geometry is unusable.");
-            }
+            var geometry = _metrics.GetGeometry(display);
+            return IsUsable(geometry) ? geometry : null;
         }
         catch (Exception)
         {
-            // Fail closed (6.6.3): keep what was served; with nothing served yet, cover everything.
-            return state.Snapshot != null
+            return null;
+        }
+    }
+
+    private IntRect[] ComputeLocked(int display, DisplayState state, DisplayGeometry? measured)
+    {
+        if (measured is not { } geometry)
+        {
+            // Fail closed (6.6.3). Keeping the last served set is only safe while nothing was added or moved since
+            // it was computed (a removal can only shrink what needs covering); otherwise cover everything.
+            return state.Snapshot != null && state.ComputedAtChange == _changes
                 ? state.Snapshot.RawRects
                 : new[] { new IntRect(0, 0, int.MaxValue, int.MaxValue) };
         }
@@ -296,6 +314,7 @@ public sealed class SecureRegionRegistry
     {
         public int Version;
         public SecureSnapshot? Snapshot;
+        public long ComputedAtChange;
         public bool Published;
         public int PublishedVersion;
     }
