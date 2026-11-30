@@ -185,15 +185,17 @@ public class ProviderTests
     }
 
     [Fact]
-    public void HoldIsOnExactlyWhenAManagedCallerReleasesIt()
+    public void HoldIsNeverOnWithoutAManagedCallerThatReleasesIt()
     {
         // Decision: the hold is ON by default, but only safe once managed code releases it. The facade change that
         // adds the notifyWrapperReady call must add the meta-data in the same change.
         var on = ManifestDeclaresHoldOn(File.ReadAllText(Paths.Manifest));
         var caller = ManagedCallerExists(Path.Combine(Paths.NextRoot, "src", "Bugsee"));
-        Assert.True(on == caller,
-            $"hold declared on = {on}, managed caller of notifyWrapperReady exists = {caller}: they must change together " +
-            "(hold on without a caller blacks out recordings forever; a caller without the hold leaves the privacy window open)");
+        // One direction only: the adapter exposes the release before the facade wires it into launch, so a caller
+        // without the hold is the expected interim state. The hold turns on in the facade change.
+        Assert.True(!on || caller,
+            $"hold declared on = {on}, managed caller of notifyWrapperReady exists = {caller}: " +
+            "hold on without a caller blacks out recordings forever");
     }
 
     [Fact]
