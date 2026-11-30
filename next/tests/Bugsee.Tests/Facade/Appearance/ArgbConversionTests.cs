@@ -47,6 +47,13 @@ public class ArgbConversionTests
         Assert.Equal(unchecked((int)0x80FF0000), ArgbConversion.FromUnit(1, 0, 0, 0.5)); // 127.5 rounds away from zero
     }
 
+    [Fact]
+    public void AHalfByteRoundsAwayFromZeroNotToEven()
+    {
+        // 126.5 is a tie: away from zero gives 127 (0x7F), to-even would give 126
+        Assert.Equal(unchecked((int)0xFF7F0000), ArgbConversion.FromUnit(126.5 / 255.0, 0, 0, 1));
+    }
+
     [Theory]
     [InlineData(double.NaN, 0, 0, 1)]
     [InlineData(0, double.PositiveInfinity, 0, 1)]

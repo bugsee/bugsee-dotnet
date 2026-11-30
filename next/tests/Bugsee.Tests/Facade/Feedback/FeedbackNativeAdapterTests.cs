@@ -41,7 +41,7 @@ internal sealed class RecordingListener : IFeedbackListener
 
     public void OnMessagesReceived(IReadOnlyList<string?>? messages)
     {
-        Received.Add(messages == null ? Array.Empty<string>() : new List<string?>(messages).ConvertAll(m => m ?? "<null>").ToArray());
+        Received.Add(messages == null ? new[] { "<null-list>" } : new List<string?>(messages).ConvertAll(m => m ?? "<null>").ToArray());
         if (Throw) throw new InvalidOperationException("SECRET-LISTENER");
     }
 
@@ -122,9 +122,12 @@ public class FeedbackNativeAdapterTests
         var second = new RecordingListener();
         adapter.SetListener(first);
         var oldSent = native.Sent!;
+        var oldReceived = native.Received!;
         adapter.SetListener(second);
         oldSent("late");
+        oldReceived(new[] { "late" });
         Assert.Empty(first.Sent);
+        Assert.Empty(first.Received);
         native.Sent!("now");
         Assert.Equal(new string?[] { "now" }, second.Sent);
     }

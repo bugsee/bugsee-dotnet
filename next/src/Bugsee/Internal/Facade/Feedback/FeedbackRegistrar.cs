@@ -17,8 +17,44 @@ namespace BugseePlugin.Internal.Facade.Feedback
             _create = create ?? throw new ArgumentNullException(nameof(create));
         }
 
-        public bool IsRegistered => throw new NotImplementedException();
+        private readonly object _gate = new object();
+        private bool _registered;
 
-        public bool Register() => throw new NotImplementedException();
+        public bool IsRegistered
+        {
+            get
+            {
+                lock (_gate)
+                {
+                    return _registered;
+                }
+            }
+        }
+
+        public bool Register()
+        {
+            lock (_gate)
+            {
+                if (_registered)
+                {
+                    return true;
+                }
+                try
+                {
+                    var native = _create();
+                    if (native == null)
+                    {
+                        return false;
+                    }
+                    _hub.Register(new FeedbackNativeAdapter(native));
+                    _registered = true;
+                    return true;
+                }
+                catch (Exception)
+                {
+                    return false; // nothing of the exception is kept; the next call retries
+                }
+            }
+        }
     }
 }

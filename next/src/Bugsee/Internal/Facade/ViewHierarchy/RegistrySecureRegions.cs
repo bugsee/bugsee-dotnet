@@ -20,6 +20,17 @@ namespace BugseePlugin.Internal.Facade.ViewHierarchy
             _snapshot = snapshot ?? throw new ArgumentNullException(nameof(snapshot));
         }
 
-        public IReadOnlyList<ScreenRect> Snapshot() => throw new NotImplementedException();
+        public IReadOnlyList<ScreenRect> Snapshot()
+        {
+            var result = new List<ScreenRect>();
+            foreach (var display in _displays())
+            {
+                foreach (var r in _snapshot(display).Rectangles)
+                {
+                    result.Add(new ScreenRect(r.Left, r.Top, r.Right, r.Bottom));
+                }
+            }
+            return result;
+        }
     }
 }

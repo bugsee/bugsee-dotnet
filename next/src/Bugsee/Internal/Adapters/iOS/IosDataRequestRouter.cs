@@ -35,7 +35,7 @@ namespace BugseePlugin.Internal.Adapters.Ios
 
         public IosDataRequestRouter(Func<IViewHierarchySource?>? source = null)
         {
-            _source = source ?? (() => null);
+            _source = source ?? (() => IosViewHierarchySlot.Current);
         }
 
         public long ViewHierarchyRequestCount => Interlocked.Read(ref _viewHierarchyRequests);
