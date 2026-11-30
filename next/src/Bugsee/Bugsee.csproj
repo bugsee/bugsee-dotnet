@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- Floor is net8.0 (decision 2026-11-30). No Xamarin, no netstandard. -->
+    <TargetFrameworks>net8.0;net8.0-android;net8.0-ios</TargetFrameworks>
+    <RootNamespace>Bugsee</RootNamespace>
+    <AssemblyName>Bugsee</AssemblyName>
+    <PackageId>Bugsee</PackageId>
+    <IsPackable>false</IsPackable>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);1591</NoWarn>
+  </PropertyGroup>
+  <PropertyGroup Condition="$(TargetFramework.EndsWith('-android'))">
+    <SupportedOSPlatformVersion>$(BugseeAndroidMinSdkVersion).0</SupportedOSPlatformVersion>
+  </PropertyGroup>
+  <PropertyGroup Condition="$(TargetFramework.EndsWith('-ios'))">
+    <SupportedOSPlatformVersion>$(BugseeIosDeploymentTarget)</SupportedOSPlatformVersion>
+  </PropertyGroup>
+</Project>
