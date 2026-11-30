@@ -8,6 +8,8 @@ namespace BugseePlugin.Internal.Facade.Data
     /// payload copying) lives in <see cref="DataOperations"/> and only ever calls this interface. The Android and iOS
     /// implementations (Platforms/*/Facade/Data, written once the bindings expose the members listed in
     /// docs/facade/p3-data.md) are conversions only. Plain net8.0 uses <see cref="NeutralData"/>.
+    /// The native Event, Trace, Log, AddBreadcrumb and Notify calls return void on both SDKs, so the bool results of those
+    /// methods carry no native answer: implementations return true after a non-throwing call (native returns void).
     /// Every method may throw; the facade's guard catches it. Nothing here may be called with a value that was not
     /// validated by <see cref="DataOperations"/> first.
     /// </summary>

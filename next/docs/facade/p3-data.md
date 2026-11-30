@@ -31,12 +31,15 @@ All in `namespace BugseePlugin` on `Bugsee` (static) and mirrored on `IBugsee`. 
 ### C1-C5 events, traces, app log, breadcrumbs, notify
 | Member | Behavior |
 |---|---|
-| `bool Event(string name, IDictionary<string, object>? parameters = null)` | payload deep-copied and validated by `PayloadCopier`: strings, bools, finite numbers < 2^63, `IDictionary` with string keys, lists/arrays; at most 16 container levels (a cycle therefore fails), 10 000 values, non-empty keys; a bad payload drops the whole event; returns native's answer |
+| `bool Event(string name, IDictionary<string, object>? parameters = null)` | payload deep-copied and validated by `PayloadCopier`: strings, bools, finite numbers < 2^63, `IDictionary` with string keys, lists/arrays; at most 16 container levels (a cycle therefore fails), 10 000 values, non-empty keys; a bad payload drops the whole event; the bool means only "validated and handed to the SDK without throwing" (see the note below) |
 | `void Trace(string name, object value)` | value is string/bool/number (same validator as attributes) |
 | `void Log(string message, BugseeLogLevel level = Debug)` | unknown level (incl. `Invalid`) is recorded as `Info`; app log lines bypass the filters by SDK design |
 | `bool AddBreadcrumb(BugseeBreadcrumb crumb)` | properties are read once; `Data` copied like event parameters; level crosses by NAME (`debug/info/warning/error/fatal`, pinned to the channel's `BreadcrumbLevelTable.ManagedNames`) |
 | `bool Notify(string title, string? body = null, BugseeSeverityLevel? severity = null, IReadOnlyDictionary<string,string>? fields = null, bool urgent = false)` | title required; severity must be a defined value; fields copied, null values/empty keys reject the call |
 | C6 | **No code.** The notification-bar trigger is the option `AndroidLaunchOptions.NotificationBarTrigger` (`reporting.triggers.notification-bar`), owned by the options module (see `p3-data-requests.md`). No push API exists in either SDK |
+
+There is **no native answer** for `Event`, `Trace`, `Log`, `AddBreadcrumb` and `Notify`: on both shipped SDKs they return void (Android `library.api` lines 3, 20-21, 52-56 all return `V`; iOS `Bugsee.h` lines 429-471 and 760 are `+ (void)`). So the public bool of `Event`, `AddBreadcrumb` and `Notify` can only mean
+"validated and handed to the SDK without throwing". The phase (b) seam implementations return `true` after a non-throwing call (and let a throw reach the guard), so the docs make no claim the SDK cannot verify (criterion 8). Only `SetAttribute` is read back.
 
 ### K1 blackout, K2 manual secure rectangles, K4 native secure views
 | Member | Behavior |
@@ -105,11 +108,11 @@ current binding (not re-verified here); **ADD** = P1 must bind it.
 | `Session` | none native; implement as a counter the facade bumps on SDK stop/launch (P2's lifecycle). Until P2 offers it, a per-process constant is acceptable but spans then survive a stop (documented) | same |
 | `StartTransaction` | `startTransaction(String name, String operation)` and `(.., Map)` - **ADD** | `+startTransactionWithName:operation:` and `...attributes:` - **ADD** |
 | `StartSpan` (no explicit parent) | `startSpan(String operation, String description)` - **ADD** | `+startSpanWithOperation:description:` (child of the native thread-local active span; no-op singleton when none) - **ADD** |
-| `StartChild` | `Span.startChildSpan(String op[, String desc])` - **ADD** | `-[BGSSpan startChildSpanWithOperation:description:]` - **ADD** |
-| `SetName/SetDescription/SetAttribute/SetStatus` | `Span.setName/setDescription/setAttribute(String,Object)/setStatus(SpanStatus)` - **ADD** | `BGSSpan setName:/setDescription:/setAttribute:value:/setStatus:` - **ADD** |
+| `StartChild` | `Span.startChildSpan(String op[, String desc])` - **ADD** | `-startChildSpanWithOperation:description:` on the `id<BGSSpan>` / `id<BGSTransaction>` receiver, returning `id<BGSSpan>` - **ADD** |
+| `SetName/SetDescription/SetAttribute/SetStatus` | `Span.setName/setDescription/setAttribute(String,Object)/setStatus(SpanStatus)` - **ADD** | `setName:/setSpanDescription:/setAttribute:value:/setStatus:` (BGSSpan.h line 48: `- (id<BGSSpan>)setSpanDescription:(nullable NSString *)description NS_SWIFT_NAME(setDescription(_:))`; the selector is NOT `setDescription:`) on `id<BGSSpan>` - **ADD** |
 | `Finish` | `Span.finish()` / `finish(SpanStatus)`; status by constant name from `SpanStatusTable.AndroidName` - **ADD** | `-finish` / `-finishWithStatus:`; status `NSInteger` from `SpanStatusTable.IosValue` - **ADD** |
 
-Span handle: the binding object (`Span` / `BGSSpan`) as the opaque `object`; the facade releases its reference on finish. The native `getActiveSpan` is deliberately **not** needed.
+Span handle: the binding object as the opaque `object`. Android `Span` / `Transaction` are interfaces. On iOS `BGSSpan` is a protocol (`@protocol BGSSpan`) and so is `BGSTransaction`; the start methods return `id<BGSSpan>` / `id<BGSTransaction>`, so P1 must bind them as `[Protocol]` interfaces with an opaque `id<...>` return, not as classes; the facade releases its reference on finish. The native `getActiveSpan` is deliberately **not** needed.
 Both span status tables are pinned against files shipped with the SDKs (`SpanStatusTableTests`, fixtures under `tests/Bugsee.Tests/Facade/Performance/Fixtures`).
 
 ## Test evidence
