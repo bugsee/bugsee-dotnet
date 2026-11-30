@@ -72,7 +72,10 @@ namespace BugseePlugin.Internal.Facade.Capture
         public bool AddLog(string? tag, string? text, LogLevel? level, LogSource source)
         {
             if (_logs == null || text == null) return false;
-            _logs.Log(tag, text, level, source);
+            using (SubmitScope.Enter())
+            {
+                _logs.Log(tag, text, level, source);
+            }
             return true;
         }
 
