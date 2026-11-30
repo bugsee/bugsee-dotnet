@@ -18,7 +18,7 @@ Two rules shaped the list:
 
 | Piece | Where | Why |
 |---|---|---|
-| Core + NDK artefacts | `Bugsee.Android.Bindings.csproj` item `BugseeMavenAar` (both listed), downloaded from Maven Central and checked against Central's own `.sha1` | NDK is a separate artefact; core alone builds green and silently loses every native crash (workbook 1.2). No local-repository resolution, no snapshots (1.1.4). The `AndroidMavenLibrary` item is not in the net8 workload (34.0.154), hence the explicit download target. |
+| Core + NDK artefacts | `Bugsee.Android.Bindings.csproj` item `BugseeMavenAar` (both listed), downloaded from Maven Central to a `.partial` name, verified against the SHA-256 pinned in `maven-pins.json` (independent of the origin; see "Download integrity" below) and Central's own `.sha1` (corruption only), then moved into place | NDK is a separate artefact; core alone builds green and silently loses every native crash (workbook 1.2). No local-repository resolution, no snapshots (1.1.4). The `AndroidMavenLibrary` item is not in the net8 workload (34.0.154), hence the explicit download target. |
 | `DotNetWrapper` (Java) | `Java/com/bugsee/dotnet/wrapper/` | The one `BugseeWrapper` registered with the SDK. Java 8 default methods and a callback proxy in generated C# is the generator risk the Android sync report names; a thin Java adapter removes it and lets the SDK's calls be answered natively before a managed runtime exists. |
 | `WrapperDelegate` (Java interface) | same | The only thing C# implements: four methods, non-generic. |
 | `DotNetWrapperInitProvider` | same + `Native/AndroidManifest.xml` | Registers the wrapper from `onExtensionCreate()` at `android:initOrder="200"` (core provider is 100), before `Application.onCreate` (workbook 2.2). |
@@ -32,6 +32,19 @@ Two rules shaped the list:
 up to 4.0.6 strip) and is not one of the nine exact names the plugin's `ExtensionSpec.KNOWN` strips from 4.0.7 on
 (read from plugin tag v4.1.1). The workbook says the regex applies to every plugin version; the Android sync report
 shows it was removed in 4.0.7. Both rules are tested.
+
+### Download integrity
+
+The AARs are fetched from Maven Central only. `maven-pins.json` (committed in this project, keyed by the SDK version in
+`versions.json`) holds the expected SHA-256 of `bugsee-android` and `bugsee-android-ndk`. Central serves only `.sha1`
+(and `.md5`) for these artefacts, no `.sha256`; the SHA-256 values were computed once from a download and the SHA-1 of
+the same bytes matched Central's. Central's `.sha1` comes from the same origin as the AAR, so it detects corruption but is
+not a pin; the committed SHA-256 is. Each download goes to `<name>.aar.partial`, is verified, and only then moved into place;
+a cached file is re-verified on every build. Any mismatch deletes the file (and its `.sha1`) and fails with a hint to run the
+build again, so an interrupted or tampered download heals on the next build instead of failing until `obj/` is deleted. A
+version with no pin entry fails the build, and tests fail if the pinned version has no entry, if stale versions linger, or if
+the cached AARs disagree with the pins. Moving the SDK pin means: download both AARs, compare with Central's `.sha1`, add
+the new version's entry.
 
 ### Startup hold (`com.bugsee.wrapper-hold` + `onWrapperReady()`): decision
 
@@ -63,8 +76,8 @@ Implemented in `DotNetWrapper.java` and exercised on a host JVM by `WrapperBehav
 | 3.2 / 3.3 | `getContext()` keeps only String to String entries and drops the rest; type, version and build are never empty (`"unknown"`). The build is `"unknown"` until the runtime refines it. |
 | 4.2 / 4.3 | The lifecycle prefix is removed once, natively; it is derived from the SDK's own `LifecycleEvents` constant, not typed. A name without the prefix, or one the wrapper has never heard of, is forwarded unchanged. |
 | 5.1.1 | `onWrapperChannelAvailable` stores the channel in a static volatile field and returns. The managed side reads `DotNetWrapper.getChannel()` on every use, so a superseded channel is never kept. |
-| 7.1 | `requestData` answers `null` natively for any type but the view hierarchy (`DataRequestTypes.VIEW_HIERARCHY`), and with no delegate. A second reply is dropped. A throw answers `null`. |
-| 8.1.1 / 8.1.2 | Report handler hooks never call into .NET when `isTerminating` is true, no delegate is attached, or the call is on the SDK's bounded early-crash-recovery path (thread `bugsee-report-handler-bounded` or the main looper; the SDK caps it at 3 s, does not await the completion, and may run it inline in `Application.onCreate`, where an in-code launch has already attached a delegate). The thread name is SDK-internal and is read from the pinned classes.jar by a test. The completion is run exactly once whatever happens. |
+| 7.1 | `requestData` answers `null` natively for any type but the view hierarchy (`DataRequestTypes.VIEW_HIERARCHY`), and with no delegate. A second reply is dropped. A throw answers `null`. A native watchdog answers `null` after 400 ms if the delegate has not replied (the SDK discards anything after `VIEW_HIERARCHY_TIMEOUT_MS` = 500 ms, sync report 0.2/7.7). It is armed before the delegate call, holds no lock, and a later managed reply is a no-op because the reply is once-guarded. |
+| 8.1.1 / 8.1.2 | Report handler hooks never call into .NET when `isTerminating` is true, no delegate is attached, or the call is on the SDK's bounded early-crash-recovery path (thread `bugsee-report-handler-bounded` or the main looper; the SDK caps it at 3 s, does not await the completion, and may run it inline in `Application.onCreate`, where an in-code launch has already attached a delegate). The thread name is SDK-internal and is read from the pinned classes.jar by a test. The completion is run exactly once whatever happens: a throw completes it, and so does a native watchdog (thread `bugsee-dotnet-watchdog`, never main) 20 s after a hook was handed to managed code that has not completed. 20 s is chosen from the documented live-path budgets (`ReportHandlerCallbackTimeout` default 30 s per handler, 60 s for the wrapper-plus-application chain; `ReportHandler` Javadoc, sync report 8.1): below the per-handler timeout, leaving the application handler 40 s of the chain. If the embedder lowers the option, the SDK's timer simply fires first. The 30 s/60 s figures are documented, not measured on a device. A late managed completion is a no-op. |
 | 6.4 | Secure rectangles are held Java-side as immutable per-display snapshots; `getSecureRectangles` is a map read with no managed call (it runs on the capture thread). C# publishes with `publishSecureRectangles(display, int[])`; the array is copied. |
 | 1.6 | The only log line is `"<operation> failed: <exception class name>"`. No exception message, no value. A test throws an exception with a marker message and checks it never appears in the log. |
 

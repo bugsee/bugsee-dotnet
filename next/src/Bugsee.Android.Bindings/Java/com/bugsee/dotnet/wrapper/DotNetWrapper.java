@@ -15,6 +15,11 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
+import java.util.concurrent.ThreadFactory;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
@@ -38,6 +43,52 @@ public final class DotNetWrapper implements BugseeWrapper {
      * Read from the pinned classes.jar by a test so a rename fails the suite.
      */
     public static final String BOUNDED_REPORT_HANDLER_THREAD = "bugsee-report-handler-bounded";
+
+    /**
+     * Native safety net for a managed reply that never comes. requestData must be answered within
+     * DataRequestTypes.VIEW_HIERARCHY_TIMEOUT_MS (500 ms, Android sync report 0.2/7.7; the SDK
+     * discards anything later), so the watchdog answers null at 400 ms, leaving 100 ms for the
+     * scheduler and the SDK's own hand-off.
+     */
+    static final long REQUEST_DATA_WATCHDOG_MS = 400L;
+
+    /**
+     * Report hooks: the SDK waits for a live handler's completion up to ReportHandlerCallbackTimeout
+     * (default 30 s) per handler and caps the wrapper-plus-application chain at 60 s
+     * (ReportHandler Javadoc, sync report 8.1). The wrapper runs first, so a wrapper that eats its
+     * whole 30 s leaves the application handler 30 s of the chain. 20 s is chosen below the default
+     * per-handler budget and leaves 40 s of the chain to the application handler. The budget is
+     * configurable by the embedder, so if it is set lower the SDK's own timer simply fires first;
+     * this watchdog only guarantees the wrapper never relies on managed code alone. Documented
+     * numbers, not measured on a device.
+     */
+    static final long REPORT_HOOK_WATCHDOG_MS = 20_000L;
+
+    private static volatile long sRequestDataWatchdogMs = REQUEST_DATA_WATCHDOG_MS;
+    private static volatile long sReportHookWatchdogMs = REPORT_HOOK_WATCHDOG_MS;
+
+    /** Test hook: shorten the watchdog bounds so a JVM harness need not wait 20 s. Not bound to .NET. */
+    public static void setWatchdogBoundsForTesting(final long requestDataMs, final long reportHookMs) {
+        sRequestDataWatchdogMs = requestDataMs;
+        sReportHookWatchdogMs = reportHookMs;
+    }
+
+    private static final class WatchdogHolder {
+        static final ScheduledThreadPoolExecutor EXECUTOR = create();
+
+        private static ScheduledThreadPoolExecutor create() {
+            final ScheduledThreadPoolExecutor executor = new ScheduledThreadPoolExecutor(1, new ThreadFactory() {
+                @Override
+                public Thread newThread(final Runnable r) {
+                    final Thread t = new Thread(r, "bugsee-dotnet-watchdog");
+                    t.setDaemon(true);
+                    return t;
+                }
+            });
+            executor.setRemoveOnCancelPolicy(true);
+            return executor;
+        }
+    }
 
     /**
      * Derived from the SDK's own constants, never hand-written: everything up to and including
@@ -205,14 +256,23 @@ public final class DotNetWrapper implements BugseeWrapper {
             return;
         }
         final AtomicBoolean replied = new AtomicBoolean(false);
+        final Watchdog watchdog = new Watchdog();
         final DataRequestResultCallback guarded = new DataRequestResultCallback() {
             @Override
             public void onResult(final String data) {
                 if (replied.compareAndSet(false, true)) {
+                    watchdog.cancel();
                     callback.onResult(data);
                 }
             }
         };
+        // Armed before the call so a managed side that blocks inside it is covered too. No lock is held.
+        watchdog.arm(sRequestDataWatchdogMs, new Runnable() {
+            @Override
+            public void run() {
+                guarded.onResult(null);
+            }
+        });
         try {
             delegate.requestData(dataType, guarded);
         } catch (final Throwable t) {
@@ -230,7 +290,8 @@ public final class DotNetWrapper implements BugseeWrapper {
     @Override
     public void onBeforeReportCreated(final Report report, final boolean isTerminating,
                                       final Runnable completionCallback) {
-        final Runnable done = once(completionCallback);
+        final Watchdog watchdog = new Watchdog();
+        final Runnable done = once(completionCallback, watchdog);
         final WrapperDelegate delegate = mDelegate;
         // Also complete natively on the bounded early-crash-recovery path (see BOUNDED_REPORT_HANDLER_THREAD).
         // A terminating process may already have lost the managed runtime (workbook 8.1.1), and
@@ -239,6 +300,7 @@ public final class DotNetWrapper implements BugseeWrapper {
             done.run();
             return;
         }
+        watchdog.arm(sReportHookWatchdogMs, done);
         try {
             delegate.onBeforeReportCreated(report, done);
         } catch (final Throwable t) {
@@ -250,12 +312,14 @@ public final class DotNetWrapper implements BugseeWrapper {
     @Override
     public void onAfterReportCreated(final Report report, final boolean isTerminating,
                                      final Runnable completionCallback) {
-        final Runnable done = once(completionCallback);
+        final Watchdog watchdog = new Watchdog();
+        final Runnable done = once(completionCallback, watchdog);
         final WrapperDelegate delegate = mDelegate;
         if (delegate == null || isTerminating || report == null || isBoundedRecoveryPath()) {
             done.run();
             return;
         }
+        watchdog.arm(sReportHookWatchdogMs, done);
         try {
             delegate.onAfterReportCreated(report, done);
         } catch (final Throwable t) {
@@ -292,14 +356,58 @@ public final class DotNetWrapper implements BugseeWrapper {
     }
 
     private static Runnable once(final Runnable inner) {
+        return once(inner, null);
+    }
+
+    /** Runs inner at most once, from whichever caller (managed code or the watchdog) gets there first. */
+    private static Runnable once(final Runnable inner, final Watchdog watchdog) {
         final AtomicBoolean ran = new AtomicBoolean(false);
         return new Runnable() {
             @Override
             public void run() {
-                if (ran.compareAndSet(false, true) && inner != null) {
-                    inner.run();
+                if (ran.compareAndSet(false, true)) {
+                    if (watchdog != null) {
+                        watchdog.cancel();
+                    }
+                    if (inner != null) {
+                        inner.run();
+                    }
                 }
             }
         };
+    }
+
+    /**
+     * One-shot timer on a shared daemon thread (never the main thread). Holds no lock while the
+     * action runs; the action is itself once-guarded, so a managed completion that arrives later
+     * is a no-op. If the timer cannot be created the call simply has no native safety net.
+     */
+    private static final class Watchdog {
+        private volatile ScheduledFuture<?> mFuture;
+
+        void arm(final long delayMs, final Runnable action) {
+            try {
+                final ScheduledExecutorService executor = WatchdogHolder.EXECUTOR;
+                mFuture = executor.schedule(new Runnable() {
+                    @Override
+                    public void run() {
+                        try {
+                            action.run();
+                        } catch (final Throwable t) {
+                            logFailure("watchdog", t);
+                        }
+                    }
+                }, delayMs, TimeUnit.MILLISECONDS);
+            } catch (final Throwable t) {
+                logFailure("watchdog arm", t);
+            }
+        }
+
+        void cancel() {
+            final ScheduledFuture<?> future = mFuture;
+            if (future != null) {
+                future.cancel(false);
+            }
+        }
     }
 }
