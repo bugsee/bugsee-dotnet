@@ -11,14 +11,7 @@ namespace BugseePlugin
     /// <summary>Lifecycle members: launch, stop, relaunch, status, lifecycle events, data deletion, versions and launch option reads.</summary>
     public static partial class Bugsee
     {
-        // STUB (red): ignores the runtime in use.
-        private static LifecycleController Controller { get; } = new LifecycleController(
-            NeutralLifecycle.Instance,
-            null,
-            BugseePlugin.Internal.Channel.SystemTimeSource.Instance,
-            SystemRuntimeProbe.Instance,
-            "stub",
-            System.Runtime.InteropServices.Architecture.Arm64);
+        private static LifecycleController Controller => FacadeRuntime.Current.LifecycleController;
 
         private static void Dropped(string member) => Guard.Run(() => FacadeRuntime.Current.NoteDropped(member), member);
 

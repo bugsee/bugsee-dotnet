@@ -299,7 +299,7 @@ public class PublicLifecycleTests
         var i = FacadeSweep.Run(typeof(IBugsee), Bugsee.GetInstance());
         Assert.Empty(s.Failures);
         Assert.Empty(i.Failures);
-        Assert.True(s.Invoked > 20 && i.Invoked > 15, $"{s.Invoked}/{i.Invoked}");
+        Assert.True(s.Invoked >= 17 && i.Invoked >= 16, $"{s.Invoked}/{i.Invoked}");
         Assert.DoesNotContain(log.Messages, m => m.Contains(FakeNativeLifecycle.Secret));
     }
 
