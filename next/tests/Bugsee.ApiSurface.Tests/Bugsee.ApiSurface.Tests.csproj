@@ -1,0 +1,46 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Reflection guards over the BUILT assemblies of every shipped package, for every target framework
+    (facade plan 5.2). Nothing here references the library types directly: the assemblies are read with
+    MetadataLoadContext, so the android and ios builds can be inspected on a plain host.
+    The three target builds of src/Bugsee are produced by BuildShippedAssemblies below; the paths reach the tests
+    through assembly metadata (see ShippedAssemblies.cs).
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>BugseePlugin.ApiSurface.Tests</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+    <PackageReference Include="System.Reflection.MetadataLoadContext" Version="8.0.1" />
+  </ItemGroup>
+
+  <!-- Ordering only: the dlls are inspected as files, never loaded into the test process. -->
+  <ItemGroup>
+    <ProjectReference Include="../../src/Bugsee/Bugsee.csproj" SetTargetFramework="TargetFramework=net8.0" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <ShippedLibraryDir>$(MSBuildThisFileDirectory)../../src/Bugsee/bin/$(Configuration)/</ShippedLibraryDir>
+  </PropertyGroup>
+
+  <Target Name="BuildShippedAssemblies" AfterTargets="ResolveProjectReferences">
+    <MSBuild Projects="../../src/Bugsee/Bugsee.csproj" Targets="Build" Properties="TargetFramework=net8.0-android;Configuration=$(Configuration)" BuildInParallel="false" />
+    <MSBuild Projects="../../src/Bugsee/Bugsee.csproj" Targets="Build" Properties="TargetFramework=net8.0-ios;Configuration=$(Configuration)" BuildInParallel="false" />
+  </Target>
+
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>ShippedLibraryDir</_Parameter1>
+      <_Parameter2>$([System.IO.Path]::GetFullPath('$(ShippedLibraryDir)'))</_Parameter2>
+    </AssemblyAttribute>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>NextRoot</_Parameter1>
+      <_Parameter2>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../'))</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
+</Project>
