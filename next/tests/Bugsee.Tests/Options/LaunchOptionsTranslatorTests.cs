@@ -133,10 +133,10 @@ public class LaunchOptionsTranslatorTests
     public void CustomOptionsPassTheGateAndUnknownKeysAreReportedNotForwarded()
     {
         var o = new AndroidLaunchOptions();
-        o.SetCustomOption(K("capture.webview.advanced"), false);
+        o.SetCustomOption(K("reporting.triggers.screenshot"), false);
         o.SetCustomOption("not.a.known.key", 1);
         var plan = Plan(NativePlatform.Android, o);
-        Assert.Equal(false, plan.Options[K("capture.webview.advanced")]);
+        Assert.Equal(false, plan.Options[K("reporting.triggers.screenshot")]);
         Assert.Equal(new[] { "not.a.known.key" }, plan.Unknown);
         Assert.DoesNotContain("not.a.known.key", plan.Options.Keys);
     }
@@ -229,6 +229,22 @@ public class LaunchOptionsTranslatorTests
         var plan = Plan(NativePlatform.Ios, new IOSLaunchOptions { CrashSignals = BugseeCrashSignals.Abrt });
         Assert.DoesNotContain(OptionKeys.CaptureCrashSignals.Key, plan.Options.Keys);
         Assert.Equal(CrashSignals.Abrt, plan.CrashSignals);
+    }
+
+    [Fact]
+    public void ARawCrashSignalsKeyFromTheEmbedderFeedsTheMaskAndIsNeverSentTwiceOnIos()
+    {
+        var ios = new IOSLaunchOptions();
+        ios.SetCustomOption(OptionKeys.CaptureCrashSignals.Key, 1);
+        var iosPlan = Plan(NativePlatform.Ios, ios);
+        Assert.Equal(CrashSignals.Abrt, iosPlan.CrashSignals);
+        Assert.DoesNotContain(OptionKeys.CaptureCrashSignals.Key, iosPlan.Options.Keys);
+
+        var android = new AndroidLaunchOptions();
+        android.SetCustomOption(OptionKeys.CaptureCrashSignals.Key, 1);
+        var androidPlan = Plan(NativePlatform.Android, android);
+        Assert.Equal(1, androidPlan.Options[OptionKeys.CaptureCrashSignals.Key]);
+        Assert.Equal(CrashSignals.Abrt, androidPlan.CrashSignals);
     }
 
     [Fact]
