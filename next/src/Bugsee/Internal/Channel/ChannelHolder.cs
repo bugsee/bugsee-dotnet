@@ -173,7 +173,7 @@ namespace Bugsee.Internal.Channel
             if (inline != null)
             {
                 // Deliverable and nothing older of this kind pending: send on the PRODUCER's thread, no lock held,
-                // outside the drainer. Program order per thread holds and the native filter runs on the caller (5.4, 5.6).
+                // not on the backlog drain job. Program order per thread holds and the native filter runs on the caller (5.4, 5.6).
                 try { send(inline); }
                 catch (Exception) { Interlocked.Increment(ref _sendFailures); }
                 return;

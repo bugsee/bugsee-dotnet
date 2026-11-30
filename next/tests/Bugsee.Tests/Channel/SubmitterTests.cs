@@ -345,6 +345,22 @@ public class BreadcrumbSubmitterTests
     }
 
     [Fact]
+    public void BreadcrumbProductionReadingSurvivesAManagedFilterThatBuildsANewRecord()
+    {
+        var time = new ManualTime();
+        var holder = new ChannelHolder(scheduler: new InlineScheduler());
+        var s = new BreadcrumbSubmitter(holder, new FilterPipeline<BreadcrumbRecord>(time), BreadcrumbSdkFiltering.Run, time);
+        s.SetFilter(ManagedFilters.FromSync<BreadcrumbRecord>(c => new BreadcrumbRecord(c.Category, c.Type, "redacted", c.Level, c.Data, c.TimestampMillis)));
+        s.Add(T.Crumb("early"));
+        time.Advance(TimeSpan.FromMilliseconds(50));
+        var ch = new FakeChannel { Clock = () => 1_000 };
+        holder.OnChannelAvailable(ch);
+        holder.SetStatus(SdkStatus.Launched);
+        Assert.Equal(950, ch.Crumbs.Single().Crumb.TimestampMillis);
+        Assert.Equal("redacted", ch.Crumbs.Single().Crumb.Message);
+    }
+
+    [Fact]
     public void BreadcrumbWithoutAnySdkClockAtSendIsZeroSoTheSdkStamps()
     {
         var time = new ManualTime();

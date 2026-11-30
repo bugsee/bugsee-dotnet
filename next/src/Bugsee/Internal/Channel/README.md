@@ -76,13 +76,13 @@ Never post, never return a `Task` the caller may not await before the next line,
 
 ### Fire-and-forget: MAY be queued or asynchronous
 
-- `LogSubmitter.Log`, `NetworkSubmitter.Add`, `BreadcrumbSubmitter.Add`: they are write-only into the SDK and the
-  `ChannelHolder` sends a deliverable item inline on the producer's thread (no lock held, no shared drainer), so program
-  order holds per thread and the native filter runs on the caller. Only items that cannot go yet (no channel,
-  registration open, status not accepting, older backlog of that kind pending) are queued, FIFO per kind, and flushed
-  on registration dispose or status change. The drainer's pass is bounded; if it runs out of budget while eligible
-  items remain (e.g. queued mid-send), it hands the rest to a fresh pass on the thread pool, so nothing is left
-  without a drainer. They must NOT be hopped to another thread by the adapter
+- `LogSubmitter.Log`, `NetworkSubmitter.Add`, `BreadcrumbSubmitter.Add`: they are write-only into the SDK. An item that
+  is deliverable now (channel present, registration closed, status accepting, no older backlog of its kind) is sent
+  inline on the producer's thread with no lock held, so program order holds per thread and its native filter runs on
+  the caller. Every other item is queued (cap per kind, FIFO per kind) and is sent ONLY by a single drain job on
+  `IBacklogScheduler` (the thread pool in production), in bounded slices that reschedule themselves, with no lock
+  held while sending. The native filter of a backlog item therefore runs on a pool thread, never on the producer or
+  on the native lifecycle thread. Status change, registration dispose and `Submit` only request that job. They must NOT be hopped to another thread by the adapter
   (2.5.2: their filter runs on the calling thread, and a hop eats the deadline); "may be fire-and-forget" means
   the caller does not need a result, not that the adapter should post them. Calling them inline is the default.
 - Delivery of lifecycle events to managed subscribers (they arrive off the main thread from native already).
