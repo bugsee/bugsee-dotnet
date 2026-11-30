@@ -5,6 +5,19 @@ using BugseePlugin.Internal.Adapters.Droid;
 namespace BugseePlugin.Internal.Adapters.Ios
 {
     /// <summary>
+    /// The process-wide slot the router reads when it was built without an explicit source (as <c>IosAdapterCore</c> builds it). The
+    /// view-hierarchy hub fills it, so the iOS router needs no change in the lifecycle files (request to P2 in docs/facade/p6-ui-requests.md).
+    /// </summary>
+    internal static class IosViewHierarchySlot
+    {
+        private static IViewHierarchySource? s_source;
+
+        public static IViewHierarchySource? Current => System.Threading.Volatile.Read(ref s_source);
+
+        public static void Set(IViewHierarchySource? source) => System.Threading.Volatile.Write(ref s_source, source);
+    }
+
+    /// <summary>
     /// Answers the SDK's <c>requestData</c> (workbook Part 7). The only type the iOS SDK sends is "vh" (view hierarchy),
     /// and it is answered by the managed view-hierarchy source when one is registered (nil when none is, so the SDK captures
     /// without managed data). An unknown type is answered nil. Contract: the SDK asks on the MAIN thread and arms a 500 ms timer after we return, so
