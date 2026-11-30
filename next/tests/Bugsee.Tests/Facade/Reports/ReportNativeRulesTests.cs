@@ -41,7 +41,10 @@ public class ReportNativeRulesTests
         Assert.Equal(ReportValueKind.Boolean, ReportNativeRules.Classify(true));
         Assert.Equal(ReportValueKind.Integer, ReportNativeRules.Classify(5));
         Assert.Equal(ReportValueKind.Integer, ReportNativeRules.Classify(5L));
-        Assert.Equal(ReportValueKind.Integer, ReportNativeRules.Classify((byte)1));
+        foreach (var integer in new object[] { (sbyte)1, (byte)1, (short)1, (ushort)1, 1u })
+        {
+            Assert.Equal(ReportValueKind.Integer, ReportNativeRules.Classify(integer));
+        }
         Assert.Equal(ReportValueKind.Number, ReportNativeRules.Classify(1.5));
         Assert.Equal(ReportValueKind.Number, ReportNativeRules.Classify(1.5f));
         Assert.Equal(ReportValueKind.Number, ReportNativeRules.Classify(1.5m));
