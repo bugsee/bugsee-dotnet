@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Net.Http;
 using System.Net.Http.Headers;
+using System.Threading;
 using System.Threading.Tasks;
 using BugseePlugin.Internal.Channel;
 using BugseePlugin.Internal.Facade.Core;
@@ -28,8 +29,10 @@ namespace BugseePlugin.Internal.Facade.Capture
     /// The logic of the HttpClient capture (plan D4), under Internal so the host tests reach it. Turns an
     /// <see cref="HttpRequestMessage"/> / <see cref="HttpResponseMessage"/> pair into network events (Before, then
     /// Complete, Error or Cancel, all with one id) and submits them through the capture engine, which always sets
-    /// requiresFiltering so the SDK's own redaction and the app's network filter run. Never throws and never changes the
-    /// exchange: a body is read only when its length is known and within the capture limit, so a stream is never consumed.
+    /// requiresFiltering so the SDK's own redaction and the app's network filter run. Never throws; a body is read only
+    /// when its length is known and within the capture limit, so a stream is never consumed. Such a small, text-like body
+    /// is buffered before the response is returned, which delays a ResponseHeadersRead caller until it has arrived; the
+    /// buffering honors the caller's cancellation token, so it never outlives the call's timeout or token.
     /// </summary>
     internal sealed class HttpExchangeRecorder
     {
@@ -50,7 +53,7 @@ namespace BugseePlugin.Internal.Facade.Capture
         }
 
         /// <summary>Runs one exchange through <paramref name="send"/> and records its stages. The exchange's outcome (response or exception) is returned unchanged.</summary>
-        public static async Task<HttpResponseMessage> RunAsync(HttpRequestMessage request, Func<Task<HttpResponseMessage>> send)
+        public static async Task<HttpResponseMessage> RunAsync(HttpRequestMessage request, Func<Task<HttpResponseMessage>> send, CancellationToken cancellationToken = default)
         {
             var recorder = Guard.Run<HttpExchangeRecorder?>(Create, null);
             if (recorder == null)
@@ -58,7 +61,15 @@ namespace BugseePlugin.Internal.Facade.Capture
                 return await send().ConfigureAwait(false);
             }
 
-            var exchange = await recorder.BeginAsync(request).ConfigureAwait(false);
+            HttpExchange? exchange;
+            try
+            {
+                exchange = await recorder.BeginAsync(request, cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
             HttpResponseMessage response;
             try
             {
@@ -74,20 +85,33 @@ namespace BugseePlugin.Internal.Facade.Capture
                 recorder.Fail(exchange, ex);
                 throw;
             }
-            await recorder.CompleteAsync(exchange, response).ConfigureAwait(false);
+            try
+            {
+                await recorder.CompleteAsync(exchange, response, cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                recorder.Cancel(exchange);
+                response.Dispose();
+                throw;
+            }
             return response;
         }
 
-        public async Task<HttpExchange?> BeginAsync(HttpRequestMessage request)
+        public async Task<HttpExchange?> BeginAsync(HttpRequestMessage request, CancellationToken cancellationToken = default)
         {
             try
             {
                 var url = request.RequestUri?.ToString();
                 var exchange = new HttpExchange(_newId(), request.Method.Method, url);
-                var body = await ReadBodyAsync(request.Content).ConfigureAwait(false);
+                var body = await ReadBodyAsync(request.Content, cancellationToken).ConfigureAwait(false);
                 Submit(new NetworkEventRecord(
                     exchange.Id, exchange.Method, url, "Before", 0, null, HeadersOf(request.Headers, request.Content?.Headers), body.Text, body.Size, null, body.Reason));
                 return exchange;
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
             }
             catch (Exception ex)
             {
@@ -96,7 +120,7 @@ namespace BugseePlugin.Internal.Facade.Capture
             }
         }
 
-        public async Task CompleteAsync(HttpExchange? exchange, HttpResponseMessage response)
+        public async Task CompleteAsync(HttpExchange? exchange, HttpResponseMessage response, CancellationToken cancellationToken = default)
         {
             if (exchange == null)
             {
@@ -104,10 +128,14 @@ namespace BugseePlugin.Internal.Facade.Capture
             }
             try
             {
-                var body = await ReadBodyAsync(response.Content).ConfigureAwait(false);
+                var body = await ReadBodyAsync(response.Content, cancellationToken).ConfigureAwait(false);
                 Submit(new NetworkEventRecord(
                     exchange.Id, exchange.Method, exchange.Url, "Complete", (int)response.StatusCode, response.ReasonPhrase,
                     HeadersOf(response.Headers, response.Content?.Headers), body.Text, body.Size, null, body.Reason));
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
             }
             catch (Exception ex)
             {
@@ -158,7 +186,7 @@ namespace BugseePlugin.Internal.Facade.Capture
             public string? Reason { get; }
         }
 
-        private async Task<Body> ReadBodyAsync(HttpContent? content)
+        private async Task<Body> ReadBodyAsync(HttpContent? content, CancellationToken cancellationToken)
         {
             if (content == null)
             {
@@ -202,9 +230,18 @@ namespace BugseePlugin.Internal.Facade.Capture
 
             try
             {
-                await content.LoadIntoBufferAsync(_engine.MaxNetworkBodyBytes).ConfigureAwait(false);
-                var text = await content.ReadAsStringAsync().ConfigureAwait(false);
+                // net8 LoadIntoBufferAsync has no token overload and a stuck read may ignore the token, so the wait is
+                // abandoned on cancellation and the content is disposed to stop the read.
+                using (cancellationToken.Register(static state => ((HttpContent)state!).Dispose(), content))
+                {
+                    await content.LoadIntoBufferAsync(_engine.MaxNetworkBodyBytes).WaitAsync(cancellationToken).ConfigureAwait(false);
+                }
+                var text = await content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
                 return new Body(text, size, null);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
             }
             catch (Exception)
             {

@@ -64,7 +64,7 @@ Two kinds of filter coexist and neither can switch the other off.
 
 Design, as built: `BugseeHttpMessageHandler` is opt-in (the app builds its `HttpClient` from `Bugsee.GetHttpMessageHandler()`); nothing is turned on by default.
 `HttpExchangeRecorder.RunAsync` (under `Internal`, so the host tests reach it) records `Before` when the request is sent and `Complete`, `Error` (short error = exception CLASS only) or `Cancel` when it ends,
-all with one Guid id, and returns the response or rethrows the original exception unchanged. Rules:
+all with one Guid id, and returns the response or rethrows the original exception unchanged. It does change one thing: a response with a known, small, text-like body is buffered before the handler returns, which delays `ResponseHeadersRead` callers until the body has arrived. That buffering takes the `SendAsync` token (and so `HttpClient.Timeout`): on cancellation it is abandoned, the content disposed, `Cancel` recorded and an `OperationCanceledException` rethrown. The request body read is bounded the same way. Rules:
 
 * Events go through the engine, hence `requiresFiltering = true` always (the SDK redacts Authorization and friends; the wrapper sends headers as they are).
 * A body is read only when its length is known, at most `INativeCapture.MaxNetworkBodyBytes` (the launch option `MaxNetworkBodySize`; the neutral default is 100 KiB) and the content type is
