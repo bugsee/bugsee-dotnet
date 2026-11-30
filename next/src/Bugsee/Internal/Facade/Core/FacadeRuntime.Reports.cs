@@ -13,7 +13,7 @@ namespace BugseePlugin.Internal.Facade.Core
         public INativeReports Reports => _reports ??= CreateReportsOrNeutral();
 
         /// <summary>The managed logic over <see cref="Reports"/>.</summary>
-        public ReportService ReportService => _reportService ??= new ReportService(Reports, _reportScheduler);
+        public ReportService ReportService => _reportService ??= new ReportService(Reports, _reportScheduler, platform: () => Platform);
 
         private INativeReports CreateReportsOrNeutral()
         {

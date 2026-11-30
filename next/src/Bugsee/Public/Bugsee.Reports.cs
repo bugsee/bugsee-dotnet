@@ -49,5 +49,21 @@ namespace BugseePlugin
         /// <remarks>Without a native SDK: completes with null. The completion is not marshalled to your synchronization context.</remarks>
         public static Task<IBugseeExtendedReport?> CreateReportAsync(TimeSpan? timeout = null, CancellationToken cancellationToken = default) =>
             Guard.RunAsync(() => ReportsFacade.CreateAsync(FacadeRuntime.Current, timeout, cancellationToken), (IBugseeExtendedReport?)null);
+
+        /// <summary>
+        /// Registers the handler that may edit every report around its creation (summary, description, labels, attachments).
+        /// There is one handler: this call replaces the previous one, including one set with <see cref="SetAttachmentsHandler"/>.
+        /// </summary>
+        /// <param name="handler">The handler, or null to remove it. Its exceptions are dropped and the report continues.</param>
+        /// <remarks>Without a native SDK: the handler is stored and never invoked. Never throws.</remarks>
+        public static void SetReportHandler(IBugseeReportHandler? handler) =>
+            Guard.Run(() => ReportsFacade.SetHandler(FacadeRuntime.Current, handler));
+
+        /// <summary>Registers a handler that returns attachments for each report (the previous SDK's form).</summary>
+        /// <param name="handler">The handler, or null to remove it.</param>
+        /// <remarks>Without a native SDK: the handler is stored and never invoked. Replaces any handler set with <see cref="SetReportHandler"/>. Never throws.</remarks>
+        [Obsolete("Use SetReportHandler: IBugseeReportHandler.OnAfterReportCreatedAsync can add attachments and edit the report.", false)]
+        public static void SetAttachmentsHandler(BugseeAttachmentsHandler? handler) =>
+            Guard.Run(() => ReportsFacade.SetAttachmentsHandler(FacadeRuntime.Current, handler));
     }
 }

@@ -108,5 +108,10 @@ namespace BugseePlugin.Internal.Facade.Reports
             }
             return true;
         }
+
+        public static void SetHandler(FacadeRuntime runtime, IBugseeReportHandler? handler) => runtime.ReportService.SetHandler(handler);
+
+        public static void SetAttachmentsHandler(FacadeRuntime runtime, BugseeAttachmentsHandler? handler) =>
+            runtime.ReportService.SetHandler(handler == null ? null : new LegacyAttachmentsHandler(handler));
     }
 }

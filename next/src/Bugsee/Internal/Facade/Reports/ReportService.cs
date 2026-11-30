@@ -23,11 +23,20 @@ namespace BugseePlugin.Internal.Facade.Reports
         private readonly IDeadlineScheduler? _scheduler;
         private readonly TimeSpan _createDeadline;
 
-        public ReportService(INativeReports native, IDeadlineScheduler? scheduler = null, TimeSpan? createDeadline = null)
+        public ReportService(INativeReports native, IDeadlineScheduler? scheduler = null, TimeSpan? createDeadline = null, Func<NativePlatform?>? platform = null)
         {
             _native = native;
+            Runner = new ReportHookRunner(platform ?? (() => null), scheduler);
             _scheduler = scheduler;
             _createDeadline = createDeadline ?? DefaultCreateDeadline;
+        }
+
+        /// <summary>Runs the app's report handler for the native hooks.</summary>
+        public ReportHookRunner Runner { get; }
+
+        /// <summary>SKELETON (red).</summary>
+        public void SetHandler(IBugseeReportHandler? handler)
+        {
         }
 
         public bool Show(ReportRequest request) => _native.ShowReportDialog(request);

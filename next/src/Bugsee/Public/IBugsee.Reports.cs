@@ -21,6 +21,13 @@ namespace BugseePlugin
 
         /// <summary>See <see cref="Bugsee.CreateReportAsync"/>.</summary>
         Task<IBugseeExtendedReport?> CreateReportAsync(TimeSpan? timeout = null, CancellationToken cancellationToken = default);
+
+        /// <summary>See <see cref="Bugsee.SetReportHandler"/>.</summary>
+        void SetReportHandler(IBugseeReportHandler? handler);
+
+        /// <summary>See <c>Bugsee.SetAttachmentsHandler</c>.</summary>
+        [Obsolete("Use SetReportHandler: IBugseeReportHandler.OnAfterReportCreatedAsync can add attachments and edit the report.", false)]
+        void SetAttachmentsHandler(BugseeAttachmentsHandler? handler);
     }
 }
 
@@ -40,5 +47,11 @@ namespace BugseePlugin.Internal.Facade.Core
 
         public Task<IBugseeExtendedReport?> CreateReportAsync(TimeSpan? timeout = null, CancellationToken cancellationToken = default) =>
             Bugsee.CreateReportAsync(timeout, cancellationToken);
+
+        public void SetReportHandler(IBugseeReportHandler? handler) => Bugsee.SetReportHandler(handler);
+
+#pragma warning disable CS0618 // forwarding to the obsolete static of the same name
+        public void SetAttachmentsHandler(BugseeAttachmentsHandler? handler) => Bugsee.SetAttachmentsHandler(handler);
+#pragma warning restore CS0618
     }
 }
