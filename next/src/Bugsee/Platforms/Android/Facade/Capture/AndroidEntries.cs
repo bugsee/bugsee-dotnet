@@ -10,66 +10,74 @@ namespace BugseePlugin.Platforms.Droid
     /// <summary>The Java log entry behind <see cref="INativeLogEntry"/>. The text getter goes through <see cref="JavaText"/> (the binding names it Message, a member name the scanner bans).</summary>
     internal sealed class AndroidLogEntry : INativeLogEntry
     {
-        private readonly ILogEvent _event;
+        private readonly Java.Lang.Object _native;
+        private ILogEvent? _cast;
 
         public AndroidLogEntry(Java.Lang.Object native)
         {
-            _event = native.JavaCast<ILogEvent>();
+            _native = native;
         }
 
-        public string? Tag => _event.Tag;
-        public string? Text => JavaText.Get(_event);
-        public string? LevelName => _event.Level?.Name();
-        public string? SourceName => _event.LogSource?.Name();
+        // Cast on first use, which is inside the glue's try: a failed cast must drop the event, never throw out of the Java callback.
+        private ILogEvent View => _cast ??= _native.JavaCast<ILogEvent>();
+
+        public string? Tag => View.Tag;
+        public string? Text => JavaText.Get(View);
+        public string? LevelName => View.Level?.Name();
+        public string? SourceName => View.LogSource?.Name();
 
         public void Write(string? text, string? levelName)
         {
-            _event.SetMessage(text);
-            if (levelName != null) _event.SetLevel(LogLevel.ValueOf(levelName));
+            View.SetMessage(text);
+            if (levelName != null) View.SetLevel(LogLevel.ValueOf(levelName));
         }
     }
 
     /// <summary>The Java network event behind <see cref="INativeNetworkEntry"/>.</summary>
     internal sealed class AndroidNetworkEntry : INativeNetworkEntry
     {
-        private readonly INetworkEvent _event;
+        private readonly Java.Lang.Object _native;
+        private INetworkEvent? _cast;
 
         public AndroidNetworkEntry(Java.Lang.Object native)
         {
-            _event = native.JavaCast<INetworkEvent>();
+            _native = native;
         }
 
-        public string Id => _event.Id ?? string.Empty;
-        public string? Method => _event.Method;
-        public string? Url => _event.Url;
-        public string? StageName => NativeCaptureNames.AndroidStage(_event.NetworkEventType?.ToString());
-        public int ResponseCode => _event.ResponseCode;
-        public string? StatusText => _event.StatusText;
-        public long Size => _event.Size;
-        public string? Body => _event.Body;
-        public string? ShortError => _event.ErrorShortMessage;
-        public string? NoBodyReasonName => NativeCaptureNames.AndroidBodyReason(_event.BodyAbsenceReason?.Name());
+        // Cast on first use, which is inside the glue's try: a failed cast must drop the event, never throw out of the Java callback.
+        private INetworkEvent View => _cast ??= _native.JavaCast<INetworkEvent>();
+
+        public string Id => View.Id ?? string.Empty;
+        public string? Method => View.Method;
+        public string? Url => View.Url;
+        public string? StageName => NativeCaptureNames.AndroidStage(View.NetworkEventType?.ToString());
+        public int ResponseCode => View.ResponseCode;
+        public string? StatusText => View.StatusText;
+        public long Size => View.Size;
+        public string? Body => View.Body;
+        public string? ShortError => View.ErrorShortMessage;
+        public string? NoBodyReasonName => NativeCaptureNames.AndroidBodyReason(View.BodyAbsenceReason?.Name());
 
         public IReadOnlyDictionary<string, string>? Headers
         {
             get
             {
-                var headers = _event.Headers;
+                var headers = View.Headers;
                 return headers == null ? null : new Dictionary<string, string>(headers, StringComparer.Ordinal);
             }
         }
 
-        public void SetUrl(string? url) => _event.SetUrl(url);
+        public void SetUrl(string? url) => View.SetUrl(url);
 
         public void SetHeaders(IReadOnlyDictionary<string, string>? headers)
-            => _event.SetHeaders(headers == null ? null : new Dictionary<string, string>(new Dictionary<string, string>(ToPairs(headers)), StringComparer.Ordinal));
+            => View.SetHeaders(headers == null ? null : new Dictionary<string, string>(new Dictionary<string, string>(ToPairs(headers)), StringComparer.Ordinal));
 
-        public void SetBody(string? body) => _event.SetBody(body);
+        public void SetBody(string? body) => View.SetBody(body);
 
-        public void SetShortError(string? error) => _event.SetErrorShortMessage(error);
+        public void SetShortError(string? error) => View.SetErrorShortMessage(error);
 
         public void SetNoBodyReason(string? reasonName)
-            => _event.SetBodyAbsenceReason(INetworkEvent.NetworkBodyAbsenceReason.ValueOf(NativeCaptureNames.ToAndroidBodyReason(reasonName)));
+            => View.SetBodyAbsenceReason(INetworkEvent.NetworkBodyAbsenceReason.ValueOf(NativeCaptureNames.ToAndroidBodyReason(reasonName)));
 
         private static IEnumerable<KeyValuePair<string, string>> ToPairs(IReadOnlyDictionary<string, string> headers)
         {
@@ -80,26 +88,30 @@ namespace BugseePlugin.Platforms.Droid
     /// <summary>The Java breadcrumb behind <see cref="INativeBreadcrumbEntry"/>.</summary>
     internal sealed class AndroidBreadcrumbEntry : INativeBreadcrumbEntry
     {
-        private readonly IBreadcrumb _crumb;
+        private readonly Java.Lang.Object _native;
+        private IBreadcrumb? _cast;
 
         public AndroidBreadcrumbEntry(Java.Lang.Object native)
         {
-            _crumb = native.JavaCast<IBreadcrumb>();
+            _native = native;
         }
 
-        public string? Category => _crumb.Category;
-        public string? Type => _crumb.Type;
-        public string? Text => JavaText.Get(_crumb);
-        public string? LevelName => _crumb.GetLevel()?.Name()?.ToLowerInvariant();
+        // Cast on first use, which is inside the glue's try: a failed cast must drop the event, never throw out of the Java callback.
+        private IBreadcrumb View => _cast ??= _native.JavaCast<IBreadcrumb>();
 
-        public void SetCategory(string? category) => _crumb.Category = category;
-        public void SetType(string? type) => _crumb.Type = type;
-        public void SetText(string? text) => JavaText.Set(_crumb, text);
+        public string? Category => View.Category;
+        public string? Type => View.Type;
+        public string? Text => JavaText.Get(View);
+        public string? LevelName => View.GetLevel()?.Name()?.ToLowerInvariant();
+
+        public void SetCategory(string? category) => View.Category = category;
+        public void SetType(string? type) => View.Type = type;
+        public void SetText(string? text) => JavaText.Set(View, text);
 
         public void SetLevel(string? levelName)
         {
             var upper = BugseePlugin.Internal.Adapters.Droid.AndroidNativeNames.BreadcrumbLevel(levelName);
-            if (upper != null) _crumb.SetLevel(IBreadcrumb.Level.ValueOf(upper));
+            if (upper != null) View.SetLevel(IBreadcrumb.Level.ValueOf(upper));
         }
     }
 }
