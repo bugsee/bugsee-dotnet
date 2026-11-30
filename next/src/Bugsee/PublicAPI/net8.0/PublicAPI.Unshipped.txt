@@ -68,7 +68,7 @@ BugseePlugin.IBugsee.ClearUserIdentifier() -> void
 BugseePlugin.IBugsee.Email.get -> string?
 BugseePlugin.IBugsee.Email.set -> void
 BugseePlugin.IBugsee.EndBlackout() -> void
-BugseePlugin.IBugsee.Event(string! name, System.Collections.Generic.IDictionary<string!, object?>? parameters = null) -> bool
+BugseePlugin.IBugsee.Event(string! name, System.Collections.Generic.IDictionary<string!, object!>? parameters = null) -> bool
 BugseePlugin.IBugsee.GetActiveSpan() -> BugseePlugin.IBugseeSpan?
 BugseePlugin.IBugsee.GetAllAttributes() -> System.Collections.Generic.IReadOnlyDictionary<string!, object!>!
 BugseePlugin.IBugsee.GetAllSecureRects() -> BugseePlugin.IBugseeSecureRect![]!
@@ -117,7 +117,7 @@ static BugseePlugin.Bugsee.ClearUserIdentifier() -> void
 static BugseePlugin.Bugsee.Email.get -> string?
 static BugseePlugin.Bugsee.Email.set -> void
 static BugseePlugin.Bugsee.EndBlackout() -> void
-static BugseePlugin.Bugsee.Event(string! name, System.Collections.Generic.IDictionary<string!, object?>? parameters = null) -> bool
+static BugseePlugin.Bugsee.Event(string! name, System.Collections.Generic.IDictionary<string!, object!>? parameters = null) -> bool
 static BugseePlugin.Bugsee.GetActiveSpan() -> BugseePlugin.IBugseeSpan?
 static BugseePlugin.Bugsee.GetAllAttributes() -> System.Collections.Generic.IReadOnlyDictionary<string!, object!>!
 static BugseePlugin.Bugsee.GetAllSecureRects() -> BugseePlugin.IBugseeSecureRect![]!

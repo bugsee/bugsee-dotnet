@@ -31,7 +31,7 @@ public class ThrowingNativeSweepTests
         _ = api.GetAllAttributes();
         api.ClearAttribute("k");
         api.ClearAllAttributes();
-        api.Event("e", new Dictionary<string, object?> { ["a"] = 1 });
+        api.Event("e", new Dictionary<string, object> { ["a"] = 1 });
         api.Trace("t", 1);
         api.Log("l");
         api.AddBreadcrumb(new BugseeBreadcrumb("m"));

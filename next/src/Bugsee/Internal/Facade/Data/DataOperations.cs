@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using BugseePlugin.Internal.Facade.Core;
 using BugseePlugin.Internal.Safety;
 
@@ -79,13 +80,13 @@ namespace BugseePlugin.Internal.Facade.Data
 
         public static bool ClearAllAttributes(FacadeRuntime rt) => rt.Data.ClearAllAttributes();
 
-        public static bool Event(FacadeRuntime rt, string? name, IDictionary<string, object?>? parameters)
+        public static bool Event(FacadeRuntime rt, string? name, IDictionary<string, object>? parameters)
         {
             if (string.IsNullOrEmpty(name))
             {
                 return Guard.InvalidArgument("name");
             }
-            if (!PayloadCopier.TryCopy(parameters, out var copy))
+            if (!PayloadCopier.TryCopy(parameters?.Select(kv => new KeyValuePair<string, object?>(kv.Key, kv.Value)), out var copy))
             {
                 return Guard.InvalidArgument("parameters");
             }

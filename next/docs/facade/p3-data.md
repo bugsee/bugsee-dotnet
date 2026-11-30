@@ -31,7 +31,7 @@ All in `namespace BugseePlugin` on `Bugsee` (static) and mirrored on `IBugsee`. 
 ### C1-C5 events, traces, app log, breadcrumbs, notify
 | Member | Behavior |
 |---|---|
-| `bool Event(string name, IDictionary<string, object?>? parameters = null)` | payload deep-copied and validated by `PayloadCopier`: strings, bools, finite numbers < 2^63, `IDictionary` with string keys, lists/arrays; at most 16 container levels (a cycle therefore fails), 10 000 values, non-empty keys; a bad payload drops the whole event; returns native's answer |
+| `bool Event(string name, IDictionary<string, object>? parameters = null)` | payload deep-copied and validated by `PayloadCopier`: strings, bools, finite numbers < 2^63, `IDictionary` with string keys, lists/arrays; at most 16 container levels (a cycle therefore fails), 10 000 values, non-empty keys; a bad payload drops the whole event; returns native's answer |
 | `void Trace(string name, object value)` | value is string/bool/number (same validator as attributes) |
 | `void Log(string message, BugseeLogLevel level = Debug)` | unknown level (incl. `Invalid`) is recorded as `Info`; app log lines bypass the filters by SDK design |
 | `bool AddBreadcrumb(BugseeBreadcrumb crumb)` | properties are read once; `Data` copied like event parameters; level crosses by NAME (`debug/info/warning/error/fatal`, pinned to the channel's `BreadcrumbLevelTable.ManagedNames`) |

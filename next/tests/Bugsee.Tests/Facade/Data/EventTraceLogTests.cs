@@ -11,7 +11,7 @@ public class EventTraceLogTests
     public void EventForwardsANameAndACopyOfTheParametersAndReturnsNativesAnswer()
     {
         var fake = new FakeData();
-        var parameters = new Dictionary<string, object?> { ["plan"] = "pro", ["n"] = 2 };
+        var parameters = new Dictionary<string, object> { ["plan"] = "pro", ["n"] = 2 };
         using (P3Runtime.With(fake))
         {
             Assert.True(Bugsee.Event("purchase", parameters));
@@ -60,7 +60,7 @@ public class EventTraceLogTests
         var fake = new FakeData();
         using (P3Runtime.With(fake))
         {
-            Assert.False(Bugsee.Event("e", new Dictionary<string, object?> { ["ok"] = 1, ["USER-KEY-9"] = double.NaN }));
+            Assert.False(Bugsee.Event("e", new Dictionary<string, object> { ["ok"] = 1, ["USER-KEY-9"] = double.NaN }));
         }
         Assert.Empty(fake.Calls);
         var line = Assert.Single(log.Messages);

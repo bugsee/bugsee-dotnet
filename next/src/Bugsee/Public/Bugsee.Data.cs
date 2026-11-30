@@ -93,7 +93,7 @@ namespace BugseePlugin
         /// <param name="parameters">Optional parameters.</param>
         /// <returns><c>true</c> when the SDK accepted the event; <c>false</c> for invalid arguments, before launch, or when dropped.</returns>
         /// <remarks>Without a native SDK: the event is dropped and <c>false</c> is returned.</remarks>
-        public static bool Event(string name, IDictionary<string, object?>? parameters = null) =>
+        public static bool Event(string name, IDictionary<string, object>? parameters = null) =>
             Guard.Run(() => DataOperations.Event(FacadeRuntime.Current, name, parameters), false);
 
         /// <summary>Adds a value to a named trace (a time series on the report). The value is a string, a boolean or a finite number.</summary>

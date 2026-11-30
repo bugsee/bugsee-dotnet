@@ -29,7 +29,7 @@ namespace MyApp
             _ = (set, value, typed, plan, cleared, all, every);
 
             Bugsee.Event("purchase");
-            bool accepted = Bugsee.Event("purchase", new Dictionary<string, object?> { ["sku"] = "x1", ["qty"] = 2 });
+            bool accepted = Bugsee.Event("purchase", new Dictionary<string, object> { ["sku"] = "x1", ["qty"] = 2 });
             var oldStyle = new Dictionary<string, object> { ["sku"] = "x1", ["qty"] = 2 };
             bool acceptedOld = Bugsee.Event("purchase", oldStyle);
             IDictionary<string, object> oldInterface = oldStyle;

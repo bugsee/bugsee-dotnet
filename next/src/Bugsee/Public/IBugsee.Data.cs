@@ -37,7 +37,7 @@ namespace BugseePlugin
         IReadOnlyDictionary<string, object> GetAllAttributes();
 
         /// <summary>See <see cref="Bugsee.Event"/>.</summary>
-        bool Event(string name, IDictionary<string, object?>? parameters = null);
+        bool Event(string name, IDictionary<string, object>? parameters = null);
 
         /// <summary>See <see cref="Bugsee.Trace"/>.</summary>
         void Trace(string name, object value);
@@ -83,7 +83,7 @@ namespace BugseePlugin.Internal.Facade.Core
 
         public IReadOnlyDictionary<string, object> GetAllAttributes() => Bugsee.GetAllAttributes();
 
-        public bool Event(string name, IDictionary<string, object?>? parameters = null) => Bugsee.Event(name, parameters);
+        public bool Event(string name, IDictionary<string, object>? parameters = null) => Bugsee.Event(name, parameters);
 
         public void Trace(string name, object value) => Bugsee.Trace(name, value);
 
