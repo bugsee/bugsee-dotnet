@@ -38,6 +38,8 @@ jobs:
           distribution: temurin
           java-version: '17'
       - run: dotnet workload install android ios
+      # The runner image does not carry API 34 (the net8 Android workload's target platform).
+      - run: dotnet build src/Bugsee.Android.Bindings/Bugsee.Android.Bindings.csproj -t:InstallAndroidDependencies -f net8.0-android -p:AndroidSdkDirectory="$HOME/Library/Android/sdk" -p:AcceptAndroidSDKLicenses=True
       # iOS binding: fetch the checksum-pinned native SDK, then build the glue (needs Xcode).
       - run: bash src/Bugsee.iOS.Bindings/scripts/fetch-native.sh
       - run: bash src/Bugsee.iOS.Bindings/scripts/build-glue.sh
