@@ -236,17 +236,32 @@ public class IosLaunchAndPinsTests
         }
     }
 
-    [Fact]
-    public void TheWrapperLayerNeverUsesPublicSdkApisForItsOwnExchange()
+    // Files the "own exchange" guard covers. The customer-facing facade seams (Platforms/iOS/Facade/**) forward the customer API
+    // to the public SDK by design, so they are out of this guard's scope (FacadeSeamsChannelGuardTests bans the channel there).
+    private static IEnumerable<string> ExchangeGuardFiles()
     {
-        // Design rule: the wrapper's own exchange goes through the channel / glue only. The one public-API use allowed in the
-        // platform layer is building a breadcrumb object with the exchange factory (construction, not an exchange).
         var dirs = new[]
         {
             Path.Combine(RepoPaths.NextRoot, "src", "Bugsee", "Platforms", "iOS"),
             Path.Combine(RepoPaths.NextRoot, "src", "Bugsee", "Internal", "Adapters", "iOS"),
         };
-        foreach (var file in dirs.SelectMany(d => Directory.GetFiles(d, "*.cs", SearchOption.AllDirectories)))
+        return dirs.SelectMany(d => Directory.GetFiles(d, "*.cs", SearchOption.AllDirectories));
+    }
+
+    [Fact]
+    public void TheExchangeGuardExcludesTheFacadeSeamsButStillCoversTheRest()
+    {
+        var files = ExchangeGuardFiles().ToList();
+        Assert.DoesNotContain(files, f => f.Replace('\\', '/').Contains("/Platforms/iOS/Facade/"));
+        Assert.Contains(files, f => Path.GetFileName(f) == "BindingChannelNative.cs");
+    }
+
+    [Fact]
+    public void TheWrapperLayerNeverUsesPublicSdkApisForItsOwnExchange()
+    {
+        // Design rule: the wrapper's own exchange goes through the channel / glue only. The one public-API use allowed in the
+        // platform layer is building a breadcrumb object with the exchange factory (construction, not an exchange).
+        foreach (var file in ExchangeGuardFiles())
         {
             var text = File.ReadAllText(file);
             foreach (Match m in Regex.Matches(text, @"BugseeNative\.(\w+)"))
