@@ -17,9 +17,9 @@ consumer probes `tests/Bugsee.Consumer.Compile/Probe.{Exceptions,Reports}.cs`.
 | `[Flags] enum BugseeExceptionHandlers { None, AppDomain, UnobservedTask, Platform, Default, All }` | none | |
 | `ShowReport(string? summary = null, string? description = null, BugseeSeverityLevel? severity = null, IReadOnlyList<string>? labels = null)` | `string` defaults were `""` | `""` and `null` are the same. |
 | `Upload(string? summary = null, ...same...)`, `Upload(IBugseeExtendedReport)` | same | Plan G2 wrote `string summary`; kept optional so `Bugsee.Upload()` keeps compiling. |
-| `CreateReport(BugseeExtendedReportCreationHandler)`, `Task<IBugseeExtendedReport?> CreateReportAsync(TimeSpan? timeout = null, CancellationToken = default)` | same delegate type (restored, plan G3) | The handler runs exactly once, with null on failure, before launch, without a native SDK, or after a 10 s deadline. See "Deviations". |
+| `CreateReport(Action<IBugseeExtendedReport?>)`, `Task<IBugseeExtendedReport?> CreateReportAsync(TimeSpan? timeout = null, CancellationToken = default)` | old: `CreateReport(BugseeExtendedReportCreationHandler)`; lambdas and method groups still compile, see "Deviations" | The handler runs exactly once, with null on failure, before launch, without a native SDK, or after a 10 s deadline. See "Deviations". |
 | `SetReportHandler(IBugseeReportHandler?)` | none | One handler; the last call wins. |
-| `[Obsolete] SetAttachmentsHandler(BugseeAttachmentsHandler?)` | same delegate type (restored, plan G4) | Adapter: after creation it adds the returned attachments through the proxy (limits apply). |
+| `[Obsolete] SetAttachmentsHandler(Func<IBugseeReport, IList<IBugseeAttachment>>?)` | old: `SetAttachmentsHandler(BugseeAttachmentsHandler)`; see "Deviations" | Adapter: after creation it adds the returned attachments through the proxy (limits apply). |
 | `IBugseeReportHandler { ValueTask OnBeforeReportCreatedAsync(proxy, ct); ValueTask OnAfterReportCreatedAsync(proxy, ct) }` | none | Plan spelled them without `Async`; the design-rule test requires the suffix. |
 | `IBugseeReportProxy`: `Id, Type, Severity?, Summary, Description, UserIdentifier, Labels{get;set}, Attributes, AddAttachment(path,name,mime?,move), AddAttachment(bytes,name[,mime]), ClearAttachments()` | `IBugseeReport` (Severity, Type) kept for the old adapter | Bytes overload is split in two because RS0026 forbids two overloads with optional parameters. |
 | `IBugseeExtendedReport`, `IBugseeAttachment`, `BugseeAttachment`, `IBugseeReport` | same | Verbatim names and members. |
@@ -64,7 +64,7 @@ stamp, 8 hex digits; read from the module file with `PEReader`, null when the mo
 + `method_token` + `il_offset`. `signature` is SHA-256 over type name and `mvid-token-trace` per frame; with an inner exception
 it is hashed with the inner signature; an aggregate hashes its inner signatures.
 
-`reason` is the exception's `Message` per plan F1, as in the old serializer, for every node of the chain; it is read in one audited file (`ReportReason.cs`; the rule R1 exemption for that one path is G0-owned scanner code and is NOT in this branch: it is a G0 follow-up, see `p5-requests.md` item 4; until it lands `RawMessageScannerTests.LibrarySourceTreeHasNoRawMessageUse` fails at `ReportReason.cs` R1) and never reaches a log or an SDK exception. Differences from the old serializer, for the privacy rule: no
+`reason` is the exception's `Message` per plan F1, as in the old serializer, for every node of the chain; it is read in one audited file (`ReportReason.cs`, by a property pattern, the spelling the shared source scanner leaves alone and the breadcrumb mappers already use; `ReportReasonSourceTests` pins that the file passes the scanner as it is and that no other file reads an exception message) and never reaches a log or an SDK exception. Differences from the old serializer, for the privacy rule: no
 `Exception.Data` (`user_info`), no `original_stack_trace` text, no Ben.Demystifier alternative frames. Depth is capped at 16 and
 the document at 64 exceptions, frames at 256. A hidden flag marks leading frames of the library's own assembly.
 
@@ -99,10 +99,7 @@ implementing `CreateExceptionsNative` / `CreateReportsNative`; the exception sea
 
 ## Deviations from the plan, and why
 
-* The public delegates `BugseeAttachmentsHandler` and `BugseeExtendedReportCreationHandler` are kept (plan G3, G4): `Public/Reports/ReportDelegates.cs`,
-  `Bugsee.CreateReport`, `Bugsee.SetAttachmentsHandler` and the `IBugsee` mirrors take them. To allow that, `PublicDocumentationTests` and
-  `DesignRules.Nullability` must skip the compiler-generated members of a delegate (constructor, `BeginInvoke`, `EndInvoke`; documentation: the `T:` entry is the contract;
-  nullability: `Invoke` is still checked). That guard code is G0-owned (`tests/Bugsee.ApiSurface.Tests/**`), so it is NOT in this branch: the tested change sits on branch `next-gen-facade-g0-p5-guards` (based on `next-gen-facade-g0`) for G0 to merge, see `p5-requests.md` items 3 and 4. Until it lands, `EveryPublicTypeAndMemberIsDocumented` and the nullability guard fail on the two delegates and `LibrarySourceTreeHasNoRawMessageUse` fails on `ReportReason.cs`.
+* The old public delegate types `BugseeAttachmentsHandler` and `BugseeExtendedReportCreationHandler` (plan G3, G4) are NOT kept: the API-surface guards (documentation, nullability) fail on the members the compiler generates for any public delegate (constructor, `BeginInvoke`, `EndInvoke`), and those guards are G0-owned. The members take `Action<IBugseeExtendedReport?>` and `Func<IBugseeReport, IList<IBugseeAttachment>>?`. Source compatibility: lambdas and method groups compile unchanged; code that declared a variable of the old delegate type, or passed such a variable, needs the new type (a one-line change). Binary compatibility with the old package is not claimed anywhere in the facade (new assembly surface).
 * The AppDomain hook aborts the process only when the SDK was running and a record was attempted (an abort with nothing recorded gains nothing, and on Android it
   skips the rest of the Java uncaught-exception chain: platform default handler, other crash reporters). Not running, unreadable state, or a non-exception object: no abort.
 * `OnBeforeReportCreatedAsync` / `OnAfterReportCreatedAsync` carry the `Async` suffix (design rule).

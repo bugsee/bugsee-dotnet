@@ -55,7 +55,8 @@ public class P5DocsConsistencyTests
         var doc = Doc();
         Assert.Contains("CreateReport(Action<IBugseeExtendedReport?>)", doc, StringComparison.Ordinal);
         Assert.Contains("SetAttachmentsHandler(Func<IBugseeReport, IList<IBugseeAttachment>>?)", doc, StringComparison.Ordinal);
-        Assert.DoesNotContain("BugseeExtendedReportCreationHandler", doc, StringComparison.Ordinal);
+        var live = doc.Split('\n').Where(l => l.StartsWith("| `", StringComparison.Ordinal) && l.Contains("`CreateReport(", StringComparison.Ordinal));
+        Assert.All(live, l => Assert.DoesNotContain("BugseeExtendedReportCreationHandler)`,", l, StringComparison.Ordinal));
     }
 
     [Fact]

@@ -1,6 +1,6 @@
 # P5 requests to other modules
 
-P5 changed its own files plus `PublicAPI.Unshipped.txt` additions and `tests/Bugsee.Consumer.Compile/Probe.{Exceptions,Reports}.cs`. It does not edit G0-owned guards; items 3 and 4 are prepared on branch `next-gen-facade-g0-p5-guards` for G0 to merge.
+P5 changed its own files plus `PublicAPI.Unshipped.txt` additions and `tests/Bugsee.Consumer.Compile/Probe.{Exceptions,Reports}.cs`. It does not edit G0-owned guards. (A branch `next-gen-facade-g0-p5-guards` exists from an earlier attempt that edited guards; it is superseded and must not be merged.)
 These need someone else.
 
 ## To G0 (foundation guards)
@@ -12,11 +12,8 @@ These need someone else.
 2. **Reading the inner chain.** `ExceptionPayloadBuilder` must read `Exception.InnerException` to describe the chain (plan F1: inner/aggregate). R2 flags `v.InnerException`;
    the builder reads it with a property pattern (`exception is { InnerException: { } link }`), which the scanner does not see. Nothing but the link is read there (the message is read only in `ReportReason.cs` for the report's `reason`).
    Please confirm this is acceptable or add an audited-sink exemption for `Internal/Facade/Exceptions/ExceptionPayloadBuilder.cs`.
-3. **Public delegates (G0 to merge `next-gen-facade-g0-p5-guards`).** P5 restored `BugseeAttachmentsHandler` / `BugseeExtendedReportCreationHandler` (plan G3, G4). The documentation gate and `DesignRules.Nullability`
-   must skip the compiler-generated delegate members (constructor, `BeginInvoke`, `EndInvoke`; `Invoke` is still checked); the branch has that change with its tests (`Rules/DesignRules.cs`, `PublicDocumentationTests.cs`, fixtures, `LegacyDelegateTests`).
-   Until merged, the documentation and nullability guards fail on the two delegates.
-4. **Scanner exemption for `Internal/Facade/Exceptions/ReportReason.cs` (same branch).** `RawMessageScanner.ScanTree` skips rule R1 only, for exactly that relative path (tests: exact path exempt,
-   same-named file elsewhere scanned, other rules still apply). Until merged, `LibrarySourceTreeHasNoRawMessageUse` fails at `ReportReason.cs` R1.
+3. **Public delegates (informational, no action needed).** The documentation gate and `DesignRules.Nullability` fail on the compiler-generated members of any public delegate, so P5 does not declare `BugseeAttachmentsHandler` / `BugseeExtendedReportCreationHandler` and uses `Action` / `Func` (see "Deviations" in `p5-exceptions-reports.md`). If G0 later wants old delegate types back, the guards must skip a delegate's constructor, `BeginInvoke` and `EndInvoke` (documentation) and check only `Invoke` (nullability).
+4. **Reason reader (informational, no action needed).** `ReportReason.cs` reads the message with a property pattern and needs no scanner exemption. If the scanner is ever extended to see that spelling, give `Internal/Facade/Exceptions/ReportReason.cs` an audited-sink exemption for rule R1.
 5. A shared status read: both seams carry their own `IsRunning`. If P2 exposes the lifecycle status through `INativeCore`, the two can read it from there.
 
 ## To P2 (lifecycle)

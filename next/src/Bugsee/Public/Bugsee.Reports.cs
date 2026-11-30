@@ -39,8 +39,8 @@ namespace BugseePlugin
         /// <summary>Creates a report you can change and upload. The handler is called exactly once, with null when no report could be created.</summary>
         /// <param name="reportCreationHandler">Receives the report or null. It runs on an SDK thread; if it throws, the exception is dropped.</param>
         /// <remarks>Without a native SDK: the handler is called at once with null. Never throws.</remarks>
-        public static void CreateReport(BugseeExtendedReportCreationHandler reportCreationHandler) =>
-            Guard.Run(() => ReportsFacade.Create(FacadeRuntime.Current, reportCreationHandler == null ? null : new Action<IBugseeExtendedReport?>(reportCreationHandler)));
+        public static void CreateReport(Action<IBugseeExtendedReport?> reportCreationHandler) =>
+            Guard.Run(() => ReportsFacade.Create(FacadeRuntime.Current, reportCreationHandler));
 
         /// <summary>Creates a report you can change and upload.</summary>
         /// <param name="timeout">How long to wait; defaults to 10 seconds.</param>
@@ -63,7 +63,7 @@ namespace BugseePlugin
         /// <param name="handler">The handler, or null to remove it.</param>
         /// <remarks>Without a native SDK: the handler is stored and never invoked. Replaces any handler set with <see cref="SetReportHandler"/>. Never throws.</remarks>
         [Obsolete("Use SetReportHandler: IBugseeReportHandler.OnAfterReportCreatedAsync can add attachments and edit the report.", false)]
-        public static void SetAttachmentsHandler(BugseeAttachmentsHandler? handler) =>
-            Guard.Run(() => ReportsFacade.SetAttachmentsHandler(FacadeRuntime.Current, handler == null ? null : new Func<IBugseeReport, IList<IBugseeAttachment>>(handler)));
+        public static void SetAttachmentsHandler(Func<IBugseeReport, IList<IBugseeAttachment>>? handler) =>
+            Guard.Run(() => ReportsFacade.SetAttachmentsHandler(FacadeRuntime.Current, handler));
     }
 }
