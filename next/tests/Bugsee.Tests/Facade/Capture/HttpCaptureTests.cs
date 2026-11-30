@@ -331,4 +331,59 @@ public class HttpCaptureTests
         protected override Task SerializeToStreamAsync(System.IO.Stream stream, TransportContext? context) => Task.CompletedTask;
         protected override bool TryComputeLength(out long length) { LengthReads++; length = 0; return true; }
     }
+
+    private sealed class StalledStream : System.IO.Stream
+    {
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+        public override void Flush() { }
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        public override long Seek(long offset, System.IO.SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        // Never yields and ignores the token, like a socket read that is stuck.
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+            => new ValueTask<int>(new TaskCompletionSource<int>().Task);
+        public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
+            => new TaskCompletionSource<int>().Task;
+    }
+
+    [Fact]
+    public async Task AStalledResponseBodyDoesNotHoldTheCallPastTheClientTimeout()
+    {
+        using var s = new Scope();
+        using var client = new HttpClient(new BugseeHttpMessageHandler(new StubHandler((r, c) =>
+        {
+            var content = new StreamContent(new StalledStream());
+            content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/json");
+            content.Headers.ContentLength = 10;
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = content });
+        })))
+        { Timeout = TimeSpan.FromMilliseconds(300) };
+
+        var call = client.GetAsync("https://api.example.invalid/", HttpCompletionOption.ResponseHeadersRead);
+        var finished = await Task.WhenAny(call, Task.Delay(TimeSpan.FromSeconds(3)));
+        Assert.True(finished == call, "request did not finish within 3s despite 300ms timeout");
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => call);
+        Assert.Equal("Cancel", s.Native.Channel_.Network[^1].Event.Stage);
+    }
+
+    [Fact]
+    public async Task AStalledRequestBodyDoesNotHoldTheCallPastTheCallersToken()
+    {
+        using var s = new Scope();
+        using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(300));
+        using var client = Client((r, c) => Ok(r, c));
+        var request = new HttpRequestMessage(HttpMethod.Post, "https://api.example.invalid/") { Content = new StreamContent(new StalledStream()) };
+        request.Content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/json");
+        request.Content.Headers.ContentLength = 10;
+
+        var call = client.SendAsync(request, cts.Token);
+        var finished = await Task.WhenAny(call, Task.Delay(TimeSpan.FromSeconds(3)));
+        Assert.True(finished == call, "request did not finish within 3s despite a 300ms token");
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => call);
+    }
 }
