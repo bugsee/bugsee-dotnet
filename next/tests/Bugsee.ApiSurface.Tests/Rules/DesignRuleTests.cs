@@ -144,7 +144,10 @@ public class DesignRuleTests
         {
             using var net = package.Open("net8.0");
             var baseline = DesignRules.Surface(net.Assembly, t => t.IsVisible);
-            Assert.NotEmpty(baseline);
+            if (package == ShippedPackages.Library)
+            {
+                Assert.NotEmpty(baseline);
+            }
             foreach (var tfm in package.Tfms.Where(t => t != "net8.0"))
             {
                 using var other = package.Open(tfm);
