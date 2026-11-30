@@ -340,12 +340,13 @@ public class MsBuildTaskTests
     }
 
     [Fact]
-    public void A_detached_launch_that_cannot_start_the_tool_warns_and_never_fails_the_build()
+    public void A_detached_launch_that_cannot_start_the_tool_is_a_message_and_never_fails_the_build()
     {
         using var t = new TempDir();
         var engine = new FakeEngine();
         Assert.True(Detached(engine, t, GoodEnv(), new FakeLauncher { Succeeds = false }, new FakeRunner()).Execute());
-        Assert.Single(engine.Warnings);
+        Assert.Empty(engine.Warnings); // a warning would fail -warnaserror builds
+        Assert.Single(engine.Messages, m => m.Contains("was not started", StringComparison.Ordinal));
         Assert.DoesNotContain(Fake.Token, engine.All, StringComparison.Ordinal);
     }
 
@@ -397,7 +398,7 @@ public class MsBuildTaskTests
     }
 
     [Fact]
-    public void A_failed_upload_warns_by_default_and_fails_the_build_only_when_asked()
+    public void A_failed_upload_is_a_message_by_default_and_fails_the_build_only_when_asked()
     {
         using var t = new TempDir();
         t.WriteText("mapping.txt", Builders.Mapping("u3"));
@@ -405,7 +406,8 @@ public class MsBuildTaskTests
 
         var warn = new FakeEngine();
         Assert.True(Upload(warn, t, GoodEnv(), runner).Execute());
-        Assert.NotEmpty(warn.Warnings);
+        Assert.Empty(warn.Warnings);
+        Assert.Contains(warn.Messages, m => m.Contains("failed", StringComparison.Ordinal));
         Assert.Empty(warn.Errors);
 
         var strict = new FakeEngine();
