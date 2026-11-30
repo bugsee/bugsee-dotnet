@@ -126,12 +126,18 @@ public class BugseeExceptionsTests
     public async Task ANativeThatThrowsYieldsFalseAndAWarningWithoutItsText()
     {
         var native = new FakeNativeExceptions { ThrowOnCall = true };
+        var scheduler = new FacadeManualScheduler();
         using var log = FacadeDiagnostics.Capture();
-        using (FacadeRuntime.Override(native.Runtime()))
+        Task<bool> handled, unhandled;
+        using (FacadeRuntime.Override(native.Runtime(scheduler)))
         {
-            Assert.False(await Bugsee.LogException(Thrown()));
-            Assert.False(await Bugsee.LogUnhandledException(Thrown()));
+            handled = Bugsee.LogException(Thrown());
+            unhandled = Bugsee.LogUnhandledException(Thrown());
         }
+        // Settled by the failure itself, not by waiting for the deadline (the scheduler is never fired).
+        Assert.True(handled.IsCompleted && unhandled.IsCompleted);
+        Assert.False(await handled);
+        Assert.False(await unhandled);
         Assert.NotEmpty(log.Messages);
         Assert.All(log.Messages, m => Assert.DoesNotContain("SECRET", m));
     }
