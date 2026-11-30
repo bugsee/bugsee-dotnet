@@ -123,7 +123,7 @@ Decisions made in phase (b):
 * **"Protected"** (workbook 5.5.3) is the log source: `Custom` and `WebView` are protected, `StdOut`, `StdErr` and `Unknown` are echo candidates. iOS has no source on the event, so every iOS line is a candidate; the credit exists only when the wrapper forwarded the same text, so the exposure is a line with identical text.
 * **`isProtected` and `fromWrapper`** are separate on purpose: protected is about what the line is, `fromWrapper` about who submitted it.
 * **Breadcrumb data is not part of the filter.** The filter sees category, type, text and level; a change to the data dictionary is neither read nor written back. D3 has no public member yet, so no app can hit this today.
-* **iOS short error is neither read nor written** (the SDK's `error` dictionary keys are not verified); the no-body reason passes through as the SDK spelled it.
+* **iOS short error is neither read nor written** (the SDK's `error` dictionary keys are not verified); the no-body reason is mapped between the iOS SDK's snake_case spelling (`size_too_large`, `no_content_type`, `unsupported_content_type`, `cant_read_data`, as the previous SDK's `Utils.ParseNoBodyReason` has it) and the managed names in `NativeCaptureNames.IosBodyReason` / `ToIosBodyReason`. Passing it through unmapped would read as `None` and make an unchanged event write `null` back, losing the reason.
 * Network write-back covers url, headers, body, short error (Android) and no-body reason; method, response code, size and the stage are not editable by a filter.
 
 ## HttpClient default decision
@@ -165,7 +165,7 @@ Nothing in phase (b) has run on a device or a simulator. It compiles for `net8.0
 * **Android `Cancel`.** `AndroidNetworkStages.TryResolve` does not know the managed stage `Cancel`, so a cancelled `HttpClient` call may not reach the SDK on Android (a P2 file; see `capture-requests.md`).
 * **iOS short error** is neither read nor written, and the iOS no-body reason spelling is passed through unchecked.
 * The breadcrumb data dictionary (breadcrumb data) is neither shown to a breadcrumb filter nor written back.
-* **iOS decision block after a late reply.** The bridge sends nil at 9 s; workbook 5.5.6 says the iOS decision has no deadline and a late reply still records, so on iOS this can drop a line the SDK would have kept (kept fail-closed on purpose).
+* **iOS decision block after a late reply.** Not an issue: `docs/sync/ios-sync-report.md` (headline 4, row 5.4) says iOS 7.x has its own 10 s deadline (`BGSFilterDeadline.m`), drops the event on timeout and ignores late answers, and calls workbook 5.5.6 stale on this point. The bridge's nil at 9 s (drop) therefore matches the SDK, and the 9 s managed deadline sits inside the SDK's 10 s.
 * **`MaxNetworkBodySize` read-back**: the key `capture.network.body-size-limit` read from `Bugsee.LaunchOptions.ToMap()` (Android) and `getLaunchOptions` (iOS) is written from the option key table and the binding signature; the value types returned at runtime are unverified (the default applies when the read fails).
 * **HttpClient** on iOS (`NSUrlSessionHandler` may be captured twice) and on Android (`AndroidMessageHandler` believed not captured): reasoned in "HttpClient default decision", not measured.
 * **Entry point thread**: whether an iOS filter block can run on the main thread while `IosPlatformHost.EnsureStarted` is entered from `Channel` is unverified.

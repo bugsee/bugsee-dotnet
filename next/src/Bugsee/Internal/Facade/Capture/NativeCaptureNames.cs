@@ -49,6 +49,32 @@ namespace BugseePlugin.Internal.Facade.Capture
         /// <summary>A managed reason name as the Java enum constant name; anything else is <c>None</c>.</summary>
         public static string ToAndroidBodyReason(string? managed) => AndroidBodyReason(managed) ?? "None";
 
+        /// <summary>An iOS SDK no-body reason (snake_case, as in the previous SDK's Utils.ParseNoBodyReason) as a managed reason name; anything else is null.</summary>
+        public static string? IosBodyReason(string? native)
+        {
+            switch (native)
+            {
+                case "size_too_large": return "SizeTooLarge";
+                case "unsupported_content_type": return "UnsupportedContentType";
+                case "no_content_type": return "NoContentType";
+                case "cant_read_data": return "CantReadData";
+                default: return null;
+            }
+        }
+
+        /// <summary>A managed reason name in the iOS SDK's snake_case spelling; anything else is null.</summary>
+        public static string? ToIosBodyReason(string? managed)
+        {
+            switch (managed)
+            {
+                case "SizeTooLarge": return "size_too_large";
+                case "UnsupportedContentType": return "unsupported_content_type";
+                case "NoContentType": return "no_content_type";
+                case "CantReadData": return "cant_read_data";
+                default: return null;
+            }
+        }
+
         /// <summary>
         /// The capture limit for one body from the launch option value (<c>MaxNetworkBodySize</c>, bytes): any whole or decimal
         /// number or numeric text, clamped to int. Missing, negative or not a number falls back to the default.

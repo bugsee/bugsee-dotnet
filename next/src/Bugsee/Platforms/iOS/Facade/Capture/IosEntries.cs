@@ -54,7 +54,7 @@ namespace BugseePlugin.Platforms.Ios
         public string? StatusText => null;
         public long Size => _event.DataSize;
         public string? ShortError => null;
-        public string? NoBodyReasonName => _event.NoBodyReason;
+        public string? NoBodyReasonName => NativeCaptureNames.IosBodyReason(_event.NoBodyReason);
 
         public string? Body => _event.Body == null ? null : NSString.FromData(_event.Body, NSStringEncoding.UTF8)?.ToString();
 
@@ -85,7 +85,7 @@ namespace BugseePlugin.Platforms.Ios
         {
         }
 
-        public void SetNoBodyReason(string? reasonName) => _event.NoBodyReason = reasonName;
+        public void SetNoBodyReason(string? reasonName) => _event.NoBodyReason = NativeCaptureNames.ToIosBodyReason(reasonName);
     }
 
     /// <summary>
