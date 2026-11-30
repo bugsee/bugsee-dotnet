@@ -1,1 +1,16 @@
 #nullable enable
+BugseePlugin.Extensions.Logging.BugseeLoggerOptions
+BugseePlugin.Extensions.Logging.BugseeLoggerOptions.BugseeLoggerOptions() -> void
+BugseePlugin.Extensions.Logging.BugseeLoggerOptions.ExceptionFormatter.get -> System.Func<System.Exception!, string!>?
+BugseePlugin.Extensions.Logging.BugseeLoggerOptions.ExceptionFormatter.set -> void
+BugseePlugin.Extensions.Logging.BugseeLoggerOptions.MinLevel.get -> Microsoft.Extensions.Logging.LogLevel
+BugseePlugin.Extensions.Logging.BugseeLoggerOptions.MinLevel.set -> void
+BugseePlugin.Extensions.Logging.BugseeLoggerOptions.UseCategoryAsTag.get -> bool
+BugseePlugin.Extensions.Logging.BugseeLoggerOptions.UseCategoryAsTag.set -> void
+BugseePlugin.Extensions.Logging.BugseeLoggerProvider
+BugseePlugin.Extensions.Logging.BugseeLoggerProvider.BugseeLoggerProvider() -> void
+BugseePlugin.Extensions.Logging.BugseeLoggerProvider.BugseeLoggerProvider(BugseePlugin.Extensions.Logging.BugseeLoggerOptions? options) -> void
+BugseePlugin.Extensions.Logging.BugseeLoggerProvider.CreateLogger(string! categoryName) -> Microsoft.Extensions.Logging.ILogger!
+BugseePlugin.Extensions.Logging.BugseeLoggerProvider.Dispose() -> void
+BugseePlugin.Extensions.Logging.BugseeLoggingBuilderExtensions
+static BugseePlugin.Extensions.Logging.BugseeLoggingBuilderExtensions.AddBugsee(this Microsoft.Extensions.Logging.ILoggingBuilder! builder, System.Action<BugseePlugin.Extensions.Logging.BugseeLoggerOptions!>? configure = null) -> Microsoft.Extensions.Logging.ILoggingBuilder!
