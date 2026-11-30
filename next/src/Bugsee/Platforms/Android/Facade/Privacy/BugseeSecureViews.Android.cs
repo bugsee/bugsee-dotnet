@@ -6,8 +6,8 @@ namespace BugseePlugin.Platforms
 {
     /// <summary>
     /// Android-only secure-view calls (plan K4): hide a native view, a WebView or a whole Activity window in recordings and
-    /// screenshots. One-line forwarders; the argument handling is in the shared core. Until the native seam is wired (see
-    /// docs/facade/p3-data.md) these return <c>false</c> and do nothing.
+    /// screenshots. One-line forwarders; the argument handling is in the shared core. They forward to the native SDK
+    /// calls; not yet verified on a device (see docs/facade/p3-data.md).
     /// </summary>
     public static partial class BugseeSecureViews
     {

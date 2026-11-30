@@ -1,8 +1,9 @@
-# P3 Data, privacy, spans (phase a)
+# P3 Data, privacy, spans (phases a and b)
 
-Module P3 of the facade plan: rows B1-B2, C1-C6, J1, K1, K2, K4. **Phase (a) only**: managed core, public members, internal seam
-interfaces, fakes and unit tests. The Android and iOS seam implementations (phase b) wait for the bindings (module P1); until they
-land, every build, including `net8.0-android` and `net8.0-ios`, runs on the neutral implementations described below.
+Module P3 of the facade plan: rows B1-B2, C1-C6, J1, K1, K2, K4. **Phase (a)**: managed core, public members, internal seam
+interfaces, fakes and unit tests. **Phase (b)** (this branch, after merging P1's bindings): the Android and iOS seam implementations, see
+"Phase (b)" below. Plain `net8.0` still runs on the neutral implementations described below; `net8.0-android` and `net8.0-ios` use the native ones.
+**Nothing in phase (b) has been run on a device or an emulator**; see "Not verified".
 Read `design-rules.md` first; this file only adds what is specific to P3.
 
 Files (all new; nothing owned by another module was edited, `PublicAPI.Unshipped.txt` got additions only):
@@ -98,7 +99,7 @@ current binding (not re-verified here); **ADD** = P1 must bind it.
 | `Event` | `event(String, HashMap)` and `event(String)` - **ADD** (seam gives a validated dictionary tree; the binding converts to `HashMap`, null leaves allowed) | `+event:params:` - **ADD** (null leaf -> `NSNull`, or drop; to verify) |
 | `Trace` | `trace(String, Object)` - **ADD** | `+trace:value:` - **ADD** |
 | `Log` | `log(String, LogLevel)` - bound; cross the level by name (`Error/Warning/Info/Debug/Verbose`) | `+log:level:` - **ADD** (iOS `BugseeLogLevel`: `Error=1` .. `Verbose=5`) |
-| `AddBreadcrumb` | `addBreadcrumb(Breadcrumb)`; build it with `getExchangeFactory().createBreadcrumb(long ts, String category, String type, Breadcrumb.Level, String message, Map data)` (factory signature to confirm) - **ADD** `addBreadcrumb`, factory bound; level `Breadcrumb.Level` by constant name `DEBUG/INFO/WARNING/ERROR/FATAL` | `+addBreadcrumb:` - **ADD**; `BGSBreadcrumb` from `createBreadcrumbWithTimestamp:category:level:message:type:data:` (level is an `NSInteger` `BugseeLogLevel`: use the channel's `BreadcrumbLevelTable`; fatal -> error) |
+| `AddBreadcrumb` | `addBreadcrumb(Breadcrumb)`; build it with `getExchangeFactory().createBreadcrumb(long ts, String category, String message, Breadcrumb.Level, String type, Map data)` (order as P2's `AndroidChannelNative` already calls it) - `addBreadcrumb` and the factory are bound; level `Breadcrumb.Level` by constant name `DEBUG/INFO/WARNING/ERROR/FATAL` | `+addBreadcrumb:` - **ADD**; `BGSBreadcrumb` from `createBreadcrumbWithTimestamp:category:level:message:type:data:` (level is an `NSInteger` `BugseeLogLevel`: use the channel's `BreadcrumbLevelTable`; fatal -> error) |
 | `Notify` | `notify(String)`, `(String,String)`, `(..., IssueSeverity)`, `(..., Map)`, `(..., Map, boolean)` - **ADD** (pick the overload; `IssueSeverity`: managed `Low` is Android `VeryLow` at 1, see `NativeEnumTable`) | `+notifyWithTitle:` x5 (`body:`, `severity:`, `fields:`, `urgent:`) - **ADD** |
 | `StartBlackout/EndBlackout/IsBlackout` | `startBlackout()`, `endBlackout()`, `isBlackout()` - bound | `+startBlackout`, `+endBlackout`, `+isBlackout` - **ADD** |
 | `Registry` + `PublishSecureRectangles` | `AndroidPlatformHost.Instance.SecureRegions` and `.PublishSecureRectangles()` (exist, owned by P2) | `IosSecureRectanglesBridge` over the registry the iOS host builds; the SDK pulls `secureRectanglesForDisplay:` through the glue, so `PublishSecureRectangles` may be a no-op there [to verify]. The iOS host must expose its `SecureRegionRegistry` (a getter hook on `IosPlatformHost`, P2 file) |
@@ -142,10 +143,42 @@ nulls-only generic sweep misses most guards, because members reject nulls before
 Other gates run: `Bugsee.Tests`, `Bugsee.ApiSurface.Tests -c Release` (139 tests: namespaces, public docs, nullability, IBugsee mirror, TFM parity, S1-S5 source rules, raw-message scanner),
 `Bugsee.Consumer.Compile` for all three TFMs (0 warnings, old-style call sites in `Probe.*.cs`), `dotnet build next/Bugsee.Next.sln -c Release`.
 
-## Not verified (no device, no bindings)
+## Phase (b): the platform seams
 
-- Every native behavior in the table above. In particular: Android float widening and the iOS ~800-character string limit are taken from the sync reports; whether iOS accepts `NSNull` leaves in event params;
-  `addSecureActivity` argument form for .NET activities; iOS `PublishSecureRectangles` pull model; the manual-rectangle pixel assertion at density != 1 (Q4).
-- The residual native-thread-local parenting of a root `startSpan` (Q8 above).
-- That `Platforms/*/Facade/Privacy/BugseeSecureViews.*.cs` behave on a device: they compile for both TFMs (Release, 0 warnings) and forward to the shared core, which is unit-tested; the native call is phase (b).
-- Old-SDK usages of manual secure rectangles beyond the one sample (Q4).
+Merged `next-gen-facade-p1-bindings` (no conflicts). Each area has a factory `FacadeRuntime.<Area>.<Platform>.cs` implementing the existing
+`partial void Create<Area>Native(...)` and one thin class; the decisions are in `Internal/**`, host-tested by `NativeDataMarshalTests` and
+`SpanSessionTrackerTests`. The platform classes only convert and call. `Bugsee` builds for all three TFMs with 0 warnings.
+
+| Area | Android | iOS | Host-tested logic |
+|---|---|---|---|
+| Data | `Platforms/Android/Facade/Data/AndroidNativeData.cs` (+ `AndroidJavaValues.cs`, factory `FacadeRuntime.Data.Android.cs`) | `Platforms/iOS/Facade/Data/IosNativeData.cs` (+ `IosFacadeValues.cs`, `FacadeRuntime.Data.iOS.cs`) | `Internal/Facade/Data/NativeDataMarshal.cs`: value normalisation (long/double/string/bool/dictionary/list), notify overload choice, severity names, log level and breadcrumb level values, NSNumber read-back kind, breadcrumb type |
+| Privacy | `Platforms/Android/Facade/Privacy/AndroidNativePrivacy.cs` | `Platforms/iOS/Facade/Privacy/IosNativePrivacy.cs` | none needed (forwarders); the registry and publish logic is P2's and the facade's |
+| Spans | `Platforms/Android/Facade/Performance/AndroidNativePerformance.cs` | `Platforms/iOS/Facade/Performance/IosNativePerformance.cs` | `Internal/Facade/Performance/SpanSessionTracker.cs` (session counter), `SpanStatusTable` |
+
+Decisions taken in phase (b):
+
+- **Notify overloads.** The shortest native overload that carries every argument is used (`PlanNotify`). When the app gave fields or `urgent` but no severity, the longer overload needs one: Medium (2) is sent (`DefaultNotifySeverity`). Neither SDK documents a default.
+- **Breadcrumb.** Android uses the exchange factory with the SDK clock; iOS uses `createBreadcrumb` (the SDK stamps) then fills the fields, `message` by key-value coding (the raw-message scanner bans a member of that name). Levels: Android by name, iOS by `BreadcrumbLevelTable`. Type: the seam has none, so `manual`.
+- **Session.** `SpanSessionTracker` moves to a new session on the lifecycle event `Stopped`, so spans of an earlier launch are inert. Both platforms subscribe through P2's lifecycle dispatcher.
+- **iOS registry.** `IosNativePrivacy.Registry` and `IosNativePerformance` use `IosPlatformHost.EnsureStarted()`, which starts the iOS adapter (idempotent). P3 has no side-effect-free hook (request to P2 in `p3-data-requests.md`). `PublishSecureRectangles` is a no-op on iOS because the SDK pulls.
+- **`AddSecureActivity`.** Android: the Java class name of the .NET Activity type; iOS: `false`.
+- **Attributes.** Android stores Java `Long/Double/Boolean/String` and widens floats (`AttributesWidenFloats`); iOS stores `NSNumber`/`NSString` and reads numbers back by `objCType`.
+
+Phase (b) test evidence: red `daba6bc` (28 of 39 new tests failed against default-returning stubs), `red: NSNumber read-back...` (10 of 44), `red: phase (b) docs...` (15 of 927 failed); green 913 then 927 tests. Mutation run on the host-testable files (scripted, 21 mutations: defaults, every notify branch, level tables, each number case,
+tree and list normalisation, breadcrumb level mapping, session event, null check, `Interlocked`): all 21 killed. The platform classes are not covered by any test beyond compilation.
+The concurrent first-access regression (`LazySeamConcurrencyTests`: 8 threads behind a `Barrier`, many rounds; red in `286e327`, fixed with `LazyInitializer` in `09173df`) covers `Data`, `Privacy`, `Performance` and the manual regions; no other `FacadeRuntime.<Area>.cs` of this module exists.
+
+## Not verified
+
+Nothing in phase (b) has been run on a device or an emulator, and no Android or iOS unit test exercises the platform classes: they are compiled (Release, 0 warnings, both TFMs) and reviewed against the generated binding signatures only.
+What the host tests cover is the logic in `Internal/**`.
+
+- Every native behavior in the table above. In particular: Android float widening and the iOS ~800-character string limit are taken from the sync reports; whether iOS accepts `NSNull` leaves in event params and breadcrumb data (a null leaf is sent as `NSNull`);
+  the `addSecureActivity` argument form for .NET activities (`Java.Lang.Class.FromType(type).Name`); the manual-rectangle pixel assertion at density != 1 (Q4).
+- The default notify severity (Medium) sent when fields or `urgent` are given without a severity.
+- The breadcrumb type `manual` for customer breadcrumbs (the SDKs' own vocabulary of types was not checked).
+- That reading the iOS registry or creating the iOS performance seam through `IosPlatformHost.EnsureStarted` before `Launch` is harmless.
+- iOS `PublishSecureRectangles` as a no-op (pull model), and that `AndroidPlatformHost.PublishSecureRectangles()` is enough on Android without `EnsureStarted`.
+- That a `Stopped` lifecycle event always precedes a relaunch (the session counter relies on it) and the residual native-thread-local parenting of a root `startSpan` (Q8).
+- Passing the lifecycle callbacks through `LifecycleDispatcher.Subscribe` from the performance seam on a device.
+- That the `BugseeSecureViews` forwarders behave on a device: they call the native secure-view APIs through the platform classes above.

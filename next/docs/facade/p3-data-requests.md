@@ -16,7 +16,7 @@ The complete list of native members phase (b) needs, with iOS and Android names,
 
 1. **C6**: the notification-bar trigger is an option, not an API. Add (or confirm) `AndroidLaunchOptions.NotificationBarTrigger` -> `reporting.triggers.notification-bar` (Android-only, default `false` since 7.6.0). P3 has no code for C6.
 2. `INativePerformance.Session`: a value that changes on every SDK stop/relaunch so spans of a dead session are inert. Please expose a monotonic counter (for example on `FacadeRuntime.Core` or the lifecycle dispatcher) that the Android/iOS performance seam can read.
-3. iOS: `IosPlatformHost` has no hook that exposes its `SecureRegionRegistry` (Android has `SecureRegions`). The iOS privacy seam needs it (and a way to publish, if the glue needs one).
+3. iOS: `IosPlatformHost` has no hook that exposes its `SecureRegionRegistry` without starting the adapter. Phase (b) uses `IosPlatformHost.EnsureStarted().SecureRegions` (and `.Lifecycle` for the span session), which starts the adapter as a side effect. Please add a side-effect-free accessor if starting early is a problem.
 4. A14 (Android startup hold): `INativePrivacy.PublishSecureRectangles()` will call `AndroidPlatformHost.PublishSecureRectangles()`. The decision where `ReleaseStartupHold()` is called after the first publish following `Launched` stays with P2.
 
 ## To P4 (capture, filters, logging)
@@ -31,6 +31,8 @@ and call `FacadeRuntime.Current.Privacy.PublishSecureRectangles()` after a chang
 For the native-view route use `BugseePlugin.Platforms.BugseeSecureViews` (platform builds) or `PrivacyOperations.AddSecureView(...)`.
 
 ## To G0 (foundation)
+
+0. **Blocking for a green full test run.** `tests/Bugsee.Tests/Adapters/iOS/IosLaunchAndPinsTests.TheWrapperLayerNeverUsesPublicSdkApisForItsOwnExchange` (a guard P3 must not edit) scans every file under `src/Bugsee/Platforms/iOS/**` and allows only `BugseeNative.GetExchangeFactory`. The phase (b) iOS seams (`Platforms/iOS/Facade/{Data,Privacy,Performance}/*.cs`) are the customer-facing public API forwards that P1's `p1-bindings.md` binds on purpose (`event:params:`, `trace:value:`, `notify...`, `log:level:`, `addBreadcrumb:`, blackout, spans, attributes, user identifier), so the guard fails with `IosNativePrivacy.cs calls BugseeNative.StartBlackout`. Please scope the guard to exclude `Platforms/iOS/Facade/**` (the rule it protects is about the wrapper's own exchange, not the customer API), ideally by also asserting that `Platforms/iOS/Facade/**` never touches `BGSWrapperChannel`. P3 did not rename or alias the calls to slip past the regex. The Android counterpart has no such scan.
 
 1. README decisions table, proposed lines (G0 owns the file):
    - "Manual secure rectangles are dp (Android) / points (iOS), converted by the registry; the old SDK's Android pixels are a documented behavior change."

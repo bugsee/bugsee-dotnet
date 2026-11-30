@@ -5,8 +5,7 @@ namespace BugseePlugin.Platforms
 {
     /// <summary>
     /// iOS-only secure-view calls (plan K4): hide a native view or a web view in recordings and screenshots. One-line
-    /// forwarders; the argument handling is in the shared core. Until the native seam is wired (see docs/facade/p3-data.md)
-    /// these return <c>false</c> and do nothing.
+    /// forwarders; the argument handling is in the shared core. They forward to the native SDK calls; not yet verified on a device (see docs/facade/p3-data.md).
     /// </summary>
     public static partial class BugseeSecureViews
     {
