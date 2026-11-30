@@ -12,7 +12,7 @@ public class PublicDataDocHonestyTests
 
     private static string Returns(string method)
     {
-        var m = Regex.Match(Source, @"<returns>(?<t>.*?)</returns>(?:(?!</returns>).)*?public static bool " + method + @"\(", RegexOptions.Singleline);
+        var m = Regex.Match(Source, @"<returns>(?<t>(?:(?!</returns>).)*)</returns>(?:(?!</returns>).)*?public static bool " + method + @"\(", RegexOptions.Singleline);
         Assert.True(m.Success, "returns doc not found for " + method);
         return m.Groups["t"].Value;
     }
