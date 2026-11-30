@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.bugsee.dotnet.wrapper">
+
+    <application>
+        <!--
+          Registers the .NET wrapper with the Bugsee SDK before Application.onCreate. initOrder 200 is
+          above the core BugseeInitProvider (100). The class name deliberately does not match
+          the Gradle plugin's Bugsee<X>InitProvider strip pattern.
+
+          The SDK's wrapper startup hold is deliberately NOT switched on here, see docs/binding-surface.md.
+        -->
+        <provider
+            android:name="com.bugsee.dotnet.wrapper.DotNetWrapperInitProvider"
+            android:authorities="${applicationId}.dotnetwrapperprovider"
+            android:directBootAware="true"
+            android:exported="false"
+            android:initOrder="200" />
+    </application>
+
+</manifest>
