@@ -21,6 +21,9 @@
 // It FAILS (rule UNREADABLE) on constructs it cannot read: raw string literals ("""), and, in the tree test, on any
 // native-language source (.java .kt .m .mm .h .swift .c .cpp) under src/Bugsee.
 //
+// EXEMPTION: ScanTree skips rule R1 (only) for the single file Internal/Facade/Exceptions/ReportReason.cs, the audited
+// reader of Exception.Message for the report reason (plan F1). A same-named file elsewhere is still scanned.
+//
 // KNOWN GAPS (not detected):
 //   - An exception held in a variable that is not declared with a ...Exception type (var e = ...; lambda parameters
 //     "e =>"; foreach var; tuple deconstruction; Task.Exception; AggregateException.InnerExceptions elements;
@@ -140,10 +143,23 @@ internal static class RawMessageScanner
         var all = new List<ScanFinding>();
         foreach (var path in SourceFiles(root))
         {
-            all.AddRange(Scan(Path.GetRelativePath(root, path), File.ReadAllText(path)));
+            var relative = Path.GetRelativePath(root, path);
+            var findings = Scan(relative, File.ReadAllText(path));
+            if (IsAuditedMessageReader(relative))
+            {
+                findings = findings.Where(f => f.Rule != "R1").ToList();
+            }
+            all.AddRange(findings);
         }
         return all;
     }
+
+    // The one audited reader of Exception.Message (plan F1: the reason of the report the app asked for). Exact relative path
+    // only, and only rule R1: every other rule still applies to the file.
+    private const string AuditedMessageReader = "Internal/Facade/Exceptions/ReportReason.cs";
+
+    private static bool IsAuditedMessageReader(string relativePath) =>
+        string.Equals(relativePath.Replace(Path.DirectorySeparatorChar, '/'), AuditedMessageReader, StringComparison.Ordinal);
 
     public static IEnumerable<string> SourceFiles(string root) =>
         Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories)
