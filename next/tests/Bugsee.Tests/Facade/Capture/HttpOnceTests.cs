@@ -32,11 +32,12 @@ public class HttpOnceTests
         public Scope(bool nativeCapturesHttp)
         {
             Native = new FakeNativeCapture { NativeCapturesHttpClientTraffic = nativeCapturesHttp };
-            var time = new ManualTime();
+            var time = Time = new ManualTime();
             _override = FacadeRuntime.Override(new FacadeRuntime(new FakeNativeCore(NativePlatform.Android)).UseCapture(Native, time, time));
         }
 
         public FakeNativeCapture Native { get; }
+        public ManualTime Time { get; }
         public void Dispose() => _override.Dispose();
     }
 
@@ -114,5 +115,39 @@ public class HttpOnceTests
         using var s = new Scope(nativeCapturesHttp: true);
         await Call("http://127.0.0.1:9/facade?token=SECRET-1");
         Assert.NotNull(Run(s, Native("other-1", "Before", "http://127.0.0.1:9/other?token=%5Bredacted%5D")));
+    }
+
+    // ---- credit expiry and stage check (mutation-checked: deleting either survived before) ----
+
+    [Fact]
+    public async Task AStaleCreditCannotDropALaterRealRequest()
+    {
+        using var s = new Scope(nativeCapturesHttp: true);
+        await Call("http://127.0.0.1:9/facade-dead-port");
+        s.Time.Advance(TimeSpan.FromSeconds(31));
+        // the SDK copy never came; a genuine native request to the same method and URL 31 s later is kept
+        Assert.NotNull(Run(s, Native("real-1", "Before")));
+    }
+
+    [Fact]
+    public async Task ACreditJustInsideItsLifetimeStillDropsTheCopy()
+    {
+        using var s = new Scope(nativeCapturesHttp: true);
+        await Call("http://127.0.0.1:9/facade-dead-port");
+        s.Time.Advance(TimeSpan.FromSeconds(29));
+        Assert.Null(Run(s, Native("urlconn-1", "Before")));
+    }
+
+    [Theory]
+    [InlineData("Complete")]
+    [InlineData("Error")]
+    [InlineData("Cancel")]
+    public async Task ALaterStageWithAMatchingUrlAndNoEarlierEchoIdIsKept(string stage)
+    {
+        using var s = new Scope(nativeCapturesHttp: true);
+        await Call("http://127.0.0.1:9/facade-dead-port");
+        Assert.NotNull(Run(s, Native("unseen-1", stage)));
+        // and it did not spend the credit: the real copy at Before is still dropped
+        Assert.Null(Run(s, Native("urlconn-1", "Before")));
     }
 }
