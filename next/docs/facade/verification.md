@@ -112,10 +112,37 @@ VERIFIED on both AVDs (run, evidence above; 86 of 88 device-smoke tests pass on 
 
 DEFECTS found (red on device, assertion named; not fixed, owners listed):
 1. `secure.pixels-hidden` (P6/P3 privacy): the BugseeSecure entry (magenta, `SECRET-TEXT-123`) is fully visible in the screenshot inside the uploaded report (`p7a/secure/report-screenshot.png`, 14669 magenta pixels vs 170807 on screen; API 29: 19677). The text and identifier are absent from the view tree, the pixels are not blacked out. Video frames not decoded.
-2. `logs.filter-redacts-api` (P4): a filter installed with SetLogFilter is not called for lines written by Bugsee.Log (it sees the trace and console lines); `SECRET-LOG-api-*` reaches the bundle unredacted.
-3. `logs.trace-once` (P4): a Trace.WriteLine line is recorded twice (source 98 and a logcat-sourced copy with tag); the filter also sees it twice.
-4. `network.dead-port-once` (P4, open question 2): one HttpClient call through BugseeHttpMessageHandler is captured twice (mechanism `dotnet` and `URLConnection` from AndroidMessageHandler). The app's own evidence POSTs are captured too.
+2. `logs.filter-redacts-api` (P4, FIXED, see the fix pass below): a filter installed with SetLogFilter is not called for lines written by Bugsee.Log (it sees the trace and console lines); `SECRET-LOG-api-*` reaches the bundle unredacted.
+3. `logs.trace-once` (P4, FIXED): a Trace.WriteLine line is recorded twice (source 98 and a logcat-sourced copy with tag); the filter also sees it twice.
+4. `network.dead-port-once` (P4, open question 2, FIXED on Android): one HttpClient call through BugseeHttpMessageHandler is captured twice (mechanism `dotnet` and `URLConnection` from AndroidMessageHandler). The app's own evidence POSTs are captured too.
 5. `status.before-launch` / `status.transitions` (P2): on a fresh process `Bugsee.Status` before the first launch is `Stopped` and the first `StatusChanged` is Stopped>Launching, not NotLaunched (the native status seed is adopted; public doc says NotLaunched before launch).
 6. P7 gate status: with the default crash mask (`CrashSignals` unset) a real native SIGSEGV is NOT reported (`p7a/segv-default*`: process died, relaunch uploads no crash issue), while the managed NRE does not create a crash. The gate that should restore real SEGV capture is not active in this build. With CrashSignals=All the SIGSEGV is captured but a managed NRE would then be a false crash on runtimes that route it through the signal handler (here it was not: the NRE run with All filed nothing).
 
 Not done: older AVDs Pixel_3a, Pixel_XL, Nexus_5X, limiter (16 KB) images; video frame privacy; unhandled-exception-on-UI-thread and unobserved-task scenarios; HttpClient AndroidMessageHandler default decision.
+
+
+## Task P4 capture defects: fix pass (2026-12-01)
+
+Evidence (scratch): `/Volumes/External2TB/tmp-claude/claude-501/-Volumes-External2TB-Projects-Bugsee-cross-dotnet/419ebe10-23ce-48f0-a598-cb595477306f/scratchpad/scripts-v-fix-a/` : `r1/facade` (before the redaction fix), `r2/facade` (final build), `vh-1`..`vh-3`, `build-android.log`. Device: a fresh Pixel_3a AVD (API 28, arm64) on emulator-5570, booted with `emulator_boot.py` and shut down afterwards; every adb call went through the guard; the physical phone was not touched. Strict TDD: each fix has a `red:` and a `green:` commit.
+
+VERIFIED on the emulator (scenario `facade`, `FacadeAssertions` over the uploaded bundle, `r2/facade`):
+- `logs.filter-redacts-api` PASS (`leaked=0`): `Bugsee.Log` lines now pass the app's `SetLogFilter` filter (wrapper-side, because the Android SDK does not filter them).
+- `logs.trace-once` PASS (`count=1`), `logs.kept-once`, `logs.console-once` PASS.
+- `network.dead-port-once` PASS (`before events=1 mechanisms=dotnet`): the `URLConnection` copy is dropped.
+- `network.harness-not-captured` PASS (new): the sample's evidence posts to the mock no longer appear (sample-level network filter; documented in `capture.md`).
+- `network.authorization-redacted` PASS (`unredacted Authorization headers=0`).
+
+FOUND and fixed during this pass (not in the earlier list): with the sample's network filter installed the first device run FAILED `network.authorization-redacted` (`unredacted Authorization headers=1`, `r1/facade`). On Android a native network filter replaces the SDK's built-in redaction.
+This was latent for every app that calls `SetNetworkEventFilter`, and the dedupe filter would have removed redaction for every `HttpClient` user. The default sanitizer is now bound and called first in every Android network filter (re-run: PASS).
+
+Still FAILING on the same run, not in this module: `status.before-launch` (`Stopped`) and `status.transitions` (`Stopped>Launching`), the P2 defect 5 above, unchanged.
+
+NOT VERIFIED:
+- iOS: none of the three fixes ran on iOS (`NativeFiltersExplicitLog` and `NativeCapturesHttpClientTraffic` keep their defaults there; whether the iOS SDK filters `Bugsee.Log` lines or records NSURLSession traffic twice is unmeasured).
+- The dedupe composite filter without any user network filter was not run on a device on its own (same code path: the sanitizer wrapper and the echo check are shared; unit tests cover the echo table).
+- A `TraceEvent` (structured) line whose logcat text differs from the message; `Debug.WriteLine`.
+- Pixel_7_Pro / Pixel_4 re-runs (emulators in use by other sessions).
+
+Android first managed view-hierarchy tree "truncated after cold start": investigated, NOT changed. The walk budget is 40 ms (`ViewTreeLimits.TimeBudgetMs`); the earlier truncated tree had `walk_ms` 41.2 (just over budget, the first walk pays JIT cost), the second 5.6.
+Three fresh cold starts of scenario `vh` on API 28 (`vh-1`..`vh-3`): first walk 17.8, 16.6, 12.7 ms, second walk 1.4, 1.3, 1.5 ms, none truncated. So the first walk is 10x the warm one and the budget has 2 to 3x headroom on this emulator; a loaded host or a slow phone can still truncate the first capture.
+A one-off larger first-walk budget would block the UI thread longer once and is a behaviour decision for the owner (P6), not a cheap safe fix; left as is, truncation is marked (`truncated: true`) in the tree.
