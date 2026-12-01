@@ -181,7 +181,9 @@ and no gate: caught NullReferenceExceptions become false native crashes. The win
 not) and is not closed by this design; it is the install-after-launch window to watch in the device matrix of section 9.
 
 So the shipped default stays what it is until someone flips `CrashGateEvidence.DeviceVerified` after the device matrix in
-section 9 passed. An explicit embedder mask always wins and is validated by `CrashSignalMask.ToOptionValue`; an explicit mask
+section 9 passed. An explicit embedder mask always wins and is validated by `CrashSignalMask.ToOptionValue`. While `DeviceVerified` is false the
+gate is inert for explicit masks too: `Resolve` takes no snapshot, makes no install call and returns plan Off with the
+embedder's mask unchanged (pinned by `AnExplicitMaskKeepsTheGateInertWhileTheGateIsNotDeviceVerified`). An explicit mask
 containing SEGV/BUS with the gate Off is the embedder's informed choice (documented trade-off, unchanged).
 
 ## 8. Apple notes (not verified, plan Off)

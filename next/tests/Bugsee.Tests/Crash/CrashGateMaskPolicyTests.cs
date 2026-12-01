@@ -60,9 +60,9 @@ public class CrashGateMaskPolicyTests
         new(strategy, CrashGatePlatform.Android, CrashRuntime.Mono, Version.Parse(version), api, arch, CrashSignals.None, false);
 
     [Fact]
-    public void AnExplicitMaskPassesThroughUnchangedAndDrivesTheGate()
+    public void AnExplicitMaskPassesThroughUnchangedAndDrivesTheGateOnceDeviceVerified()
     {
-        var r = CrashGateHook.Resolve(Inputs(arch: Architecture.X64), Full, false, Covered());
+        var r = CrashGateHook.Resolve(Inputs(arch: Architecture.X64), Full, true, Covered());
         Assert.Equal(Full, r.EffectiveMask);
         Assert.True(r.Plan.Active);
         Assert.Equal(CrashSignals.Segv | CrashSignals.Bus | CrashSignals.Fpe, r.Plan.GatedSignals);

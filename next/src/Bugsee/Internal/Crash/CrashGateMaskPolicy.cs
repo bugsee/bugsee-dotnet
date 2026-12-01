@@ -91,6 +91,12 @@ internal static class CrashGateHook
         if (explicitMask.HasValue)
         {
             var mask = explicitMask.Value;
+            if (!deviceVerified)
+            {
+                // Not device verified: the mask stays the embedder's, the plan is Off, no snapshot and no install.
+                var offPlan = CrashGatePlanner.Plan(inputs with { RequestedStrategy = CrashGateStrategy.Default, SdkMask = mask });
+                return new CrashGateResolution(offPlan, mask, new CrashGateController(offPlan, native));
+            }
             var plan = CrashGatePlanner.Plan(inputs with { SdkMask = mask });
             var controller = new CrashGateController(plan, native);
             controller.BeforeLaunch();
