@@ -3,7 +3,7 @@ using System;
 namespace BugseePlugin.Internal.Facade.Feedback
 {
     /// <summary>
-    /// Registers the platform feedback extension with the hub exactly once. Idempotent and never throws: a factory that fails
+    /// Registers the platform feedback extension with the hub exactly once. Idempotent and never throws: a factory that fails, or a native add-on that is not there,
     /// leaves the registrar unregistered so a later call can retry.
     /// </summary>
     internal sealed class FeedbackRegistrar
@@ -42,7 +42,7 @@ namespace BugseePlugin.Internal.Facade.Feedback
                 try
                 {
                     var native = _create();
-                    if (native == null)
+                    if (native == null || !native.IsAvailable())
                     {
                         return false;
                     }

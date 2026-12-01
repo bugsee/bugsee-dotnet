@@ -23,6 +23,8 @@ namespace BugseePlugin.Platforms.Ios
             BGSNetFeedbackBridge.EnsureRegistered();
         }
 
+        public bool IsAvailable() => BGSNetFeedbackBridge.IsAvailable();
+
         public void Show() => BGSNetFeedbackBridge.Show();
 
         public void SetGreeting(string? greeting) => BGSNetFeedbackBridge.SetGreeting(greeting);

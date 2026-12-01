@@ -22,6 +22,8 @@ namespace BugseePlugin.Platforms.Droid
         // the Java side holds the listener; this keeps the managed peer alive
         private Listener? _listener;
 
+        public bool IsAvailable() => FeedbackAccess.IsAvailable();
+
         public void Show() => FeedbackAccess.Show();
 
         public void SetGreeting(string? greeting) => FeedbackAccess.SetGreeting(greeting);
