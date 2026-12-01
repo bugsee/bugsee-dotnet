@@ -68,6 +68,12 @@ class AdbGuard(unittest.TestCase):
         out = "List of devices attached\nemulator-5554\tdevice\n" + PHYSICAL + "\tdevice\nemulator-5556\toffline\n"
         self.assertEqual(g.emulators_in_device_list(out), [("emulator-5554", "device"), ("emulator-5556", "offline")])
 
+    def test_older_images_report_qemu_in_ro_kernel_qemu(self):
+        # API 29 images leave ro.boot.qemu empty and set ro.kernel.qemu=1 (seen on the Pixel_4 AVD)
+        g.require_emulator("emulator-5556", lambda args: "1\n" if args[-1] == "ro.kernel.qemu" else "")
+        with self.assertRaises(g.GuardError):
+            g.require_emulator("emulator-5556", lambda args: "0\n")
+
     def test_is_emulator_check_uses_qemu_property_and_refuses_otherwise(self):
         calls = []
 
