@@ -21,14 +21,18 @@ public class FacadeAssertionTests
         Ev("done", "null"),
     };
 
-    internal static Bundle GoodBundle(string logs = null!)
+    internal static Bundle GoodBundle(string logs = null!, string network = null!, int[]? attachments = null)
     {
-        logs ??= "{\"message\":\"facade-keep " + Nonce + "\"},{\"message\":\"[redacted]\"},{\"message\":\"facade-trace " + Nonce + "\"},{\"message\":\"facade-console " + Nonce + "\"}";
-        return new Bundle("0007.bin", new Dictionary<string, byte[]>
+        logs ??= "{\"message\":\"facade-keep " + Nonce + "\"},{\"message\":\"[redacted]\"},{\"message\":\"[redacted]\"},{\"message\":\"facade-trace " + Nonce + "\"},{\"message\":\"facade-console " + Nonce + "\"}";
+        var files = new Dictionary<string, byte[]>
         {
             ["request.json"] = B("{\"type\":\"bug\",\"summary\":\"facade-" + Nonce + "\"}"),
             ["c.log.json"] = B("{\"version\":2,\"events\":[" + logs + "]}"),
-        });
+            ["n.network.json"] = B(network ?? "{\"version\":2,\"events\":[{\"mechanism\":\"dotnet\",\"url\":\"http://127.0.0.1:9/facade-dead-port\",\"type\":\"before\",\"custom\":{\"headers\":{\"Authorization\":\"<redacted>\"}}},{\"mechanism\":\"dotnet\",\"url\":\"http://127.0.0.1:9/facade-dead-port\",\"type\":\"error\"}]}"),
+        };
+        var i = 0;
+        foreach (var size in attachments ?? new[] { 3 * 1024 * 1024, 10, 11, 12, 13 }) { files["a" + i++ + ".attachment.bgsfile"] = new byte[size]; }
+        return new Bundle("0007.bin", files);
     }
 
     private static IReadOnlyList<Check> Run(IEnumerable<AppEvent>? events = null, Bundle? bundle = null) =>
@@ -97,16 +101,29 @@ public class FacadeAssertionTests
     }
 
     [Fact] public void Secret_log_not_redacted_fails() =>
-        OnlyFails(Run(bundle: GoodBundle("{\"message\":\"facade-keep " + Nonce + "\"},{\"message\":\"SECRET-LOG-1\"},{\"message\":\"facade-trace " + Nonce + "\"},{\"message\":\"facade-console " + Nonce + "\"}")), "logs.filter-redacts");
+        OnlyFails(Run(bundle: GoodBundle("{\"message\":\"facade-keep " + Nonce + "\"},{\"message\":\"SECRET-LOG-console\"},{\"message\":\"facade-trace " + Nonce + "\"},{\"message\":\"facade-console " + Nonce + "\"}")), "logs.filter-redacts-captured");
+
+    [Fact] public void Api_secret_log_not_redacted_fails() =>
+        OnlyFails(Run(bundle: GoodBundle("{\"message\":\"facade-keep " + Nonce + "\"},{\"message\":\"SECRET-LOG-api\"},{\"message\":\"[redacted]\"},{\"message\":\"facade-trace " + Nonce + "\"},{\"message\":\"facade-console " + Nonce + "\"}")), "logs.filter-redacts-api");
+
+    [Fact] public void Attachment_files_wrong_fails() => OnlyFails(Run(bundle: GoodBundle(attachments: new[] { 3 * 1024 * 1024, 10, 11, 12, 13, 14 })), "attachments.bundle");
+
+    [Fact] public void Oversized_attachment_in_bundle_fails() => OnlyFails(Run(bundle: GoodBundle(attachments: new[] { 3 * 1024 * 1024 + 1, 10, 11, 12, 13 })), "attachments.bundle");
+
+    [Fact] public void Network_request_captured_twice_fails() =>
+        OnlyFails(Run(bundle: GoodBundle(network: "{\"events\":[{\"mechanism\":\"dotnet\",\"url\":\"http://127.0.0.1:9/facade-dead-port\",\"type\":\"before\",\"custom\":{\"headers\":{\"Authorization\":\"<redacted>\"}}},{\"mechanism\":\"URLConnection\",\"url\":\"http://127.0.0.1:9/facade-dead-port\",\"type\":\"before\",\"custom\":{\"headers\":{\"Authorization\":\"<redacted>\"}}}]}")), "network.dead-port-once");
+
+    [Fact] public void Authorization_not_redacted_fails() =>
+        OnlyFails(Run(bundle: GoodBundle(network: "{\"events\":[{\"mechanism\":\"dotnet\",\"url\":\"http://127.0.0.1:9/facade-dead-port\",\"type\":\"before\",\"custom\":{\"headers\":{\"Authorization\":\"Bearer x\"}}}]}")), "network.authorization-redacted");
 
     [Fact] public void Kept_log_missing_fails() =>
-        OnlyFails(Run(bundle: GoodBundle("{\"message\":\"[redacted]\"},{\"message\":\"facade-trace " + Nonce + "\"},{\"message\":\"facade-console " + Nonce + "\"}")), "logs.kept-once");
+        OnlyFails(Run(bundle: GoodBundle("{\"message\":\"[redacted]\"},{\"message\":\"[redacted]\"},{\"message\":\"facade-trace " + Nonce + "\"},{\"message\":\"facade-console " + Nonce + "\"}")), "logs.kept-once");
 
     [Fact] public void Trace_line_duplicated_fails() =>
-        OnlyFails(Run(bundle: GoodBundle("{\"message\":\"facade-keep " + Nonce + "\"},{\"message\":\"[redacted]\"},{\"message\":\"facade-trace " + Nonce + "\"},{\"message\":\"facade-trace " + Nonce + "\"},{\"message\":\"facade-console " + Nonce + "\"}")), "logs.trace-once");
+        OnlyFails(Run(bundle: GoodBundle("{\"message\":\"facade-keep " + Nonce + "\"},{\"message\":\"[redacted]\"},{\"message\":\"[redacted]\"},{\"message\":\"facade-trace " + Nonce + "\"},{\"message\":\"facade-trace " + Nonce + "\"},{\"message\":\"facade-console " + Nonce + "\"}")), "logs.trace-once");
 
     [Fact] public void Console_line_missing_fails() =>
-        OnlyFails(Run(bundle: GoodBundle("{\"message\":\"facade-keep " + Nonce + "\"},{\"message\":\"[redacted]\"},{\"message\":\"facade-trace " + Nonce + "\"}")), "logs.console-once");
+        OnlyFails(Run(bundle: GoodBundle("{\"message\":\"facade-keep " + Nonce + "\"},{\"message\":\"[redacted]\"},{\"message\":\"[redacted]\"},{\"message\":\"facade-trace " + Nonce + "\"}")), "logs.console-once");
 
     [Fact] public void Blackout_flag_wrong_fails()
     {
