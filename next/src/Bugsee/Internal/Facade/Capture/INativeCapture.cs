@@ -35,6 +35,13 @@ namespace BugseePlugin.Internal.Facade.Capture
         /// </summary>
         bool NativeFiltersExplicitLog => true;
 
+        /// <summary>
+        /// True when the SDK also records, natively, the traffic an <c>HttpClient</c> call sends (Android: <c>AndroidMessageHandler</c> goes
+        /// through <c>URLConnection</c>, measured on a device, V finding network.dead-port-once). The wrapper then drops the SDK's second copy
+        /// of an exchange it records itself. iOS: not measured, default false.
+        /// </summary>
+        bool NativeCapturesHttpClientTraffic => false;
+
         /// <summary>Installs the filter the SDK runs for every log line it records, or removes it (null). Android <c>setLogEventFilter</c>, iOS <c>+setLogEventFilter:</c>.</summary>
         void SetLogFilter(NativeLogFilter? filter);
 

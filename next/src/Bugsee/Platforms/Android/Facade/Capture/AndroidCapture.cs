@@ -34,6 +34,9 @@ namespace BugseePlugin.Platforms.Droid
         /// <summary>Measured: the Android SDK does not call its log filter for Bugsee.Log lines.</summary>
         public bool NativeFiltersExplicitLog => false;
 
+        /// <summary>Measured: AndroidMessageHandler goes through URLConnection, which the SDK records too.</summary>
+        public bool NativeCapturesHttpClientTraffic => true;
+
         public int MaxNetworkBodyBytes => NativeCaptureNames.BodyLimitFrom(ReadBodyLimit);
 
         public void SetLogFilter(NativeLogFilter? filter)

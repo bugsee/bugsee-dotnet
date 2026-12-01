@@ -33,6 +33,8 @@ namespace BugseePlugin.Internal.Facade.Capture
         private ManagedFilter<BreadcrumbRecord>? _userCrumb;
         private int _echoRequired;
         private int _echoTrace;
+        private int _httpEchoArmed;
+        private readonly HttpEchoTable _httpEcho;
         private int _logInstalled;
         private int _networkInstalled;
         private int _crumbInstalled;
@@ -43,6 +45,7 @@ namespace BugseePlugin.Internal.Facade.Capture
             Trace = new TraceCapture(trace ?? SystemTraceSurface.Instance);
             _native = native ?? throw new ArgumentNullException(nameof(native));
             _echo = new ConsoleEchoTable(clock);
+            _httpEcho = new HttpEchoTable(clock);
             _logBridge = new FilterBridge<LogEvent>(scheduler);
             _networkBridge = new FilterBridge<NetworkEventRecord>(scheduler);
             _crumbBridge = new FilterBridge<BreadcrumbRecord>(scheduler);
@@ -110,6 +113,24 @@ namespace BugseePlugin.Internal.Facade.Capture
             }
             _echo.NoteForwarded(text);
             return AddLog(tag, text, level, LogSource.Custom);
+        }
+
+        /// <summary>
+        /// Submits one stage of an <c>HttpClient</c> exchange the wrapper records. Where the SDK records that traffic too
+        /// (<see cref="INativeCapture.NativeCapturesHttpClientTraffic"/>) the exchange is noted first, so the SDK's copy is dropped once.
+        /// </summary>
+        public bool AddHttpEvent(NetworkEventRecord networkEvent)
+        {
+            if (_network == null || networkEvent == null) return false;
+            if (_native.NativeCapturesHttpClientTraffic)
+            {
+                _httpEcho.NoteWrapperEvent(networkEvent.Id, networkEvent.Method, networkEvent.Url, string.Equals(networkEvent.Stage, "Before", StringComparison.OrdinalIgnoreCase));
+                if (Interlocked.Exchange(ref _httpEchoArmed, 1) == 0)
+                {
+                    SyncNetworkInstall();
+                }
+            }
+            return AddNetworkEvent(networkEvent);
         }
 
         public bool AddNetworkEvent(NetworkEventRecord networkEvent)
@@ -181,6 +202,11 @@ namespace BugseePlugin.Internal.Facade.Capture
 
         private void NativeNetwork(NetworkEventRecord networkEvent, Action<NetworkEventRecord?> decide)
         {
+            if (_native.NativeCapturesHttpClientTraffic && _httpEcho.IsEcho(networkEvent.Id, networkEvent.Method, networkEvent.Url, networkEvent.Stage))
+            {
+                Answer(decide, null);
+                return;
+            }
             var user = Volatile.Read(ref _userNetwork);
             if (user == null)
             {
@@ -205,7 +231,7 @@ namespace BugseePlugin.Internal.Facade.Capture
             => Sync(ref _logInstalled, () => Volatile.Read(ref _userLog) != null || Volatile.Read(ref _echoRequired) != 0 || Volatile.Read(ref _echoTrace) != 0, on => _native.SetLogFilter(on ? NativeLog : (NativeLogFilter?)null));
 
         private void SyncNetworkInstall()
-            => Sync(ref _networkInstalled, () => Volatile.Read(ref _userNetwork) != null, on => _native.SetNetworkEventFilter(on ? NativeNetwork : (ManagedFilter<NetworkEventRecord>?)null));
+            => Sync(ref _networkInstalled, () => Volatile.Read(ref _userNetwork) != null || Volatile.Read(ref _httpEchoArmed) != 0, on => _native.SetNetworkEventFilter(on ? NativeNetwork : (ManagedFilter<NetworkEventRecord>?)null));
 
         private void SyncCrumbInstall()
             => Sync(ref _crumbInstalled, () => Volatile.Read(ref _userCrumb) != null, on => _native.SetBreadcrumbFilter(on ? NativeBreadcrumb : (ManagedFilter<BreadcrumbRecord>?)null));

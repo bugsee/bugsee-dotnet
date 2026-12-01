@@ -164,7 +164,7 @@ namespace BugseePlugin.Internal.Facade.Capture
         {
             try
             {
-                _engine.AddNetworkEvent(record);
+                _engine.AddHttpEvent(record);
             }
             catch (Exception ex)
             {
