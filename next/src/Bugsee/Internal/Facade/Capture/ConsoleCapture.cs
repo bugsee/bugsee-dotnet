@@ -47,8 +47,8 @@ namespace BugseePlugin.Internal.Facade.Capture
         private readonly CaptureEngine _engine;
         private readonly IConsoleSurface _console;
         private readonly object _gate = new object();
-        private TextWriter? _originalOut;
-        private TextWriter? _originalError;
+        private TeeWriter? _outTee;
+        private TeeWriter? _errorTee;
         private bool _enabled;
 
         public ConsoleCapture(CaptureEngine engine, IConsoleSurface console)
@@ -81,10 +81,9 @@ namespace BugseePlugin.Internal.Facade.Capture
                         return;
                     }
                     _engine.SetEchoDropRequired(true);
-                    _originalOut = _console.Out;
-                    _originalError = _console.Error;
-                    _console.SetOut(new TeeWriter(_originalOut, _engine, LogSource.StdOut, LogLevel.Info));
-                    _console.SetError(new TeeWriter(_originalError, _engine, LogSource.StdErr, LogLevel.Error));
+                    // A tee left behind a writer someone else installed is reactivated, not wrapped again (no double capture).
+                    _outTee = Activate(_outTee, _console.Out, LogSource.StdOut, LogLevel.Info, _console.SetOut);
+                    _errorTee = Activate(_errorTee, _console.Error, LogSource.StdErr, LogLevel.Error, _console.SetError);
                     _enabled = true;
                     return;
                 }
@@ -94,18 +93,38 @@ namespace BugseePlugin.Internal.Facade.Capture
                     return;
                 }
                 _enabled = false;
-                if (_originalOut != null)
-                {
-                    _console.SetOut(_originalOut);
-                }
-                if (_originalError != null)
-                {
-                    _console.SetError(_originalError);
-                }
-                _originalOut = null;
-                _originalError = null;
+                // Restore only a writer that is still our tee. One installed after us stays; our tee, buried under it, goes inert.
+                _outTee = Deactivate(_outTee, _console.Out, _console.SetOut);
+                _errorTee = Deactivate(_errorTee, _console.Error, _console.SetError);
                 _engine.SetEchoDropRequired(false);
             }
+        }
+
+        private TeeWriter Activate(TeeWriter? existing, TextWriter current, LogSource source, LogLevel level, Action<TextWriter> set)
+        {
+            if (existing != null)
+            {
+                existing.Active = true;
+                return existing;
+            }
+            var tee = new TeeWriter(current, _engine, source, level);
+            set(tee);
+            return tee;
+        }
+
+        private static TeeWriter? Deactivate(TeeWriter? tee, TextWriter current, Action<TextWriter> set)
+        {
+            if (tee == null)
+            {
+                return null;
+            }
+            if (ReferenceEquals(current, tee))
+            {
+                set(tee.Original);
+                return null;
+            }
+            tee.Active = false;
+            return tee;
         }
 
         private sealed class TeeWriter : TextWriter
@@ -116,6 +135,7 @@ namespace BugseePlugin.Internal.Facade.Capture
             private static bool _forwarding;
 
             private readonly TextWriter _original;
+            private volatile bool _active = true;
             private readonly CaptureEngine _engine;
             private readonly LogSource _source;
             private readonly LogLevel _level;
@@ -128,6 +148,14 @@ namespace BugseePlugin.Internal.Facade.Capture
                 _engine = engine;
                 _source = source;
                 _level = level;
+            }
+
+            public TextWriter Original => _original;
+
+            public bool Active
+            {
+                get => _active;
+                set => _active = value;
             }
 
             public override Encoding Encoding => _original.Encoding;
@@ -157,7 +185,7 @@ namespace BugseePlugin.Internal.Facade.Capture
 
             private void Accept(string chunk)
             {
-                if (!_forwarding)
+                if (_active && !_forwarding)
                 {
                     try
                     {
