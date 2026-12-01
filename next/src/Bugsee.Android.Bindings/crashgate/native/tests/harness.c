@@ -398,6 +398,20 @@ static void check(const char* name, int ok, const struct result* r)
 
 static int crashed_by_segv_or_bus(const struct result* r) { return r->term_sig == SIGSEGV || r->term_sig == SIGBUS; }
 
+/* Replaces FPE_INTDIV / FPE_INTOVF in a vector line by the value this platform's <signal.h> defines. */
+static void expand_symbols(char* line, size_t cap)
+{
+    static const struct { const char* name; int value; } syms[] = { { "FPE_INTDIV", FPE_INTDIV }, { "FPE_INTOVF", FPE_INTOVF } };
+    for (size_t i = 0; i < sizeof syms / sizeof syms[0]; i++)
+    {
+        char* at = strstr(line, syms[i].name);
+        if (!at) { continue; }
+        char tail[256];
+        snprintf(tail, sizeof tail, "%s", at + strlen(syms[i].name));
+        snprintf(at, cap - (size_t)(at - line), "%d%s", syms[i].value, tail);
+    }
+}
+
 static void vectors(const char* path)
 {
     FILE* f = fopen(path, "r");
@@ -408,6 +422,7 @@ static void vectors(const char* path)
     {
         if (line[0] == '#' || line[0] == '\n') { continue; }
         unsigned long long a, b, c, d, e, g, h;
+        expand_symbols(line, sizeof line);
         if (sscanf(line, "may_recover %llu %llu %llu %llu %llu %llu %llu", &a, &b, &c, &d, &e, &g, &h) == 7)
         {
             lines++;

@@ -1,4 +1,5 @@
 # One table for both implementations: the C core (harness) and BugseePlugin.Internal.Crash (CrashGateVectorTests).
+# si_code may be the symbolic FPE_INTDIV / FPE_INTOVF: the platform's value (Linux/Android 1,2; Darwin 7,8), never a literal.
 # may_recover  <signal bit: 2 segv, 4 bus, 16 fpe, 1 abrt, 8 ill, 32 trap>  <si_code>  <fault address>  <ip>  <null limit>  <is_x86>  <expect>
 # recovered    <ip before> <sp before> <ip after> <sp after> <expect>
 may_recover 2 1 0 28672 65536 0 1
@@ -11,11 +12,11 @@ may_recover 2 1 64 64 65536 0 0
 may_recover 4 1 0 28672 65536 0 1
 may_recover 4 2 32 28672 65536 1 1
 may_recover 4 1 65536 28672 65536 0 0
-may_recover 16 1 0 28672 65536 1 1
-may_recover 16 2 0 28672 65536 1 1
+may_recover 16 FPE_INTDIV 0 28672 65536 1 1
+may_recover 16 FPE_INTOVF 0 28672 65536 1 1
 may_recover 16 0 0 28672 65536 1 0
 may_recover 16 3 0 28672 65536 1 0
-may_recover 16 1 0 28672 65536 0 0
+may_recover 16 FPE_INTDIV 0 28672 65536 0 0
 may_recover 1 0 0 28672 65536 1 0
 may_recover 8 1 0 28672 65536 1 0
 may_recover 32 1 0 28672 65536 0 0

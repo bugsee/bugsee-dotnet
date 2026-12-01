@@ -26,6 +26,14 @@ public class CrashGateVectorTests
         }
     }
 
+    // The managed predicate is scoped to Linux/Android si_code values (FPE_INTDIV 1, FPE_INTOVF 2); Darwin differs (7, 8).
+    private static int SiCode(string token) => token switch
+    {
+        "FPE_INTDIV" => ForwardFirstPredicate.FpeIntDiv,
+        "FPE_INTOVF" => ForwardFirstPredicate.FpeIntOvf,
+        _ => int.Parse(token),
+    };
+
     [Theory]
     [MemberData(nameof(Lines))]
     public void ManagedAndNativeAgreeOnEveryVectorLine(string line)
@@ -35,7 +43,7 @@ public class CrashGateVectorTests
         {
             case "may_recover":
                 var arch = p[6] == "1" ? Architecture.X64 : Architecture.Arm64;
-                var actual = ForwardFirstPredicate.MayRecover((CrashSignals)int.Parse(p[1]), int.Parse(p[2]), ulong.Parse(p[3]), ulong.Parse(p[4]), ulong.Parse(p[5]), arch);
+                var actual = ForwardFirstPredicate.MayRecover((CrashSignals)int.Parse(p[1]), SiCode(p[2]), ulong.Parse(p[3]), ulong.Parse(p[4]), ulong.Parse(p[5]), arch);
                 Assert.Equal(p[7] == "1", actual);
                 break;
             case "recovered":
