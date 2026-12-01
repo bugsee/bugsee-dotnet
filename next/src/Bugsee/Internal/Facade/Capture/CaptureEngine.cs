@@ -103,15 +103,20 @@ namespace BugseePlugin.Internal.Facade.Capture
         /// Records a line the <see cref="BugseeTraceListener"/> produced. The platform's own trace listener writes the same text to the
         /// process log, which the SDK captures as a second line, so the echo drop is armed (and a credit noted before the submit, so the
         /// forward never races its own echo) and the process-log copy is dropped once, before the app's filter sees it (V finding logs.trace-once).
+        /// Only where the platform echoes (<see cref="INativeCapture.NativeEchoesTraceToProcessLog"/>), and only for an untagged line: the
+        /// process-log copy of a line with a category or source carries it, so the plain text would never match and the credit would linger.
         /// </summary>
         public bool AddTraceLog(string? tag, string text, LogLevel? level)
         {
             if (_logs == null) return false;
-            if (Interlocked.Exchange(ref _echoTrace, 1) == 0)
+            if (tag == null && _native.NativeEchoesTraceToProcessLog)
             {
-                SyncLogInstall();
+                if (Interlocked.Exchange(ref _echoTrace, 1) == 0)
+                {
+                    SyncLogInstall();
+                }
+                _echo.NoteForwarded(text);
             }
-            _echo.NoteForwarded(text);
             return AddLog(tag, text, level, LogSource.Custom);
         }
 

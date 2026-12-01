@@ -42,6 +42,13 @@ namespace BugseePlugin.Internal.Facade.Capture
         /// </summary>
         bool NativeCapturesHttpClientTraffic => false;
 
+        /// <summary>
+        /// True when the platform's own trace listener copies a <c>Trace.WriteLine</c> line to the process log and the SDK captures that
+        /// copy as a second line (Android logcat, measured, V finding logs.trace-once). The wrapper then drops that copy once. Default false:
+        /// iOS is not measured, and arming the echo drop would install a native log filter that runs managed code on every native log line.
+        /// </summary>
+        bool NativeEchoesTraceToProcessLog => false;
+
         /// <summary>Installs the filter the SDK runs for every log line it records, or removes it (null). Android <c>setLogEventFilter</c>, iOS <c>+setLogEventFilter:</c>.</summary>
         void SetLogFilter(NativeLogFilter? filter);
 
