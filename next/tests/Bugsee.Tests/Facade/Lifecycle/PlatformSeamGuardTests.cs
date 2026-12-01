@@ -76,6 +76,32 @@ public class PlatformSeamGuardTests
     }
 
     [Fact]
+    public void TheIosLifecycleSeamCallsOnlyTheLaunchOptionReadsOnBugseeNative()
+    {
+        // IosLaunchAndPinsTests' wrapper-exchange guard skips Platforms/iOS/Facade/**, so this folder owns its own rule: the only public-SDK
+        // calls here are the customer-facing launch-option reads, never a wrapper exchange.
+        Assert.Empty(NativeCallProblems(Dir("iOS")));
+    }
+
+    [Fact]
+    public void TheNativeCallGuardCanFail()
+    {
+        var dir = Directory.CreateTempSubdirectory().FullName;
+        try
+        {
+            File.WriteAllText(Path.Combine(dir, "A.cs"), "class X { object F() => BugseeNative.GetLaunchOptions() ?? BugseeNative.GetHostLaunchOptions(); }");
+            Assert.Empty(NativeCallProblems(dir));
+            File.WriteAllText(Path.Combine(dir, "A.cs"), "class X { void F() { BugseeNative.SetUserIdentifier(null); } }");
+            Assert.NotEmpty(NativeCallProblems(dir));
+            File.WriteAllText(Path.Combine(dir, "A.cs"), "class X { void F() { BugseeNative . Event(null); } }");
+            Assert.NotEmpty(NativeCallProblems(dir));
+            File.WriteAllText(Path.Combine(dir, "A.cs"), "// BugseeNative.SetUserIdentifier\nclass X { string s = \"BugseeNative.Event\"; }");
+            Assert.Empty(NativeCallProblems(dir));
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [Fact]
     public void TheGuardsCanFail()
     {
         var dir = Directory.CreateTempSubdirectory().FullName;
