@@ -115,6 +115,17 @@ public class FeedbackBindingTests
     }
 
     [Fact]
+    public void BuildScriptDoesNotVerifyTheEmittedSwiftInterface()
+    {
+        // The add-on has a public class named like its module (BugseeFeedback.BugseeFeedback). Swift 6.3 (Xcode 26.x) prints
+        // module-qualified names in the .swiftinterface ("BugseeFeedback.BugseeFeedbackMessageType") that then resolve to the
+        // class and fail "failed to verify module interface". The .NET binding only consumes the Objective-C header and the
+        // binary, never the textual interface, so the verification is switched off (the sources are the vendor's, unmodified).
+        var script = Read("scripts/build-feedback.sh");
+        Assert.Contains("SWIFT_VERIFY_EMITTED_MODULE_INTERFACE=NO", script);
+    }
+
+    [Fact]
     public void NativeIsIgnoredAndNoBinaryIsCommitted()
     {
         Assert.Contains("native/", File.ReadAllLines(File_(".gitignore")));

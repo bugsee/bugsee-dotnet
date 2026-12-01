@@ -59,10 +59,14 @@ let package = Package(
     ])
 SWIFT
 
+# The add-on has a public class named like its module (BugseeFeedback.BugseeFeedback). Xcode 26.x (Swift 6.3) then emits a
+# .swiftinterface with "BugseeFeedback.BugseeFeedbackMessageType", which resolves to the class, and its own verification
+# fails ("failed to verify module interface"). We only consume the Objective-C header and the binary, so the verification
+# of the textual interface is switched off; the vendor sources stay unmodified.
 build_slice() {
   local sdk="$1"
   ( cd "$pkg" && xcodebuild -scheme "$framework" -destination "generic/platform=$2" -derivedDataPath "$work/dd-$sdk" \
-      -configuration Release BUILD_LIBRARY_FOR_DISTRIBUTION=YES SKIP_INSTALL=NO build >"$work/build-$sdk.log" 2>&1 ) \
+      -configuration Release BUILD_LIBRARY_FOR_DISTRIBUTION=YES SWIFT_VERIFY_EMITTED_MODULE_INTERFACE=NO SKIP_INSTALL=NO build >"$work/build-$sdk.log" 2>&1 ) \
     || { tail -40 "$work/build-$sdk.log" >&2; echo "build failed for $sdk" >&2; exit 1; }
   local fw="$work/dd-$sdk/Build/Products/Release-$sdk/PackageFrameworks/$framework.framework"
   [ -d "$fw" ] || { echo "no framework produced for $sdk" >&2; exit 1; }
