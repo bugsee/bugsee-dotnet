@@ -1,6 +1,6 @@
 # Requests from module P6 (UI, MAUI, feedback, vh) to other modules
 
-Nothing below was changed by P6; each item is something P6 needs in a file it does not own.
+Except items 4 and 11 (P6 added `FacadeRuntime.<Area>.cs` files in a G0-listed folder, and made the carried resolver change df88679/b094bef in `tests/Bugsee.ApiSurface.Tests`; both are recorded there as out-of-scope edits), nothing below was changed by P6; each other item is something P6 needs in a file it does not own.
 
 ## G0 (foundation: `Bugsee.csproj`, `tests/Bugsee.ApiSurface.Tests`, README)
 

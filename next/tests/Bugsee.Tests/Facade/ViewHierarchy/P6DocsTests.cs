@@ -147,7 +147,7 @@ public class P6DocsTests
     public void TheTestEvidenceMatchesACleanRun()
     {
         var evidence = Section(Doc("p6-ui.md"), "## Test evidence");
-        Assert.Contains("`Bugsee.Tests` 1126 passed", evidence);
+        Assert.Contains("`Bugsee.Tests` 1127 passed", evidence);
         Assert.DoesNotContain("1113", evidence);
         Assert.DoesNotContain("1108", evidence);
         Assert.Contains("`Bugsee.Maui.Tests` 40 passed", evidence);
@@ -249,6 +249,6 @@ public class P6DocsTests
         Assert.DoesNotContain("FeedbackAccess.IsAvailable()", doc);
         Assert.DoesNotContain("`IsAvailable()`, `Show()` (false when absent", doc);
         var row = doc.Split('\n').First(l => l.StartsWith("| `IFeedbackExtension`"));
-        Assert.Contains("`FeedbackAccess.IsAvailable`", row.Split('|')[3]);
+        Assert.Contains("`FeedbackAccess.IsAvailable`", row.Split('|')[2]);
     }
 }

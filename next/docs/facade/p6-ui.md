@@ -98,7 +98,7 @@ The left column is the internal seam.
 | `IViewHierarchyHost` | `Looper.MyLooper() == Looper.MainLooper`; `Bugsee.IsBlackout` | `NSThread.IsMain`; `IsBlackout()` returns false (an inference, see Unverified) |
 | `IGeometryProbe` | one JNI crossing per read through Mono.Android (the batched Java probe is Deferred) | C# over UIKit (design 5.2) |
 | `ISecureRegions` | `SecureRegionRegistry` snapshots of every display, adapted to `ScreenRect` | same |
-| `IFeedbackExtension` (package `Bugsee.Feedback`) | `FeedbackAccess.Show()`, `FeedbackAccess.SetGreeting(string?)`, `FeedbackAccess.SetListener(IFeedbackListener?)` (listener `OnNewMessageSent(string)`, `OnNewMessagesReceived(IList<string>)`) | `BGSNetFeedbackBridge.EnsureRegistered()` (before launch), `IsAvailable()`, `Show()`, `SetGreeting(string?)`, `SetHandlers(received, sent)` (both null removes) |
+| `IFeedbackExtension` (package `Bugsee.Feedback`) | `FeedbackAccess.IsAvailable` (static property), `FeedbackAccess.Show()`, `FeedbackAccess.SetGreeting(string?)`, `FeedbackAccess.SetListener(IFeedbackListener?)` (listener `OnNewMessageSent(string)`, `OnNewMessagesReceived(IList<string>)`) | `BGSNetFeedbackBridge.EnsureRegistered()` (before launch), `IsAvailable()`, `Show()`, `SetGreeting(string?)`, `SetHandlers(received, sent)` (both null removes) |
 | secure view (`BugseeSecureView`, Deferred) | `Bugsee.AddSecureView(Android.Views.View)` / `RemoveSecureView`, bound, not called | `BGSNetBridge.AddSecureView(UIView)` / `RemoveSecureView`, bound, not called |
 
 ## What phase (b) needs from P1 (exact native members)
@@ -107,7 +107,7 @@ These are the P1 rows this branch calls (`p1-bindings.md`, P6 rows). All are bou
 
 **Android** (core AAR `com.bugsee:bugsee-android`, package `com.bugsee.library`): `Bugsee.CaptureViewHierarchy()`; `Bugsee.Appearance` with `SetColor(string, Integer)`,
 `GetColor(string)`, `SetString(string, string)`, `GetString(string)`; `Bugsee.IsBlackout`. **Feedback** (`com.bugsee.dotnet.feedback.FeedbackAccess`, the hand-written helper of the feedback
-binding): `IsAvailable()`, `Show()` (false when absent or failed, never throws), `SetGreeting(string?)`, `SetListener(IFeedbackListener?)`, with
+binding): the static property `FeedbackAccess.IsAvailable`, `Show()` (false when absent or failed, never throws), `SetGreeting(string?)`, `SetListener(IFeedbackListener?)`, with
 `IFeedbackListener.OnNewMessageSent(string)` and `OnNewMessagesReceived(IList<string>)`. For the probe, a hand-written Java class in `Bugsee.Android.Bindings/Java` (precedent `DotNetWrapper.java`) is still
 requested and **not** used by this branch (request 12): `com.bugsee.dotnet.wrapper.ViewProbe.probe(Object[] handles, int[] outInts, float[] outFloats)` doing, per handle in its own try/catch,
 `isAttachedToWindow`, `isShown`, `getLocationOnScreen`, `getWidth/getHeight`, `getAlpha`, `ViewGroup.getClipChildren`, password input types of `EditText`
@@ -123,7 +123,7 @@ Microsoft.iOS only (`UIView.Window/Hidden/Alpha/Bounds/ConvertRectToCoordinateSp
 
 ## Test evidence
 
-Full run on this branch at the commit that fixes the Android `FeedbackAccess.IsAvailable` compile error (clean `dotnet build next/Bugsee.Next.sln -c Release` after fetch-native, build-glue, fetch-feedback and build-feedback: 0 warnings, 0 errors, including net8.0-android; the commit before it, 2bb5f9a, did not build for net8.0-android, CS1955, because it was checked by host tests only): `Bugsee.Tests` 1126 passed (`-c Release`; counts of earlier commits in this branch differ because tests were added), `Bugsee.Maui.Tests` 40 passed,
+Full run on this branch at its final commit (clean `dotnet build next/Bugsee.Next.sln -c Release` after fetch-native, build-glue, fetch-feedback and build-feedback: 0 warnings, 0 errors, including net8.0-android; the commit before it, 2bb5f9a, did not build for net8.0-android, CS1955, because it was checked by host tests only): `Bugsee.Tests` 1127 passed (`-c Release`; counts of earlier commits in this branch differ because tests were added), `Bugsee.Maui.Tests` 40 passed,
 `Bugsee.ApiSurface.Tests` 149 passed: the surface tests resolve the NuGet-only MAUI references from the package cache (the resolver change df88679/b094bef is carried on this branch, an out-of-scope edit, see Unverified). The stack overflow of the assembler in Debug builds is fixed (the assemble phase keeps an explicit stack, test `TheAssemblePhaseUsesAnExplicitStackNotOneFramePerTreeLevel`). New tests of this module in `Bugsee.Tests`: `IosRouterViewHierarchyTests` 13, `ManagedTreeShapeTests` 21, `ManagedTreePruningTests` 25,
 `ManagedTreePrivacyTests` 31, `ManagedTreeCapsTests` 23, `ManagedTreeFaultTests` 48, `ManagedTreeSourceTests` 16, `ViewHierarchyFacadeTests` 11, `AppearanceTableTests` 10,
 `AppearanceFacadeTests` 104, `FeedbackTests` 19.
@@ -178,7 +178,7 @@ output), caching the managed source in the hub (every source reads the hub's cur
 - **iOS blackout.** `IosViewHierarchyHost.IsBlackout()` returns false because of the inference that the SDK checks blackout before it asks for the managed tree (design 5.2). That is not verified against the SDK; if it does not, the managed tree could be served during a blackout on iOS. [I, device test]
 - **Clip rule for scroll views.** The design drops an off-screen `ScrollView`/`ItemsView`/`ListView` subtree; the neutral core uses `Page` or the probe's `ClipsChildren`
   for that. It holds if those controls clip natively. [I, device test]
-- **Feedback registration.** A module initializer in `Bugsee.Feedback` only runs once the assembly is loaded. `BugseeFeedback.Register()` (idempotent) exists and asks the native add-on `IsAvailable()` (Android `FeedbackAccess.IsAvailable()`, iOS `BGSNetFeedbackBridge.IsAvailable()`): when it says no, or throws, Register returns `false`, registers nothing and a later call retries (host tests in `FeedbackRegistrarTests`; whether Android's `isAvailable` is already true before launch is not checked on a device), and the public
+- **Feedback registration.** A module initializer in `Bugsee.Feedback` only runs once the assembly is loaded. `BugseeFeedback.Register()` (idempotent) exists and asks the native add-on `IsAvailable()` (Android static property `FeedbackAccess.IsAvailable`, iOS `BGSNetFeedbackBridge.IsAvailable()`): when it says no, or throws, Register returns `false`, registers nothing and a later call retries (host tests in `FeedbackRegistrarTests`; whether Android's `isAvailable` is already true before launch is not checked on a device), and the public
   `BugseeFeedback.MessageSent` event exists (`FeedbackInternalsAccess.cs` grants the internals). The native feedback code is not run on a device. [I]
 - **Deviations from the plan**: (1) feedback appearance is **not** gated on the package: the native store keeps keys independently of whether the feedback screen exists, and
   gating would drop values set before the package registers; (2) `SetNewFeedbackMessagesHandler` takes `Action<string[]>?` instead of the old named delegate, because the ApiSurface
