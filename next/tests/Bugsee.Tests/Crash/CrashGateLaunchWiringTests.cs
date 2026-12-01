@@ -106,4 +106,26 @@ public class CrashGateLaunchWiringTests
         await rig.Controller.LaunchAsync("T", new AndroidLaunchOptions { CrashHandlerStrategy = BugseeCrashHandlerStrategy.Auto });
         Assert.DoesNotContain("install", native.Calls);
     }
+
+    [Fact]
+    public async Task AnExplicitMaskKeepsTheGateInertWhileTheGateIsNotDeviceVerified()
+    {
+        var native = new FakeCrashGateNative { SnapshotResult = (int)(CrashSignals.Segv | CrashSignals.Bus) };
+        CrashGateResolver unverified = (strategy, explicitMask) => CrashGateHook.Resolve(
+            new CrashGateInputs(strategy, CrashGatePlatform.Android, CrashRuntime.Mono, new Version(8, 0, 0), 33, Architecture.Arm64,
+                CrashSignals.None, false),
+            explicitMask, deviceVerified: false, native);
+        var options = new AndroidLaunchOptions
+        {
+            CrashSignals = BugseeCrashSignals.Abrt | BugseeCrashSignals.Segv,
+            CrashHandlerStrategy = BugseeCrashHandlerStrategy.Auto,
+        };
+        var plan = LaunchOptionsTranslator.Translate(NativePlatform.Android, options, true, Architecture.Arm64, unverified);
+        Assert.Equal(CrashSignals.Abrt | CrashSignals.Segv, plan.CrashSignals);
+        Assert.False(plan.CrashGate?.Plan.Active ?? false);
+        var rig = Rig.Android();
+        rig.Controller.CrashGateResolver = unverified;
+        await rig.LaunchOkAsync("T", options);
+        Assert.Empty(native.Calls);
+    }
 }
