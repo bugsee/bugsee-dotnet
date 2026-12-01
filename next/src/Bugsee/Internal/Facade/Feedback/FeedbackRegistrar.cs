@@ -11,7 +11,7 @@ namespace BugseePlugin.Internal.Facade.Feedback
         private readonly FeedbackHub _hub;
         private readonly Func<IFeedbackNative?> _create;
 
-        public FeedbackRegistrar(FeedbackHub hub, Func<IFeedbackNative?> create)
+        public FeedbackRegistrar(FeedbackHub hub, Func<IFeedbackNative?> create, Action<Action>? whenLaunched = null)
         {
             _hub = hub ?? throw new ArgumentNullException(nameof(hub));
             _create = create ?? throw new ArgumentNullException(nameof(create));

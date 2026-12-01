@@ -226,4 +226,47 @@ public class FeedbackRegistrarTests
         System.Threading.Tasks.Parallel.For(0, 32, _ => registrar.Register());
         Assert.Equal(1, created);
     }
+
+    [Fact]
+    public void ARegisterBeforeTheNativeExtensionExistsIsRetriedWhenTheAppShowsFeedback()
+    {
+        var hub = new FeedbackHub();
+        var native = new FakeFeedbackNative { Available = false };
+        var registrar = new FeedbackRegistrar(hub, () => native);
+        Assert.False(registrar.Register()); // before launch: the SDK has not created the extension yet
+        native.Available = true;            // launched
+
+        Assert.True(hub.Show());
+        Assert.True(registrar.IsRegistered);
+        Assert.Contains("Show", native.Calls);
+    }
+
+    [Fact]
+    public void ARegisterBeforeTheNativeExtensionExistsIsRetriedWhenTheAppSetsTheGreetingOrHandler()
+    {
+        var hub = new FeedbackHub();
+        var native = new FakeFeedbackNative { Available = false };
+        new FeedbackRegistrar(hub, () => native).Register();
+        native.Available = true;
+
+        hub.SetGreeting("Hi");
+        Assert.Contains("SetGreeting Hi", native.Calls);
+        Assert.NotNull(hub.Extension);
+    }
+
+    [Fact]
+    public void ARegisterBeforeTheNativeExtensionExistsIsRetriedWhenTheSdkLaunches()
+    {
+        var hub = new FeedbackHub();
+        var native = new FakeFeedbackNative { Available = false };
+        Action? onLaunched = null;
+        var registrar = new FeedbackRegistrar(hub, () => native, retry => onLaunched = retry);
+        Assert.False(registrar.Register());
+        Assert.NotNull(onLaunched); // the registrar asked to be told about the launch
+
+        native.Available = true;
+        onLaunched!();
+        Assert.True(registrar.IsRegistered);
+        Assert.NotNull(hub.Extension);
+    }
 }
