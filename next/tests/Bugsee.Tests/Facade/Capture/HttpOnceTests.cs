@@ -91,4 +91,28 @@ public class HttpOnceTests
         await Call("http://127.0.0.1:9/facade-dead-port");
         Assert.Null(s.Native.NetworkFilter);
     }
+
+    // ---- the key must survive what the native side does to a URL (escapes, userinfo, the default sanitizer's query redaction) ----
+
+    [Theory]
+    [InlineData("http://127.0.0.1:9/a%20b/c", "http://127.0.0.1:9/a%20b/c")]
+    [InlineData("http://user:pw@127.0.0.1:9/facade", "http://127.0.0.1:9/facade")]
+    [InlineData("http://user:pw@127.0.0.1:9/facade", "http://REDACTED@127.0.0.1:9/facade")]
+    [InlineData("http://127.0.0.1:9/facade?token=SECRET-1&x=1", "http://127.0.0.1:9/facade?token=%5Bredacted%5D&x=1")]
+    [InlineData("http://127.0.0.1:9/facade?api_key=SECRET-2", "http://127.0.0.1:9/facade?api_key=")]
+    public async Task TheSdkCopyIsDroppedWhateverTheNativeSideDidToTheUrl(string wrapperUrl, string nativeUrl)
+    {
+        using var s = new Scope(nativeCapturesHttp: true);
+        await Call(wrapperUrl);
+        Assert.Null(Run(s, Native("urlconn-1", "Before", nativeUrl)));
+        Assert.Null(Run(s, Native("urlconn-1", "Error", nativeUrl)));
+    }
+
+    [Fact]
+    public async Task ADifferentPathIsStillKeptWhenTheQueryIsIgnored()
+    {
+        using var s = new Scope(nativeCapturesHttp: true);
+        await Call("http://127.0.0.1:9/facade?token=SECRET-1");
+        Assert.NotNull(Run(s, Native("other-1", "Before", "http://127.0.0.1:9/other?token=%5Bredacted%5D")));
+    }
 }
