@@ -75,6 +75,21 @@ public class FacadeAdditionsTests
         Assert.Contains("com.bugsee.library.contracts.options.OptionsContainer", doc);
     }
 
+    // ---- V finding: a native network filter replaces the SDK's built-in redaction (measured on a device), so the sanitizer must be callable
+
+    [Fact]
+    public void TheDefaultNetworkSanitizerIsBoundSoAFilterCanKeepBuiltInRedaction()
+    {
+        Assert.Single(Arities(Bugsee(), "getDefaultNetworkSanitizer"));
+        var sanitizer = TypeOrNull("com.bugsee.library.contracts.exchange", "NetworkDataSanitizer");
+        Assert.NotNull(sanitizer);
+        Assert.Equal(new[] { "com.bugsee.library.contracts.exchange.NetworkEvent" }, Arities(sanitizer!, "sanitize"));
+        var doc = File.ReadAllText(Paths.SurfaceDoc);
+        var bound = doc[doc.IndexOf("## Bound members of `Bugsee`", StringComparison.Ordinal)..doc.IndexOf("## Deliberately NOT bound", StringComparison.Ordinal)];
+        Assert.Contains("`getDefaultNetworkSanitizer`", bound);
+        Assert.Contains("| `com.bugsee.library.contracts.exchange.NetworkDataSanitizer` |", doc);
+    }
+
     // ---- group 1: the managed-exception carrier (P5 F1)
 
     private static string CarrierSource() =>
