@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace SampleApp;
 
@@ -44,6 +45,10 @@ public sealed class LaunchConfig
 
     private static bool IsLoopback(string url) =>
         Uri.TryCreate(url, UriKind.Absolute, out var u) && u.Scheme == Uri.UriSchemeHttp && (u.Host is "127.0.0.1" or "localhost" or "[::1]" or "10.0.2.2");
+
+    /// <summary>iOS: the runtime drops launch arguments, so the harness passes BUGSEE_SCENARIO, BUGSEE_ENDPOINT, ... (simctl: SIMCTL_CHILD_ prefix).</summary>
+    public static LaunchConfig FromEnvironment() => FromPairs(new[] { "scenario", "endpoint", "nonce", "signal", "crash-signals" }
+        .Select(k => new KeyValuePair<string, string?>(k, Environment.GetEnvironmentVariable("BUGSEE_" + k.ToUpperInvariant().Replace('-', '_')))));
 
     public static LaunchConfig FromArgs(string[] args)
     {
