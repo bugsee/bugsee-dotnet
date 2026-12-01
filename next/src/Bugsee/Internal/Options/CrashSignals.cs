@@ -11,7 +11,7 @@ namespace BugseePlugin.Internal.Options;
 ///
 /// <see cref="Default"/> is the SDK's own "let the SDK choose" sentinel (valid only ALONE: iOS "this bit is only
 /// honoured on its own"), not a .NET choice. The .NET choice is <see cref="CrashSignalMask.DefaultForDotNet()"/>,
-/// a tested helper that the launch-options assembly in the facade phase will apply; nothing applies it yet.
+/// a tested helper that the facade launch-options translation (LaunchOptionsTranslator) applies when the embedder chose nothing.
 /// Not public API; the facade will hide it.
 /// </summary>
 [Flags]

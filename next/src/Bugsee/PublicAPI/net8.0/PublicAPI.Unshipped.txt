@@ -1,5 +1,36 @@
 #nullable enable
+BugseePlugin.AndroidLaunchOptions
+BugseePlugin.AndroidLaunchOptions.AndroidLaunchOptions() -> void
+BugseePlugin.AndroidLaunchOptions.LogLevel.get -> BugseePlugin.BugseeLogLevel
+BugseePlugin.AndroidLaunchOptions.LogLevel.set -> void
+BugseePlugin.AndroidLaunchOptions.NetworkResponseReadAhead.get -> bool
+BugseePlugin.AndroidLaunchOptions.NetworkResponseReadAhead.set -> void
+BugseePlugin.AndroidLaunchOptions.NotificationBarTrigger.get -> bool
+BugseePlugin.AndroidLaunchOptions.NotificationBarTrigger.set -> void
+BugseePlugin.AndroidLaunchOptions.ReportHandlerCallbackTimeout.get -> int
+BugseePlugin.AndroidLaunchOptions.ReportHandlerCallbackTimeout.set -> void
+BugseePlugin.AndroidLaunchOptions.ReportingDefaultErrorPriority.get -> BugseePlugin.BugseeSeverityLevel
+BugseePlugin.AndroidLaunchOptions.ReportingDefaultErrorPriority.set -> void
+BugseePlugin.AndroidLaunchOptions.ReportingTriggerByBroadcast.get -> bool
+BugseePlugin.AndroidLaunchOptions.ReportingTriggerByBroadcast.set -> void
+BugseePlugin.AndroidLaunchOptions.ServiceMode.get -> bool
+BugseePlugin.AndroidLaunchOptions.ServiceMode.set -> void
+BugseePlugin.AndroidLaunchOptions.StartupHoldRelease.get -> BugseePlugin.BugseeStartupHoldRelease
+BugseePlugin.AndroidLaunchOptions.StartupHoldRelease.set -> void
+BugseePlugin.AndroidLaunchOptions.VideoMode.get -> BugseePlugin.BugseeAndroidVideoMode
+BugseePlugin.AndroidLaunchOptions.VideoMode.set -> void
+BugseePlugin.AndroidLaunchOptions.VideoQuality.get -> BugseePlugin.BugseeAndroidVideoQuality
+BugseePlugin.AndroidLaunchOptions.VideoQuality.set -> void
 BugseePlugin.Bugsee
+BugseePlugin.BugseeAndroidVideoMode
+BugseePlugin.BugseeAndroidVideoMode.None = 0 -> BugseePlugin.BugseeAndroidVideoMode
+BugseePlugin.BugseeAndroidVideoMode.V1 = 1 -> BugseePlugin.BugseeAndroidVideoMode
+BugseePlugin.BugseeAndroidVideoMode.V2 = 2 -> BugseePlugin.BugseeAndroidVideoMode
+BugseePlugin.BugseeAndroidVideoMode.V3 = 3 -> BugseePlugin.BugseeAndroidVideoMode
+BugseePlugin.BugseeAndroidVideoQuality
+BugseePlugin.BugseeAndroidVideoQuality.Default = 0 -> BugseePlugin.BugseeAndroidVideoQuality
+BugseePlugin.BugseeAndroidVideoQuality.High = 2 -> BugseePlugin.BugseeAndroidVideoQuality
+BugseePlugin.BugseeAndroidVideoQuality.Medium = 1 -> BugseePlugin.BugseeAndroidVideoQuality
 BugseePlugin.BugseeColor
 BugseePlugin.BugseeColor.A.get -> byte
 BugseePlugin.BugseeColor.B.get -> byte
@@ -11,10 +42,123 @@ BugseePlugin.BugseeColor.R.get -> byte
 BugseePlugin.BugseeColor.ToArgb() -> int
 BugseePlugin.BugseeColor.ToHex() -> string!
 BugseePlugin.BugseeColor.ToHtmlHex() -> string!
+BugseePlugin.BugseeCrashHandlerStrategy
+BugseePlugin.BugseeCrashHandlerStrategy.Auto = 3 -> BugseePlugin.BugseeCrashHandlerStrategy
+BugseePlugin.BugseeCrashHandlerStrategy.ChainAtStart = 1 -> BugseePlugin.BugseeCrashHandlerStrategy
+BugseePlugin.BugseeCrashHandlerStrategy.Default = 0 -> BugseePlugin.BugseeCrashHandlerStrategy
+BugseePlugin.BugseeCrashHandlerStrategy.Preload = 2 -> BugseePlugin.BugseeCrashHandlerStrategy
+BugseePlugin.BugseeCrashSignals
+BugseePlugin.BugseeCrashSignals.Abrt = 1 -> BugseePlugin.BugseeCrashSignals
+BugseePlugin.BugseeCrashSignals.All = BugseePlugin.BugseeCrashSignals.Abrt | BugseePlugin.BugseeCrashSignals.Segv | BugseePlugin.BugseeCrashSignals.Bus | BugseePlugin.BugseeCrashSignals.Ill | BugseePlugin.BugseeCrashSignals.Fpe | BugseePlugin.BugseeCrashSignals.Trap -> BugseePlugin.BugseeCrashSignals
+BugseePlugin.BugseeCrashSignals.Bus = 4 -> BugseePlugin.BugseeCrashSignals
+BugseePlugin.BugseeCrashSignals.Fpe = 16 -> BugseePlugin.BugseeCrashSignals
+BugseePlugin.BugseeCrashSignals.Ill = 8 -> BugseePlugin.BugseeCrashSignals
+BugseePlugin.BugseeCrashSignals.None = 0 -> BugseePlugin.BugseeCrashSignals
+BugseePlugin.BugseeCrashSignals.SdkDefault = 128 -> BugseePlugin.BugseeCrashSignals
+BugseePlugin.BugseeCrashSignals.Segv = 2 -> BugseePlugin.BugseeCrashSignals
+BugseePlugin.BugseeCrashSignals.Trap = 32 -> BugseePlugin.BugseeCrashSignals
+BugseePlugin.BugseeFrameRate
+BugseePlugin.BugseeFrameRate.High = 3 -> BugseePlugin.BugseeFrameRate
+BugseePlugin.BugseeFrameRate.Low = 1 -> BugseePlugin.BugseeFrameRate
+BugseePlugin.BugseeFrameRate.Medium = 2 -> BugseePlugin.BugseeFrameRate
+BugseePlugin.BugseeIosVisualStyle
+BugseePlugin.BugseeIosVisualStyle.BasedOnStatusBar = 3 -> BugseePlugin.BugseeIosVisualStyle
+BugseePlugin.BugseeIosVisualStyle.Dark = 2 -> BugseePlugin.BugseeIosVisualStyle
+BugseePlugin.BugseeIosVisualStyle.Default = 1 -> BugseePlugin.BugseeIosVisualStyle
 BugseePlugin.BugseeIssueType
 BugseePlugin.BugseeIssueType.Bug = 1 -> BugseePlugin.BugseeIssueType
 BugseePlugin.BugseeIssueType.Crash = 3 -> BugseePlugin.BugseeIssueType
 BugseePlugin.BugseeIssueType.Error = 2 -> BugseePlugin.BugseeIssueType
+BugseePlugin.BugseeLaunchOptions
+BugseePlugin.BugseeLaunchOptions.CaptureBreadcrumbs.get -> bool
+BugseePlugin.BugseeLaunchOptions.CaptureBreadcrumbs.set -> void
+BugseePlugin.BugseeLaunchOptions.CaptureDeviceAndNetworkNames.get -> bool
+BugseePlugin.BugseeLaunchOptions.CaptureDeviceAndNetworkNames.set -> void
+BugseePlugin.BugseeLaunchOptions.CaptureLogs.get -> bool
+BugseePlugin.BugseeLaunchOptions.CaptureLogs.set -> void
+BugseePlugin.BugseeLaunchOptions.CrashHandlerStrategy.get -> BugseePlugin.BugseeCrashHandlerStrategy
+BugseePlugin.BugseeLaunchOptions.CrashHandlerStrategy.set -> void
+BugseePlugin.BugseeLaunchOptions.CrashReport.get -> bool
+BugseePlugin.BugseeLaunchOptions.CrashReport.set -> void
+BugseePlugin.BugseeLaunchOptions.CrashSignals.get -> BugseePlugin.BugseeCrashSignals?
+BugseePlugin.BugseeLaunchOptions.CrashSignals.set -> void
+BugseePlugin.BugseeLaunchOptions.DefaultBugPriority.get -> BugseePlugin.BugseeSeverityLevel
+BugseePlugin.BugseeLaunchOptions.DefaultBugPriority.set -> void
+BugseePlugin.BugseeLaunchOptions.DefaultCrashPriority.get -> BugseePlugin.BugseeSeverityLevel
+BugseePlugin.BugseeLaunchOptions.DefaultCrashPriority.set -> void
+BugseePlugin.BugseeLaunchOptions.DetectAppExit.get -> bool
+BugseePlugin.BugseeLaunchOptions.DetectAppExit.set -> void
+BugseePlugin.BugseeLaunchOptions.DetectExit.get -> bool
+BugseePlugin.BugseeLaunchOptions.DetectExit.set -> void
+BugseePlugin.BugseeLaunchOptions.DetectHang.get -> bool
+BugseePlugin.BugseeLaunchOptions.DetectHang.set -> void
+BugseePlugin.BugseeLaunchOptions.Endpoint.get -> string?
+BugseePlugin.BugseeLaunchOptions.Endpoint.set -> void
+BugseePlugin.BugseeLaunchOptions.FrameRate.get -> BugseePlugin.BugseeFrameRate
+BugseePlugin.BugseeLaunchOptions.FrameRate.set -> void
+BugseePlugin.BugseeLaunchOptions.MaxDataSize.get -> int
+BugseePlugin.BugseeLaunchOptions.MaxDataSize.set -> void
+BugseePlugin.BugseeLaunchOptions.MaxNetworkBodySize.get -> int
+BugseePlugin.BugseeLaunchOptions.MaxNetworkBodySize.set -> void
+BugseePlugin.BugseeLaunchOptions.MaxPendingReportAge.get -> int
+BugseePlugin.BugseeLaunchOptions.MaxPendingReportAge.set -> void
+BugseePlugin.BugseeLaunchOptions.MaxPendingReports.get -> int
+BugseePlugin.BugseeLaunchOptions.MaxPendingReports.set -> void
+BugseePlugin.BugseeLaunchOptions.MaxRecordingTime.get -> int
+BugseePlugin.BugseeLaunchOptions.MaxRecordingTime.set -> void
+BugseePlugin.BugseeLaunchOptions.MonitorNetwork.get -> bool
+BugseePlugin.BugseeLaunchOptions.MonitorNetwork.set -> void
+BugseePlugin.BugseeLaunchOptions.PerformanceEnabled.get -> bool
+BugseePlugin.BugseeLaunchOptions.PerformanceEnabled.set -> void
+BugseePlugin.BugseeLaunchOptions.PerformanceSampleRate.get -> float
+BugseePlugin.BugseeLaunchOptions.PerformanceSampleRate.set -> void
+BugseePlugin.BugseeLaunchOptions.ReportDescriptionRequired.get -> bool
+BugseePlugin.BugseeLaunchOptions.ReportDescriptionRequired.set -> void
+BugseePlugin.BugseeLaunchOptions.ReportEmailRequired.get -> bool
+BugseePlugin.BugseeLaunchOptions.ReportEmailRequired.set -> void
+BugseePlugin.BugseeLaunchOptions.ReportPrioritySelector.get -> bool
+BugseePlugin.BugseeLaunchOptions.ReportPrioritySelector.set -> void
+BugseePlugin.BugseeLaunchOptions.ReportSummaryRequired.get -> bool
+BugseePlugin.BugseeLaunchOptions.ReportSummaryRequired.set -> void
+BugseePlugin.BugseeLaunchOptions.ScreenshotEnabled.get -> bool
+BugseePlugin.BugseeLaunchOptions.ScreenshotEnabled.set -> void
+BugseePlugin.BugseeLaunchOptions.SerializeOptions() -> System.Collections.Generic.IDictionary<string!, object!>!
+BugseePlugin.BugseeLaunchOptions.SetCustomOption(string! optionKey, object! optionValue) -> void
+BugseePlugin.BugseeLaunchOptions.ShakeToReport.get -> bool
+BugseePlugin.BugseeLaunchOptions.ShakeToReport.set -> void
+BugseePlugin.BugseeLaunchOptions.VideoEnabled.get -> bool
+BugseePlugin.BugseeLaunchOptions.VideoEnabled.set -> void
+BugseePlugin.BugseeLaunchOptions.ViewHierarchyEnabled.get -> bool
+BugseePlugin.BugseeLaunchOptions.ViewHierarchyEnabled.set -> void
+BugseePlugin.BugseeLaunchOptions.WifiOnlyUpload.get -> bool
+BugseePlugin.BugseeLaunchOptions.WifiOnlyUpload.set -> void
+BugseePlugin.BugseeLifecycleEventArgs
+BugseePlugin.BugseeLifecycleEventArgs.Name.get -> string!
+BugseePlugin.BugseeLifecycleEventArgs.ReportId.get -> string?
+BugseePlugin.BugseeLifecycleEventArgs.Type.get -> BugseePlugin.BugseeLifecycleEventType
+BugseePlugin.BugseeLifecycleEventType
+BugseePlugin.BugseeLifecycleEventType.AfterFeedbackShown = 11 -> BugseePlugin.BugseeLifecycleEventType
+BugseePlugin.BugseeLifecycleEventType.AfterReportAssembled = 13 -> BugseePlugin.BugseeLifecycleEventType
+BugseePlugin.BugseeLifecycleEventType.AfterReportShown = 7 -> BugseePlugin.BugseeLifecycleEventType
+BugseePlugin.BugseeLifecycleEventType.AfterReportUploaded = 9 -> BugseePlugin.BugseeLifecycleEventType
+BugseePlugin.BugseeLifecycleEventType.BeforeFeedbackShown = 10 -> BugseePlugin.BugseeLifecycleEventType
+BugseePlugin.BugseeLifecycleEventType.BeforeReportAssembled = 12 -> BugseePlugin.BugseeLifecycleEventType
+BugseePlugin.BugseeLifecycleEventType.BeforeReportShown = 6 -> BugseePlugin.BugseeLifecycleEventType
+BugseePlugin.BugseeLifecycleEventType.BeforeReportUploaded = 8 -> BugseePlugin.BugseeLifecycleEventType
+BugseePlugin.BugseeLifecycleEventType.BlackoutEnded = 17 -> BugseePlugin.BugseeLifecycleEventType
+BugseePlugin.BugseeLifecycleEventType.BlackoutStarted = 16 -> BugseePlugin.BugseeLifecycleEventType
+BugseePlugin.BugseeLifecycleEventType.Launched = 0 -> BugseePlugin.BugseeLifecycleEventType
+BugseePlugin.BugseeLifecycleEventType.Launching = 14 -> BugseePlugin.BugseeLifecycleEventType
+BugseePlugin.BugseeLifecycleEventType.Paused = 4 -> BugseePlugin.BugseeLifecycleEventType
+BugseePlugin.BugseeLifecycleEventType.RelaunchedAfterCrash = 5 -> BugseePlugin.BugseeLifecycleEventType
+BugseePlugin.BugseeLifecycleEventType.ReportAssemblyFailed = 18 -> BugseePlugin.BugseeLifecycleEventType
+BugseePlugin.BugseeLifecycleEventType.ReportUploadFailed = 19 -> BugseePlugin.BugseeLifecycleEventType
+BugseePlugin.BugseeLifecycleEventType.ReportUploadFailedWithFutureRetry = 20 -> BugseePlugin.BugseeLifecycleEventType
+BugseePlugin.BugseeLifecycleEventType.Resumed = 3 -> BugseePlugin.BugseeLifecycleEventType
+BugseePlugin.BugseeLifecycleEventType.Started = 1 -> BugseePlugin.BugseeLifecycleEventType
+BugseePlugin.BugseeLifecycleEventType.Stopped = 2 -> BugseePlugin.BugseeLifecycleEventType
+BugseePlugin.BugseeLifecycleEventType.Stopping = 15 -> BugseePlugin.BugseeLifecycleEventType
+BugseePlugin.BugseeLifecycleEventType.Unknown = -1 -> BugseePlugin.BugseeLifecycleEventType
 BugseePlugin.BugseeLogLevel
 BugseePlugin.BugseeLogLevel.Debug = 4 -> BugseePlugin.BugseeLogLevel
 BugseePlugin.BugseeLogLevel.Error = 1 -> BugseePlugin.BugseeLogLevel
@@ -28,15 +172,133 @@ BugseePlugin.BugseeSeverityLevel.Critical = 4 -> BugseePlugin.BugseeSeverityLeve
 BugseePlugin.BugseeSeverityLevel.High = 3 -> BugseePlugin.BugseeSeverityLevel
 BugseePlugin.BugseeSeverityLevel.Low = 1 -> BugseePlugin.BugseeSeverityLevel
 BugseePlugin.BugseeSeverityLevel.Medium = 2 -> BugseePlugin.BugseeSeverityLevel
+BugseePlugin.BugseeStartupHoldRelease
+BugseePlugin.BugseeStartupHoldRelease.AfterFirstPublish = 0 -> BugseePlugin.BugseeStartupHoldRelease
+BugseePlugin.BugseeStartupHoldRelease.Early = 1 -> BugseePlugin.BugseeStartupHoldRelease
+BugseePlugin.BugseeStatus
+BugseePlugin.BugseeStatus.Launched = 2 -> BugseePlugin.BugseeStatus
+BugseePlugin.BugseeStatus.Launching = 1 -> BugseePlugin.BugseeStatus
+BugseePlugin.BugseeStatus.NotLaunched = 0 -> BugseePlugin.BugseeStatus
+BugseePlugin.BugseeStatus.Stopped = 4 -> BugseePlugin.BugseeStatus
+BugseePlugin.BugseeStatus.Stopping = 3 -> BugseePlugin.BugseeStatus
+BugseePlugin.BugseeStatusChangedEventArgs
+BugseePlugin.BugseeStatusChangedEventArgs.PreviousStatus.get -> BugseePlugin.BugseeStatus
+BugseePlugin.BugseeStatusChangedEventArgs.Status.get -> BugseePlugin.BugseeStatus
+BugseePlugin.BugseeVersionInfo
+BugseePlugin.BugseeVersionInfo.NativeSdkBuild.get -> string?
+BugseePlugin.BugseeVersionInfo.NativeSdkVersion.get -> string!
+BugseePlugin.BugseeVersionInfo.WrapperVersion.get -> string!
 BugseePlugin.IBugsee
+BugseePlugin.IBugsee.DeleteCollectedDataOnDevice() -> System.Threading.Tasks.Task<bool>!
+BugseePlugin.IBugsee.DeleteCollectedDataOnDevice(bool includingIntermediate, bool includingBundles = false) -> System.Threading.Tasks.Task<bool>!
+BugseePlugin.IBugsee.GetHostLaunchOptions() -> System.Collections.Generic.IReadOnlyDictionary<string!, object!>!
+BugseePlugin.IBugsee.GetLaunchOptions() -> System.Collections.Generic.IReadOnlyDictionary<string!, object!>!
+BugseePlugin.IBugsee.IsLaunched.get -> bool
 BugseePlugin.IBugsee.IsSupported.get -> bool
+BugseePlugin.IBugsee.Launch(System.Func<object!>! contextProvider, string! appToken, BugseePlugin.IBugseeLaunchOptions? options = null) -> void
+BugseePlugin.IBugsee.Launch(string! appToken, BugseePlugin.BugseeLaunchOptions? options = null) -> void
+BugseePlugin.IBugsee.LaunchAsync(string! appToken, BugseePlugin.BugseeLaunchOptions? options = null) -> System.Threading.Tasks.Task<BugseePlugin.LaunchResult>!
+BugseePlugin.IBugsee.LifecycleEvent -> System.EventHandler<BugseePlugin.BugseeLifecycleEventArgs!>?
+BugseePlugin.IBugsee.Relaunch(BugseePlugin.BugseeLaunchOptions? options) -> void
+BugseePlugin.IBugsee.RelaunchAsync(BugseePlugin.BugseeLaunchOptions? options = null) -> System.Threading.Tasks.Task<BugseePlugin.LaunchResult>!
+BugseePlugin.IBugsee.SetLifecycleEventHandler(System.Action<BugseePlugin.BugseeLifecycleEventType>? handler) -> void
+BugseePlugin.IBugsee.Status.get -> BugseePlugin.BugseeStatus
+BugseePlugin.IBugsee.StatusChanged -> System.EventHandler<BugseePlugin.BugseeStatusChangedEventArgs!>?
+BugseePlugin.IBugsee.Stop() -> System.Threading.Tasks.Task!
+BugseePlugin.IBugsee.Version.get -> BugseePlugin.BugseeVersionInfo!
+BugseePlugin.IBugsee.WaitUntilLaunchedAsync(System.TimeSpan? timeout = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
+BugseePlugin.IBugseeLaunchOptions
+BugseePlugin.IBugseeLaunchOptions.CaptureDeviceAndNetworkNames.get -> bool
+BugseePlugin.IBugseeLaunchOptions.CaptureDeviceAndNetworkNames.set -> void
+BugseePlugin.IBugseeLaunchOptions.CaptureLogs.get -> bool
+BugseePlugin.IBugseeLaunchOptions.CaptureLogs.set -> void
+BugseePlugin.IBugseeLaunchOptions.CrashReport.get -> bool
+BugseePlugin.IBugseeLaunchOptions.CrashReport.set -> void
+BugseePlugin.IBugseeLaunchOptions.DefaultBugPriority.get -> BugseePlugin.BugseeSeverityLevel
+BugseePlugin.IBugseeLaunchOptions.DefaultBugPriority.set -> void
+BugseePlugin.IBugseeLaunchOptions.DefaultCrashPriority.get -> BugseePlugin.BugseeSeverityLevel
+BugseePlugin.IBugseeLaunchOptions.DefaultCrashPriority.set -> void
+BugseePlugin.IBugseeLaunchOptions.FrameRate.get -> BugseePlugin.BugseeFrameRate
+BugseePlugin.IBugseeLaunchOptions.FrameRate.set -> void
+BugseePlugin.IBugseeLaunchOptions.MaxDataSize.get -> int
+BugseePlugin.IBugseeLaunchOptions.MaxDataSize.set -> void
+BugseePlugin.IBugseeLaunchOptions.MaxNetworkBodySize.get -> int
+BugseePlugin.IBugseeLaunchOptions.MaxNetworkBodySize.set -> void
+BugseePlugin.IBugseeLaunchOptions.MaxRecordingTime.get -> int
+BugseePlugin.IBugseeLaunchOptions.MaxRecordingTime.set -> void
+BugseePlugin.IBugseeLaunchOptions.MonitorNetwork.get -> bool
+BugseePlugin.IBugseeLaunchOptions.MonitorNetwork.set -> void
+BugseePlugin.IBugseeLaunchOptions.ReportDescriptionRequired.get -> bool
+BugseePlugin.IBugseeLaunchOptions.ReportDescriptionRequired.set -> void
+BugseePlugin.IBugseeLaunchOptions.ReportEmailRequired.get -> bool
+BugseePlugin.IBugseeLaunchOptions.ReportEmailRequired.set -> void
+BugseePlugin.IBugseeLaunchOptions.ReportPrioritySelector.get -> bool
+BugseePlugin.IBugseeLaunchOptions.ReportPrioritySelector.set -> void
+BugseePlugin.IBugseeLaunchOptions.ReportSummaryRequired.get -> bool
+BugseePlugin.IBugseeLaunchOptions.ReportSummaryRequired.set -> void
+BugseePlugin.IBugseeLaunchOptions.ScreenshotEnabled.get -> bool
+BugseePlugin.IBugseeLaunchOptions.ScreenshotEnabled.set -> void
+BugseePlugin.IBugseeLaunchOptions.SerializeOptions() -> System.Collections.Generic.IDictionary<string!, object!>!
+BugseePlugin.IBugseeLaunchOptions.SetCustomOption(string! optionKey, object! optionValue) -> void
+BugseePlugin.IBugseeLaunchOptions.ShakeToReport.get -> bool
+BugseePlugin.IBugseeLaunchOptions.ShakeToReport.set -> void
+BugseePlugin.IBugseeLaunchOptions.VideoEnabled.get -> bool
+BugseePlugin.IBugseeLaunchOptions.VideoEnabled.set -> void
+BugseePlugin.IBugseeLaunchOptions.ViewHierarchyEnabled.get -> bool
+BugseePlugin.IBugseeLaunchOptions.ViewHierarchyEnabled.set -> void
+BugseePlugin.IBugseeLaunchOptions.WifiOnlyUpload.get -> bool
+BugseePlugin.IBugseeLaunchOptions.WifiOnlyUpload.set -> void
+BugseePlugin.IOSLaunchOptions
+BugseePlugin.IOSLaunchOptions.CaptureAVPlayer.get -> bool
+BugseePlugin.IOSLaunchOptions.CaptureAVPlayer.set -> void
+BugseePlugin.IOSLaunchOptions.CaptureOSLogs.get -> bool
+BugseePlugin.IOSLaunchOptions.CaptureOSLogs.set -> void
+BugseePlugin.IOSLaunchOptions.IOSLaunchOptions() -> void
+BugseePlugin.IOSLaunchOptions.KillDetection.get -> bool
+BugseePlugin.IOSLaunchOptions.KillDetection.set -> void
+BugseePlugin.IOSLaunchOptions.MonitorBluetoothStatus.get -> bool
+BugseePlugin.IOSLaunchOptions.MonitorBluetoothStatus.set -> void
+BugseePlugin.IOSLaunchOptions.MonitorDiskSpace.get -> bool
+BugseePlugin.IOSLaunchOptions.MonitorDiskSpace.set -> void
+BugseePlugin.IOSLaunchOptions.ScreenshotToReport.get -> bool
+BugseePlugin.IOSLaunchOptions.ScreenshotToReport.set -> void
+BugseePlugin.IOSLaunchOptions.Style.get -> BugseePlugin.BugseeIosVisualStyle
+BugseePlugin.IOSLaunchOptions.Style.set -> void
+BugseePlugin.LaunchResult
+BugseePlugin.LaunchResult.AlreadyRunning = 1 -> BugseePlugin.LaunchResult
+BugseePlugin.LaunchResult.Deferred = 2 -> BugseePlugin.LaunchResult
+BugseePlugin.LaunchResult.InvalidToken = 4 -> BugseePlugin.LaunchResult
+BugseePlugin.LaunchResult.Launched = 0 -> BugseePlugin.LaunchResult
+BugseePlugin.LaunchResult.Refused = 5 -> BugseePlugin.LaunchResult
+BugseePlugin.LaunchResult.StopInProgress = 3 -> BugseePlugin.LaunchResult
+BugseePlugin.LaunchResult.Unsupported = 6 -> BugseePlugin.LaunchResult
 override BugseePlugin.BugseeColor.Equals(object? obj) -> bool
 override BugseePlugin.BugseeColor.GetHashCode() -> int
 override BugseePlugin.BugseeColor.ToString() -> string!
+static BugseePlugin.AndroidLaunchOptions.GetDefaultOptions() -> BugseePlugin.BugseeLaunchOptions!
+static BugseePlugin.Bugsee.DeleteCollectedDataOnDevice() -> System.Threading.Tasks.Task<bool>!
+static BugseePlugin.Bugsee.DeleteCollectedDataOnDevice(bool includingIntermediate, bool includingBundles = false) -> System.Threading.Tasks.Task<bool>!
+static BugseePlugin.Bugsee.GetHostLaunchOptions() -> System.Collections.Generic.IReadOnlyDictionary<string!, object!>!
 static BugseePlugin.Bugsee.GetInstance() -> BugseePlugin.IBugsee!
+static BugseePlugin.Bugsee.GetLaunchOptions() -> System.Collections.Generic.IReadOnlyDictionary<string!, object!>!
+static BugseePlugin.Bugsee.IsLaunched.get -> bool
 static BugseePlugin.Bugsee.IsSupported.get -> bool
+static BugseePlugin.Bugsee.Launch(System.Func<object!>! contextProvider, string! appToken, BugseePlugin.IBugseeLaunchOptions? options = null) -> void
+static BugseePlugin.Bugsee.Launch(string! appToken, BugseePlugin.BugseeLaunchOptions? options = null) -> void
+static BugseePlugin.Bugsee.LaunchAsync(string! appToken, BugseePlugin.BugseeLaunchOptions? options = null) -> System.Threading.Tasks.Task<BugseePlugin.LaunchResult>!
+static BugseePlugin.Bugsee.LifecycleEvent -> System.EventHandler<BugseePlugin.BugseeLifecycleEventArgs!>?
+static BugseePlugin.Bugsee.Relaunch(BugseePlugin.BugseeLaunchOptions? options) -> void
+static BugseePlugin.Bugsee.RelaunchAsync(BugseePlugin.BugseeLaunchOptions? options = null) -> System.Threading.Tasks.Task<BugseePlugin.LaunchResult>!
+static BugseePlugin.Bugsee.SetLifecycleEventHandler(System.Action<BugseePlugin.BugseeLifecycleEventType>? handler) -> void
+static BugseePlugin.Bugsee.Status.get -> BugseePlugin.BugseeStatus
+static BugseePlugin.Bugsee.StatusChanged -> System.EventHandler<BugseePlugin.BugseeStatusChangedEventArgs!>?
+static BugseePlugin.Bugsee.Stop() -> System.Threading.Tasks.Task!
+static BugseePlugin.Bugsee.Version.get -> BugseePlugin.BugseeVersionInfo!
+static BugseePlugin.Bugsee.WaitUntilLaunchedAsync(System.TimeSpan? timeout = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
 static BugseePlugin.BugseeColor.Empty.get -> BugseePlugin.BugseeColor
 static BugseePlugin.BugseeColor.FromArgb(byte a, byte r, byte g, byte b) -> BugseePlugin.BugseeColor
 static BugseePlugin.BugseeColor.FromArgb(int argb) -> BugseePlugin.BugseeColor
 static BugseePlugin.BugseeColor.operator !=(BugseePlugin.BugseeColor left, BugseePlugin.BugseeColor right) -> bool
 static BugseePlugin.BugseeColor.operator ==(BugseePlugin.BugseeColor left, BugseePlugin.BugseeColor right) -> bool
+static BugseePlugin.IOSLaunchOptions.GetDefaultOptions() -> BugseePlugin.BugseeLaunchOptions!
+virtual BugseePlugin.BugseeLaunchOptions.Reset() -> void

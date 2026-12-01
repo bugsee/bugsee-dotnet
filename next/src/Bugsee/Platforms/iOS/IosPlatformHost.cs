@@ -19,12 +19,21 @@ namespace BugseePlugin.Platforms.Ios
         {
             lock (Gate)
             {
-                if (_core == null)
+                var core = Current;
+                core.Start();
+                return core;
+            }
+        }
+
+        /// <summary>The core, created but not started (so a managed subscriber can attach before the native side is registered).</summary>
+        public static IosAdapterCore Current
+        {
+            get
+            {
+                lock (Gate)
                 {
-                    _core = new IosAdapterCore(new BindingBridgeNative(), new UiKitMainThread(), new UiKitScreenProbe(), new NoStatusSource());
+                    return _core ??= new IosAdapterCore(new BindingBridgeNative(), new UiKitMainThread(), new UiKitScreenProbe(), new NoStatusSource());
                 }
-                _core.Start();
-                return _core;
             }
         }
 

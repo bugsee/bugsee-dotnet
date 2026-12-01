@@ -123,6 +123,30 @@ namespace BugseePlugin.Internal.Adapters.Ios
             }
         }
 
+        /// <summary>
+        /// The glue's delete (it hops to main inside). The completion runs once at most and never throws into the SDK thread; a native
+        /// throw is reported as <c>false</c> and nothing about it is kept.
+        /// </summary>
+        public void DeleteCollectedData(bool includingIntermediate, bool includingBundles, Action<bool>? completed)
+        {
+            var done = 0;
+            void Complete(bool ok)
+            {
+                if (System.Threading.Interlocked.Exchange(ref done, 1) != 0) return;
+                try { completed?.Invoke(ok); }
+                catch (Exception) { }
+            }
+
+            try
+            {
+                _bridge.DeleteCollectedData(includingIntermediate, includingBundles, Complete);
+            }
+            catch (Exception)
+            {
+                Complete(false);
+            }
+        }
+
         /// <summary>Managed layer started after the SDK; no native status is bound yet (see the report), so the facade may seed it.</summary>
         public void SeedStatus(SdkStatus status) => Channel.SetStatus(status);
     }

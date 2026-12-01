@@ -15,8 +15,8 @@ namespace BugseePlugin.Internal.Adapters.Droid;
 /// 2. take the CURRENT native channel, probe it, and hand it to <see cref="ChannelHolder"/>,
 /// 3. seed the status from the SDK (events dropped before step 1 are gone, 4.4).
 /// It never calls <c>notifyWrapperReady</c> by itself: <see cref="ReleaseStartupHold"/> is the contract, the facade phase
-/// calls it once launch is done. The hold is decided ON by default but is currently OFF in the bindings manifest; the facade change
-/// adds the manifest meta-data and the real native call together.
+/// calls it once launch is done. The hold is ON by default and ON in the bindings manifest; the Android lifecycle seam
+/// calls <see cref="ReleaseStartupHold"/> on every launch path.
 /// </summary>
 internal sealed class AndroidAdapterCore : IAndroidWrapperEvents
 {
