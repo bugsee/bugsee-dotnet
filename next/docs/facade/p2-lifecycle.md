@@ -10,7 +10,7 @@ through their logic, **never run on a device or a simulator** (see "Not verified
 | Piece | Where | What it is |
 |---|---|---|
 | Android seam logic | `Internal/Facade/Lifecycle/AndroidLifecycleSeam.cs` | abstract `INativeLifecycle`: subscribe once (before the adapter starts, retried when it threw), status names, option conversion, at-most-once completions, never-throw callbacks. Host tested through `RecordingAndroidSeam`. |
-| Android option typing | `Internal/Facade/Lifecycle/AndroidLaunchOptionConverter.cs` | plan option map to typed records (bool/int/float/string/enum with the Android enum class); rejected keys are reported by name only. |
+| Android option typing | `Internal/Facade/Lifecycle/AndroidLaunchOptionConverter.cs` | plan option map to typed records (bool/int/float/string/enum with the Android enum class); rejected keys are collected by name in `AndroidOptionConversion.Rejected`; nothing reads that list yet, so `AndroidLifecycleSeam.Launch` drops them silently (they are not logged). |
 | Android platform class | `Platforms/Android/Facade/Lifecycle/AndroidLifecycleNative.cs` (+ `AndroidOptionValues.cs`) | derives from the logic and overrides one native call or conversion per member. `IsAvailable => true` and `ReleaseStartupHold() => AndroidPlatformHost.Instance.ReleaseStartupHold()` are in this file because the hold guard reads them. |
 | iOS seam logic | `Internal/Facade/Lifecycle/IosLifecycleSeam.cs` | same shape; plus `IosNativeValues` (NSNumber type classification, framework version acceptance). |
 | iOS platform class | `Platforms/iOS/Facade/Lifecycle/IosLifecycleNative.cs` | calls `IosPlatformHost` (launch, stop, identity, delete through `IosAdapterCore`), reads the options with `BugseeNative.GetLaunchOptions/GetHostLaunchOptions`, and the framework bundle for the version. |
@@ -185,11 +185,13 @@ iOS passes the option map and the crash mask unconverted to the glue (`IosLaunch
   carries the mutation itself (`Failed: 2, Passed: 976, Total: 978`, `Expected: null, Actual: System.InvalidOperationException: boom`) and the next commit restores the code (`Passed: 978`).
 * Android class-loader change: red `5004572` (`AndroidOptionMapTests`: a throwing or null native option lookup must drop only that option; `error CS0103: The name 'AndroidOptionMap' does not exist in the current context`),
   green `92fe4c0` (`AndroidOptionMap`; the enum and NDK class lookups use the app class loader; `Passed: 980, Total: 980`).
-* One existing guard had to change: `IosLaunchAndPinsTests.TheWrapperLayerNeverUsesPublicSdkApisForItsOwnExchange` failed on the new `BugseeNative.GetLaunchOptions` call
-  (a customer-facing read, not a wrapper exchange); it now allows exactly `GetLaunchOptions` and `GetHostLaunchOptions` in `IosLifecycleNative.cs` only (mutation: a
-  `SetUserIdentifier` call in that file fails it).
-* Final run (Release, 0 warnings, 0 errors, `dotnet build -c Release` of `Bugsee.Next.sln` for `net8.0`, `net8.0-android`, `net8.0-ios`): `Bugsee.Tests` 980 passed, 0 skipped (HEAD after 5004572 / 92fe4c0, which added `AndroidOptionMapTests`);
-  `Bugsee.ApiSurface.Tests` 139; `Bugsee.Android.Bindings.Tests` 65; `Bugsee.iOS.Bindings.Tests` 121 passed, 1 skipped (not ours); Maui and Logging tests 1 each.
+* One guard no longer covers our folder: `IosLaunchAndPinsTests.TheWrapperLayerNeverUsesPublicSdkApisForItsOwnExchange` first got a P2 special case allowing
+  `GetLaunchOptions` and `GetHostLaunchOptions` in `IosLifecycleNative.cs`, but merging g0 (`059338b`, from `b304601`) made it skip everything under `Platforms/iOS/Facade/**`,
+  so that special case was dead and has been removed. The rule is now owned by `PlatformSeamGuardTests.TheIosLifecycleSeamCallsOnlyTheLaunchOptionReadsOnBugseeNative`
+  (any `BugseeNative` call in `Platforms/iOS/Facade/Lifecycle` other than those two reads fails it; its self-test `TheNativeCallGuardCanFail` covers spacing, comments and strings).
+  Mutation: a `SetUserIdentifier` call in `IosLifecycleNative.cs` fails it (Failed 1, `IosLifecycleNative.cs calls BugseeNative.SetUserIdentifier`).
+* Final run (Release, 0 warnings, 0 errors, `dotnet build -c Release` of `Bugsee.Next.sln` for `net8.0`, `net8.0-android`, `net8.0-ios`): `Bugsee.Tests` 982 passed, 0 skipped (after the guard commits following 5004572 / 92fe4c0);
+  `Bugsee.ApiSurface.Tests` 139; `Bugsee.Android.Bindings.Tests` 65; `Bugsee.iOS.Bindings.Tests` 122 passed, 0 skipped; Maui and Logging tests 1 each.
 * Mutation checks of phase (b) ("Failed N" = failing tests; each mutation applied to the source, the project tested, the source restored):
 
     Hold pairing and platform guards

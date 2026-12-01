@@ -63,6 +63,21 @@ public class PlatformSeamGuardTests
             "an iOS CreateLifecycleNative seam with IsAvailable => true that starts IosPlatformHost must exist");
     }
 
+    /// <summary>Every BugseeNative call in the folder other than the two launch-option reads (comments and strings do not count).</summary>
+    internal static IReadOnlyList<string> NativeCallProblems(string dir)
+    {
+        var problems = new List<string>();
+        foreach (var (file, text) in Files(dir))
+        {
+            foreach (Match m in Regex.Matches(Strip(text), @"\bBugseeNative\s*\.\s*(\w+)"))
+            {
+                var name = m.Groups[1].Value;
+                if (name != "GetLaunchOptions" && name != "GetHostLaunchOptions") problems.Add(Path.GetFileName(file) + " calls BugseeNative." + name);
+            }
+        }
+        return problems;
+    }
+
     [Fact]
     public void TheAndroidPlatformSeamFilesAreThinAndClean()
     {
