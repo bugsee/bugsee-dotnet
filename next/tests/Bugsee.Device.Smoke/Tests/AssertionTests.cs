@@ -53,6 +53,13 @@ public class SmokeAssertionTests
 
     [Fact] public void Wrong_user_identifier_fails() => OnlyFails(Run(GoodSmoke(bug: BugBundle(email: "someone"))), "bundle.user-identifier");
 
+    [Fact] public void User_event_twice_fails()
+    {
+        var bug = BugBundle();
+        var files = new Dictionary<string, byte[]>(bug.Files) { ["a.events.user.json"] = B("{\"events\":[{\"name\":\"smoke-event\",\"params\":{\"nonce\":\"" + Nonce + "\"}},{\"name\":\"smoke-event\",\"params\":{\"nonce\":\"" + Nonce + "\"}}]}") };
+        OnlyFails(Run(GoodSmoke(bug: new Bundle("x", files))), "bundle.event-once");
+    }
+
     [Fact] public void Wrong_attribute_fails() => OnlyFails(Run(GoodSmoke(bug: BugBundle(attrValue: "x"))), "bundle.attribute");
 
     [Fact] public void Wrapper_type_not_dotnet_fails() => OnlyFails(Run(GoodSmoke(bug: BugBundle(wrapperType: "flutter"))), "bundle.wrapper-type");
@@ -137,7 +144,7 @@ public class UiAssertionTests
 
     [Fact] public void Secret_text_anywhere_in_the_bundle_fails() => OnlyFails(UiAssertions.SecureView(Run(bundles: new[] { ViewBundle(GoodTree.Replace("\"native\"", "\"leak\":\"SECRET-TEXT-123\",\"native\"")) }), Secrets, "secure-entry"), "secure.no-secret-text");
 
-    [Fact] public void Secure_entry_identifier_in_the_tree_fails() => OnlyFails(UiAssertions.SecureView(Run(bundles: new[] { ViewBundle(GoodTree.Replace("\\\\\\\"secure\\\\\\\":true", "\\\\\\\"secure\\\\\\\":true,\\\\\\\"automation_id\\\\\\\":\\\\\\\"secure-entry\\\\\\\"")) }), Secrets, "secure-entry"), "secure.no-identifier");
+    [Fact] public void Secure_entry_identifier_in_the_tree_fails() => OnlyFails(UiAssertions.SecureView(Run(bundles: new[] { ViewBundle(GoodTree.Replace("\\\"secure\\\":true", "\\\"secure\\\":true,\\\"automation_id\\\":\\\"secure-entry\\\"")) }), Secrets, "secure-entry"), "secure.no-identifier");
 
     [Fact] public void Secure_without_a_bundle_fails() => Assert.Contains(UiAssertions.SecureView(Run(), Secrets, "secure-entry").Failed(), c => c.Name == "secure.bundle-present");
 

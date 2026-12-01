@@ -31,7 +31,9 @@ public sealed class LaunchConfig
             switch (kv.Key.TrimStart('-'))
             {
                 case "scenario": c.Scenario = kv.Value; break;
-                case "endpoint": c.Endpoint = kv.Value!; break;
+                case "endpoint":
+                    if (IsLoopback(kv.Value!)) { c.Endpoint = kv.Value!; } else { c.EndpointRejected = true; }
+                    break;
                 case "nonce": c.Nonce = kv.Value!; break;
                 case "signal": c.Signal = kv.Value!; break;
                 case "crash-signals": c.CrashSignals = kv.Value!; break;
@@ -39,6 +41,9 @@ public sealed class LaunchConfig
         }
         return c;
     }
+
+    private static bool IsLoopback(string url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var u) && u.Scheme == Uri.UriSchemeHttp && (u.Host is "127.0.0.1" or "localhost" or "[::1]" or "10.0.2.2");
 
     public static LaunchConfig FromArgs(string[] args)
     {
