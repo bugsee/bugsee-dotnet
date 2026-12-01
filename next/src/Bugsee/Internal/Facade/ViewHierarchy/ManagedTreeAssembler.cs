@@ -205,11 +205,46 @@ namespace BugseePlugin.Internal.Facade.ViewHierarchy
         }
 
         /// <summary>
-        /// Decides one collected node. It adds to <paramref name="into"/> either the node (with what it holds), or, when the
-        /// node itself is off screen but not clipping, the nodes that came back on screen below it, or nothing.
-        /// Recursion depth is bounded by the depth cap applied in the collect phase.
+        /// Decides one collected node and everything below it. It adds to <paramref name="into"/> either the node (with what it
+        /// holds), or, when the node itself is off screen but not clipping, the nodes that came back on screen below it, or nothing.
+        /// The walk keeps its own stack of open nodes: the depth of the tree never becomes the depth of the call stack
+        /// (a stack overflow cannot be caught, and the iOS main thread has 1 MB).
         /// </summary>
-        private void Assemble(Collected c, ProbeResult[] results, Clip clip, Regions regions, Walk walk, List<Emitted> into)
+        private void Assemble(Collected root, ProbeResult[] results, Clip clip, Regions regions, Walk walk, List<Emitted> into)
+        {
+            var open = new Stack<Open>();
+            Descend(root, clip, into, results, regions, walk, open);
+            while (open.Count > 0)
+            {
+                var f = open.Peek();
+                if (f.Next < f.Source.Kids.Count)
+                {
+                    var k = f.Source.Kids[f.Next++];
+                    Descend(k, f.ChildClip, f.Target, results, regions, walk, open);
+                    continue;
+                }
+                open.Pop();
+                if (f.E != null)
+                {
+                    Finish(f, regions, walk);
+                }
+            }
+        }
+
+        /// <summary>One open node: its kids are still to be visited, then (when it is emitted itself) it is finished.</summary>
+        private sealed class Open
+        {
+            public Collected Source = null!;
+            public Emitted? E;                // null: the node is not emitted, its kids go straight to the parent's list
+            public Clip ChildClip;
+            public Rect? NodeRect;
+            public List<Emitted> Target = null!;
+            public List<Emitted> Into = null!;
+            public int Next;
+        }
+
+        /// <summary>Everything the recursive walk did before it visited the kids; pushes a frame when there are kids to visit.</summary>
+        private void Descend(Collected c, Clip clip, List<Emitted> into, ProbeResult[] results, Regions regions, Walk walk, Stack<Open> open)
         {
             var node = c.Node!;
             var e = new Emitted();
@@ -254,10 +289,7 @@ namespace BugseePlugin.Internal.Facade.ViewHierarchy
                     }
 
                     // Not emitted itself; what a translated or re-parented child shows is still on screen.
-                    foreach (var k in c.Kids)
-                    {
-                        Assemble(k, results, clip, regions, walk, into);
-                    }
+                    open.Push(new Open { Source = c, E = null, ChildClip = clip, Target = into, Into = into });
                     return;
                 }
 
@@ -290,10 +322,17 @@ namespace BugseePlugin.Internal.Facade.ViewHierarchy
                 return; // a composite takes its slot like any node, and gives it back when it has nothing to show
             }
 
-            foreach (var k in c.Kids)
-            {
-                Assemble(k, results, childClip, regions, walk, e.Kids);
-            }
+            open.Push(new Open { Source = c, E = e, ChildClip = childClip, NodeRect = nodeRect, Target = e.Kids, Into = into });
+        }
+
+        /// <summary>What the recursive walk did after it had visited the kids.</summary>
+        private void Finish(Open f, Regions regions, Walk walk)
+        {
+            var c = f.Source;
+            var node = c.Node!;
+            var e = f.E!;
+            var into = f.Into;
+            var nodeRect = f.NodeRect;
 
             if (c.Kind == BugseeViewNodeKind.Composite)
             {
