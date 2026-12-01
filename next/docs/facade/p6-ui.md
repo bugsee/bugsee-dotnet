@@ -123,10 +123,9 @@ Microsoft.iOS only (`UIView.Window/Hidden/Alpha/Bounds/ConvertRectToCoordinateSp
 
 ## Test evidence
 
-Full run on this branch (clean `dotnet build next/Bugsee.Next.sln -c Release`: 0 warnings, 0 errors): `Bugsee.Tests` 1108 passed (`-c Release`; counts of earlier commits in this branch differ because tests were added), `Bugsee.Maui.Tests` 40 passed,
-`Bugsee.ApiSurface.Tests` 135 passed, 4 failed: the four cases that need `Microsoft.Maui.Controls` (`RealPackagesObeyTheReflectionRules(Bugsee.Maui, *)` on three target frameworks and
-`ThePublicSurfaceIsTheSameOnEveryTargetFrameworkOutsidePlatforms`) throw FileNotFoundException until G0 resolves request 11 (open). In a Debug run the test host can also overflow its stack in `ManagedTreeCapsTests.AFiftyThousandDeepChainIsCutAtTheDepthCapWithoutAStackOverflow` (see Unverified). New tests of this module in `Bugsee.Tests`: `IosRouterViewHierarchyTests` 13, `ManagedTreeShapeTests` 21, `ManagedTreePruningTests` 25,
-`ManagedTreePrivacyTests` 31, `ManagedTreeCapsTests` 22, `ManagedTreeFaultTests` 48, `ManagedTreeSourceTests` 16, `ViewHierarchyFacadeTests` 11, `AppearanceTableTests` 10,
+Full run on this branch (clean `dotnet build next/Bugsee.Next.sln -c Release`: 0 warnings, 0 errors): `Bugsee.Tests` 1113 passed (`-c Release`; counts of earlier commits in this branch differ because tests were added), `Bugsee.Maui.Tests` 40 passed,
+`Bugsee.ApiSurface.Tests` 149 passed: the surface tests resolve the NuGet-only MAUI references from the package cache (the resolver change is carried on this branch, see Unverified). The stack overflow of the assembler in Debug builds is fixed (the assemble phase keeps an explicit stack, test `TheAssemblePhaseUsesAnExplicitStackNotOneFramePerTreeLevel`). New tests of this module in `Bugsee.Tests`: `IosRouterViewHierarchyTests` 13, `ManagedTreeShapeTests` 21, `ManagedTreePruningTests` 25,
+`ManagedTreePrivacyTests` 31, `ManagedTreeCapsTests` 23, `ManagedTreeFaultTests` 48, `ManagedTreeSourceTests` 16, `ViewHierarchyFacadeTests` 11, `AppearanceTableTests` 10,
 `AppearanceFacadeTests` 104, `FeedbackTests` 19.
 
 Red/green history (commit subjects start `red:` / `green:`; each red commit carries its failing output line):
@@ -167,15 +166,14 @@ output), caching the managed source in the hub (every source reads the hub's cur
   appearance setters, the feedback extension. [I]
 - **The 40 ms budget** is the design's proposal and is unmeasured (design 9, gate 1). The caps are parameters of `ViewTreeLimits`.
 - **MAUI workload**: `dotnet workload list` shows `maui 8.0.100` and `android 34.0.154` installed (no install was needed); `Microsoft.Maui.Controls 8.0.100` is referenced.
-  `Bugsee.Maui` builds Release with 0 warnings on net8.0, net8.0-android and net8.0-ios, and `Bugsee.Maui.Tests` (37) pass on the host. The MAUI reader (`MauiViewNode`,
+  `Bugsee.Maui` builds Release with 0 warnings on net8.0, net8.0-android and net8.0-ios, and `Bugsee.Maui.Tests` (40) pass on the host. The MAUI reader (`MauiViewNode`,
   `MauiHandles` safe `PlatformView`/`ContainerView` reads, `MauiTreeProvider`, `UseBugsee`, `BugseeSecure.IsSecure`) is **not verified on a device or emulator**.
   [I]
-- **ApiSurface guard and MAUI references**: request 11 to G0 stays open. `tests/Bugsee.ApiSurface.Tests` belongs to G0, so this branch does not change it; until G0 acts, the four cases named under Test evidence fail.
+- **ApiSurface guard and MAUI references**: request 11 to G0 is still open as a request, but its change (57e33d4, aa1b010: `ShippedAssemblies.cs` takes the MAUI `lib/net8.0` reference assemblies from the NuGet cache) is carried on this branch so the solution run is green. If G0 lands the same change, these commits drop out. The cache folder is picked by string order, so `8.0.91` sorts above `8.0.100`; request 11 asks G0 to parse the version.
 - **iOS blackout.** `IosViewHierarchyHost.IsBlackout()` returns false because of the inference that the SDK checks blackout before it asks for the managed tree (design 5.2). That is not verified against the SDK; if it does not, the managed tree could be served during a blackout on iOS. [I, device test]
-- **Debug-build stack overflow.** `AFiftyThousandDeepChainIsCutAtTheDepthCapWithoutAStackOverflow` crashed the test host in a Debug run (stack overflow in `ManagedTreeAssembler.Assemble`, repeated frames); the Release run passes. Not investigated in this change.
 - **Clip rule for scroll views.** The design drops an off-screen `ScrollView`/`ItemsView`/`ListView` subtree; the neutral core uses `Page` or the probe's `ClipsChildren`
   for that. It holds if those controls clip natively. [I, device test]
-- **Feedback registration.** A module initializer in `Bugsee.Feedback` only runs once the assembly is loaded. `BugseeFeedback.Register()` (idempotent) exists, and the public
+- **Feedback registration.** A module initializer in `Bugsee.Feedback` only runs once the assembly is loaded. `BugseeFeedback.Register()` (idempotent) exists and asks the native add-on `IsAvailable()` (Android `FeedbackAccess.IsAvailable()`, iOS `BGSNetFeedbackBridge.IsAvailable()`): when it says no, or throws, Register returns `false`, registers nothing and a later call retries (host tests in `FeedbackRegistrarTests`; whether Android's `isAvailable` is already true before launch is not checked on a device), and the public
   `BugseeFeedback.MessageSent` event exists (`FeedbackInternalsAccess.cs` grants the internals). The native feedback code is not run on a device. [I]
 - **Deviations from the plan**: (1) feedback appearance is **not** gated on the package: the native store keeps keys independently of whether the feedback screen exists, and
   gating would drop values set before the package registers; (2) `SetNewFeedbackMessagesHandler` takes `Action<string[]>?` instead of the old named delegate, because the ApiSurface
