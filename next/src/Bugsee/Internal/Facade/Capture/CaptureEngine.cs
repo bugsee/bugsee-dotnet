@@ -32,6 +32,7 @@ namespace BugseePlugin.Internal.Facade.Capture
         private ManagedFilter<NetworkEventRecord>? _userNetwork;
         private ManagedFilter<BreadcrumbRecord>? _userCrumb;
         private int _echoRequired;
+        private int _echoTrace;
         private int _logInstalled;
         private int _networkInstalled;
         private int _crumbInstalled;
@@ -93,6 +94,22 @@ namespace BugseePlugin.Internal.Facade.Capture
                 return;
             }
             _logBridge.Run(new LogEvent(null, message, level, LogSource.Custom, -1), user, deliver, DeadlineFor(FilterKind.Log));
+        }
+
+        /// <summary>
+        /// Records a line the <see cref="BugseeTraceListener"/> produced. The platform's own trace listener writes the same text to the
+        /// process log, which the SDK captures as a second line, so the echo drop is armed (and a credit noted before the submit, so the
+        /// forward never races its own echo) and the process-log copy is dropped once, before the app's filter sees it (V finding logs.trace-once).
+        /// </summary>
+        public bool AddTraceLog(string? tag, string text, LogLevel? level)
+        {
+            if (_logs == null) return false;
+            if (Interlocked.Exchange(ref _echoTrace, 1) == 0)
+            {
+                SyncLogInstall();
+            }
+            _echo.NoteForwarded(text);
+            return AddLog(tag, text, level, LogSource.Custom);
         }
 
         public bool AddNetworkEvent(NetworkEventRecord networkEvent)
@@ -185,7 +202,7 @@ namespace BugseePlugin.Internal.Facade.Capture
         }
 
         private void SyncLogInstall()
-            => Sync(ref _logInstalled, () => Volatile.Read(ref _userLog) != null || Volatile.Read(ref _echoRequired) != 0, on => _native.SetLogFilter(on ? NativeLog : (NativeLogFilter?)null));
+            => Sync(ref _logInstalled, () => Volatile.Read(ref _userLog) != null || Volatile.Read(ref _echoRequired) != 0 || Volatile.Read(ref _echoTrace) != 0, on => _native.SetLogFilter(on ? NativeLog : (NativeLogFilter?)null));
 
         private void SyncNetworkInstall()
             => Sync(ref _networkInstalled, () => Volatile.Read(ref _userNetwork) != null, on => _native.SetNetworkEventFilter(on ? NativeNetwork : (ManagedFilter<NetworkEventRecord>?)null));
