@@ -63,11 +63,29 @@ public class FacadeAssertionTests
         OnlyFails(Run(e), "lifecycle.launch-order");
     }
 
-    [Fact] public void Status_before_launch_not_NotLaunched_fails()
+    // docs/facade/p2-lifecycle.md: the status is seeded once from the native SDK, so before the first launch it is
+    // NotLaunched (no seed, iOS) or Stopped (Android seed); the first change event starts from that same value.
+    [Fact] public void Status_before_launch_not_in_the_documented_set_fails()
+    {
+        var e = GoodEvents();
+        e[1] = Ev("status-before", "\"Launched\"");
+        e[2] = Ev("status-changed", "\"Launched>Launching\"");
+        OnlyFails(Run(e), "status.before-launch");
+    }
+
+    [Fact] public void Android_seed_Stopped_before_launch_is_accepted()
     {
         var e = GoodEvents();
         e[1] = Ev("status-before", "\"Stopped\"");
-        OnlyFails(Run(e), "status.before-launch");
+        e[2] = Ev("status-changed", "\"Stopped>Launching\"");
+        Assert.Empty(Run(e).Failed());
+    }
+
+    [Fact] public void First_transition_must_start_from_the_status_seen_before_launch()
+    {
+        var e = GoodEvents();
+        e[1] = Ev("status-before", "\"Stopped\"");
+        OnlyFails(Run(e), "status.transitions");
     }
 
     [Fact] public void Missing_status_transition_fails() => OnlyFails(Run(Without("status-changed", 1)), "status.transitions");

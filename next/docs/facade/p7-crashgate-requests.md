@@ -11,7 +11,17 @@ Wire the two calls documented in `p7-crashgate.md` section 6, inline and synchro
    widens the mask only if the snapshot covers the gated signals.
 2. Immediately after the native launch returned: `resolution.Controller!.AfterLaunch()` (no separate `BeforeLaunch` call needed).
 
-Until then the gate is inert and the default mask stays ABRT|ILL|TRAP.
+DONE (red 9afdfbb, green after it): `LaunchOptionsTranslator.Translate` takes a `CrashGateResolver` (default `CrashGateLaunch.Android`, which calls
+`CrashGateHook.Resolve` with the real runtime and `Build.VERSION.SdkInt`; iOS never resolves a gate), uses `EffectiveMask` only when the
+embedder gave no mask and the resolved plan is Active, and `LaunchPlan.CrashGate` carries the controller; `LifecycleController` calls
+`AfterLaunch()` inline right after `_native.Launch` returned, never throwing, and not after a throwing launch.
+
+The gate is still INERT in this build, deliberately: (1) `CrashHandlerStrategy` defaults to `Default`, which the planner answers with Off;
+(2) `CrashGateEvidence.DeviceVerified` is false, so even an Active plan keeps ABRT|ILL|TRAP (+FPE on arm); (3) `libbugseecrashgate.so` is not
+packaged (request to P1 below), so an Active plan would end in `NativeUnavailable` and keep the old mask. With default options a real native
+SEGV is therefore still NOT reported (Android emulator evidence in verification.md, finding 6) and a caught NRE is not reported either.
+NOT VERIFIED on a device: that SEGV is reported and a caught NRE is not with the gate active; this needs the packaging and the device matrix of
+`p7-crashgate.md` section 9. Known residual risk when it is enabled: the mask is widened before `AfterLaunch` installs the gate (install-after-launch window, section 7).
 
 ## To P1 (Android bindings packaging)
 

@@ -157,7 +157,7 @@ resolution.Controller!.AfterLaunch();   // a CrashGateController; bgcg_install; 
 `CrashGateHook.Resolve` reads the runtime, version and architecture itself (`CrashRuntimeDetector`, `Environment.Version`,
 `RuntimeInformation.ProcessArchitecture`); the overload taking explicit values is what the tests use. `BeforeLaunch` stays idempotent (the snapshot is taken once), so a launch path that still calls it is harmless. A controller whose
 snapshot was not taken installs nothing. Both calls are synchronous and inline (design rule S3: nothing is posted).
-P2 stays inert until it wires these two calls; the request is in `p7-crashgate-requests.md`.
+P2's launch path now makes both calls (`LaunchOptionsTranslator` and `LifecycleController`, see `p7-crashgate-requests.md`); the gate itself stays inert until `DeviceVerified` is flipped and the native library is packaged.
 
 ## 7. Recommended `CrashSignalMask` default as a function of strategy (pure code: `CrashGateMaskPolicy`)
 
@@ -181,7 +181,9 @@ and no gate: caught NullReferenceExceptions become false native crashes. The win
 not) and is not closed by this design; it is the install-after-launch window to watch in the device matrix of section 9.
 
 So the shipped default stays what it is until someone flips `CrashGateEvidence.DeviceVerified` after the device matrix in
-section 9 passed. An explicit embedder mask always wins and is validated by `CrashSignalMask.ToOptionValue`; an explicit mask
+section 9 passed. An explicit embedder mask always wins and is validated by `CrashSignalMask.ToOptionValue`. While `DeviceVerified` is false the
+gate is inert for explicit masks too: `Resolve` takes no snapshot, makes no install call and returns plan Off with the
+embedder's mask unchanged (pinned by `AnExplicitMaskKeepsTheGateInertWhileTheGateIsNotDeviceVerified`). An explicit mask
 containing SEGV/BUS with the gate Off is the embedder's informed choice (documented trade-off, unchanged).
 
 ## 8. Apple notes (not verified, plan Off)

@@ -30,9 +30,35 @@ internal static class CrashGateMaskPolicy
     }
 }
 
+/// <summary>Resolves the gate for one launch: the requested strategy (<c>(int)CrashHandlerStrategy</c>) and the embedder's mask, or null.</summary>
+internal delegate CrashGateResolution CrashGateResolver(int requestedStrategy, CrashSignals? explicitMask);
+
+/// <summary>The production resolver: this process's runtime and API level, the real native library. Android only.</summary>
+internal static class CrashGateLaunch
+{
+    public static readonly CrashGateResolver Android = (strategy, mask) =>
+        CrashGateHook.Resolve(strategy, CrashGatePlatform.Android, AndroidApiLevel(), mask);
+
+    private static int AndroidApiLevel()
+    {
+#if ANDROID
+        try
+        {
+            return (int)global::Android.OS.Build.VERSION.SdkInt;
+        }
+        catch (Exception)
+        {
+            return 0;
+        }
+#else
+        return 0; // unknown: the planner answers ApiLevelTooLow, the gate stays Off
+#endif
+    }
+}
+
 /// <summary>
-/// The entry point P2's launch plan consumes (docs/facade/p7-crashgate.md section 6). Nothing in this module calls it from
-/// P2's files; P2 wires it.
+/// The entry point P2's launch plan consumes (docs/facade/p7-crashgate.md section 6). The launch path
+/// (<c>LaunchOptionsTranslator</c> and <c>LifecycleController</c>) calls it through <see cref="CrashGateResolver"/>.
 /// </summary>
 internal static class CrashGateHook
 {
@@ -65,6 +91,12 @@ internal static class CrashGateHook
         if (explicitMask.HasValue)
         {
             var mask = explicitMask.Value;
+            if (!deviceVerified)
+            {
+                // Not device verified: the mask stays the embedder's, the plan is Off, no snapshot and no install.
+                var offPlan = CrashGatePlanner.Plan(inputs with { RequestedStrategy = CrashGateStrategy.Default, SdkMask = mask });
+                return new CrashGateResolution(offPlan, mask, new CrashGateController(offPlan, native));
+            }
             var plan = CrashGatePlanner.Plan(inputs with { SdkMask = mask });
             var controller = new CrashGateController(plan, native);
             controller.BeforeLaunch();

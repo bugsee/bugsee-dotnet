@@ -43,6 +43,7 @@ internal sealed class FakeNativeLifecycle : INativeLifecycle
     public string[] EventsOnLaunch { get; set; } = { LifecycleEventNames.Launching };
     public NativeLaunchRequest? LastLaunch { get; private set; }
     public int LaunchCount { get; private set; }
+    public Action? OnLaunchCalled { get; set; }
     public Action<bool>? PendingStarted { get; private set; }
     public int LaunchThreadId { get; private set; }
 
@@ -105,6 +106,7 @@ internal sealed class FakeNativeLifecycle : INativeLifecycle
         {
             throw new InvalidOperationException("native says " + Secret);
         }
+        OnLaunchCalled?.Invoke();
         foreach (var name in EventsOnLaunch)
         {
             Emit(name);

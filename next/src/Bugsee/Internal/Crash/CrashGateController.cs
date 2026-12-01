@@ -58,6 +58,8 @@ internal sealed class CrashGateController
 
     public static CrashGateController Create(CrashGatePlan plan) => new(plan, CrashGateInterop.Instance);
 
+    public CrashGatePlan Plan => _plan;
+
     public CrashGateOutcome Outcome { get; private set; }
 
     /// <summary>The signals the gate is installed for (None until <see cref="AfterLaunch"/> succeeded).</summary>

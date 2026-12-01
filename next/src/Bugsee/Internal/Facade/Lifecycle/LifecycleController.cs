@@ -5,6 +5,7 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using BugseePlugin.Internal.Channel;
+using BugseePlugin.Internal.Crash;
 using BugseePlugin.Internal.Facade.Core;
 using BugseePlugin.Internal.Identity;
 using BugseePlugin.Internal.Lifecycle;
@@ -64,6 +65,9 @@ namespace BugseePlugin.Internal.Facade.Lifecycle
             _wrapperVersion = wrapperVersion;
             _architecture = architecture;
         }
+
+        /// <summary>Test seam: replaces the production crash gate resolver.</summary>
+        internal CrashGateResolver? CrashGateResolver { get; set; }
 
         private bool Supported => _platform != null && _native.IsAvailable;
 
@@ -303,7 +307,7 @@ namespace BugseePlugin.Internal.Facade.Lifecycle
             LaunchPlan plan;
             try
             {
-                plan = LaunchOptionsTranslator.Translate(_platform!.Value, options, _native.AndroidNdkPresent, _architecture);
+                plan = LaunchOptionsTranslator.Translate(_platform!.Value, options, _native.AndroidNdkPresent, _architecture, CrashGateResolver);
             }
             catch (Exception ex)
             {
@@ -379,6 +383,7 @@ namespace BugseePlugin.Internal.Facade.Lifecycle
                         Finish(accepted ? ClassifyAccepted() : LaunchResult.Refused);
                     }
                 });
+                InstallCrashGate(plan);
             }
             catch (Exception ex)
             {
@@ -389,6 +394,19 @@ namespace BugseePlugin.Internal.Facade.Lifecycle
                 }
             }
             return completion.Task;
+        }
+
+        /// <summary>Inline, right after the native launch call returned (docs/facade/p7-crashgate.md section 6); never throws.</summary>
+        private static void InstallCrashGate(LaunchPlan plan)
+        {
+            try
+            {
+                plan.CrashGate?.AfterLaunch();
+            }
+            catch (Exception)
+            {
+                // The gate never breaks a launch.
+            }
         }
 
         /// <summary>The native SDK said "accepted" (not "capturing"): running or starting is Launched, anything else Deferred.</summary>
