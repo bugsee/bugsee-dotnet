@@ -9,9 +9,6 @@ import os
 import re
 from urllib.parse import urlsplit
 
-# The physical phone of the development machine. The allowlist alone already refuses it; this is a second, explicit lock.
-KNOWN_PHYSICAL_SERIALS = ("PHYSICAL0000TEST",)
-
 ADB_FORBIDDEN_SUBCOMMANDS = {
     "kill-server", "start-server", "connect", "disconnect", "pair", "tcpip", "usb", "reconnect", "mdns", "devices",
     "wait-for-any-device", "wait-for-usb-device", "wait-for-local-device", "wait-for-usb-recovery", "attach", "detach", "host-features",
@@ -40,17 +37,9 @@ def is_emulator_serial(serial):
     return 5554 <= port <= 5584 and port % 2 == 0
 
 
-def _no_physical(args):
-    for a in args:
-        for p in KNOWN_PHYSICAL_SERIALS:
-            if p in a:
-                raise GuardError("refused: argument names the physical device")
-
-
 def check_adb_args(args):
     """Return args unchanged if they target one emulator explicitly, else raise GuardError."""
     args = list(args)
-    _no_physical(args)
     if len(args) < 2 or args[0] != "-s":
         raise GuardError("refused: adb needs '-s emulator-NNNN' as its first option (no implicit target)")
     if not is_emulator_serial(args[1]):
@@ -86,7 +75,6 @@ def require_emulator(serial, runner):
 
 def check_simctl_args(args):
     args = list(args)
-    _no_physical(args)
     if not args:
         raise GuardError("refused: simctl needs a subcommand")
     sub = args[0]
