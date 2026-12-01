@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
+using BugseePlugin.Internal.Crash;
 using BugseePlugin.Internal.Safety;
 
 namespace BugseePlugin.Internal.Options;
@@ -22,7 +23,8 @@ internal sealed class LaunchPlan
         IReadOnlyList<string> droppedForPlatform,
         IReadOnlyList<string> unknown,
         IReadOnlyList<string> storedOnly,
-        BugseeStartupHoldRelease holdRelease)
+        BugseeStartupHoldRelease holdRelease,
+        CrashGateController? crashGate = null)
     {
         Failure = failure;
         Options = options;
@@ -31,6 +33,7 @@ internal sealed class LaunchPlan
         Unknown = unknown;
         StoredOnly = storedOnly;
         HoldRelease = holdRelease;
+        CrashGate = crashGate;
     }
 
     public LaunchPlanFailure Failure { get; }
@@ -41,6 +44,9 @@ internal sealed class LaunchPlan
     public IReadOnlyList<string> Unknown { get; }
     public IReadOnlyList<string> StoredOnly { get; }
     public BugseeStartupHoldRelease HoldRelease { get; }
+
+    /// <summary>The crash gate resolved for this launch (Android only); the launch calls <c>AfterLaunch</c> on it right after the native launch. Null when there is none.</summary>
+    public CrashGateController? CrashGate { get; }
 }
 
 /// <summary>
@@ -58,7 +64,8 @@ internal static class LaunchOptionsTranslator
         NativePlatform platform,
         BugseeLaunchOptions? options,
         bool androidNdkPresent,
-        Architecture architecture)
+        Architecture architecture,
+        CrashGateResolver? crashGate = null)
     {
         var values = options?.ExplicitValues ?? NoValues;
         var custom = options?.CustomOptions ?? NoCustom;
@@ -105,17 +112,42 @@ internal static class LaunchOptionsTranslator
 
         // Property, then a raw custom value, then the interim .NET default. The mask is validated either way.
         CrashSignals mask;
+        CrashGateController? gateController = null;
+        CrashSignals? explicitSignals = null;
         if (values.TryGetValue(BugseeLaunchOptions.CrashSignalsName, out var crash) && crash is BugseeCrashSignals explicitMask)
         {
             mask = (CrashSignals)(int)explicitMask;
+            explicitSignals = mask;
         }
         else if (raw.TryGetValue(OptionKeys.CaptureCrashSignals.Key, out var customMask) && customMask is int customBits)
         {
             mask = (CrashSignals)customBits;
+            explicitSignals = mask;
         }
         else
         {
             mask = CrashSignalMask.DefaultForDotNet(architecture);
+        }
+
+        // The gate (Android only): resolved before the mask is final. Inactive or failing means the mask stays as it is.
+        if (platform == NativePlatform.Android)
+        {
+            try
+            {
+                var strategy = values.TryGetValue(BugseeLaunchOptions.CrashHandlerStrategyName, out var s) && s is BugseeCrashHandlerStrategy chosen
+                    ? (int)chosen
+                    : CrashGateStrategy.Default;
+                var resolution = (crashGate ?? CrashGateLaunch.Android)(strategy, explicitSignals);
+                if (explicitSignals == null && resolution.Plan.Active)
+                {
+                    mask = resolution.EffectiveMask;
+                }
+                gateController = resolution.Controller;
+            }
+            catch (Exception)
+            {
+                gateController = null; // the old default mask stays
+            }
         }
 
         int maskValue;
@@ -146,7 +178,8 @@ internal static class LaunchOptionsTranslator
             gated.DroppedForPlatform,
             gated.Unknown,
             stored,
-            holdRelease);
+            holdRelease,
+            gateController);
     }
 
     private const string AndroidStartupHold = AndroidLaunchOptions.StartupHoldReleaseName;

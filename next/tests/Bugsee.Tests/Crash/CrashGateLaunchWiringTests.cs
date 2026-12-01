@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using BugseePlugin.Internal.Crash;
 using BugseePlugin.Internal.Facade.Core;
 using BugseePlugin.Internal.Options;
+using BugseePlugin.Internal.Safety;
 using BugseePlugin.Tests.Facade.LifecycleArea;
 using Xunit;
 
