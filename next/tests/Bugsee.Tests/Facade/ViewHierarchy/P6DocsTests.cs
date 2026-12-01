@@ -237,5 +237,18 @@ public class P6DocsTests
         Assert.Contains("out-of-scope edit", item);
         Assert.Contains("df88679", item);
         Assert.Contains("b094bef", item);
+        Assert.DoesNotContain("Nothing below was changed by P6", requests);
+        var header = requests.Split('\n')[2];
+        Assert.Contains("items 4 and 11", header);
+    }
+
+    [Fact]
+    public void AndroidFeedbackIsAvailableIsDocumentedAsAStaticPropertyNeverAMethod()
+    {
+        var doc = Doc("p6-ui.md");
+        Assert.DoesNotContain("FeedbackAccess.IsAvailable()", doc);
+        Assert.DoesNotContain("`IsAvailable()`, `Show()` (false when absent", doc);
+        var row = doc.Split('\n').First(l => l.StartsWith("| `IFeedbackExtension`"));
+        Assert.Contains("`FeedbackAccess.IsAvailable`", row.Split('|')[3]);
     }
 }
