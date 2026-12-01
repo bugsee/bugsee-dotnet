@@ -3,7 +3,7 @@ import unittest
 import device_guard as g
 import scenario_cmd as s
 
-PKG = "com.bugsee.sample.maui"
+PKG = "com.bugsee.sample.maui/crc64abc.MainActivity"  # an explicit component: `am start -p pkg` with extras did not resolve on the test emulator
 
 
 class AmStart(unittest.TestCase):
@@ -11,8 +11,8 @@ class AmStart(unittest.TestCase):
         a = s.am_start_args(PKG, {"scenario": "smoke", "endpoint": "http://127.0.0.1:8196", "nonce": "abc123"})
         self.assertEqual(a[:2], ["shell", "am"])
         self.assertIn("start", a)
-        self.assertIn("-p", a)
-        self.assertEqual(a[a.index("-p") + 1], PKG)
+        self.assertEqual(a[a.index("-n") + 1], PKG)
+        self.assertNotIn("-p", a)
         i = a.index("scenario")
         self.assertEqual(a[i - 1:i + 2], ["--es", "scenario", "smoke"])
 
