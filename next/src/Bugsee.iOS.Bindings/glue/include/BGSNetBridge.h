@@ -84,6 +84,13 @@ NS_ASSUME_NONNULL_BEGIN
 + (NSDictionary<NSString *, id> *)launchOptionsFromOptions:(nullable NSDictionary<NSString *, id> *)options
                                                crashSignals:(nullable NSNumber *)crashSignals;
 
+/// Relaunches the SDK with the same option assembly as launchWithToken:... (wrapper_info, explicit crash signals, caller options),
+/// so a relaunch keeps the wrapper identity; the SDK joins a pending relaunch and a stop cancels it. Runs inline on main,
+/// asynchronously otherwise. The SDK reuses the token of the last launch. `started` is the SDK's own result.
++ (void)relaunchWithOptions:(nullable NSDictionary<NSString *, id> *)options
+               crashSignals:(nullable NSNumber *)crashSignals
+                    started:(nullable void (^)(BOOL success))started;
+
 + (void)stop:(nullable void (^)(void))completion;
 
 /// With a nil summary shows the plain dialog; otherwise the summary/description/severity/labels form.
@@ -95,6 +102,24 @@ NS_ASSUME_NONNULL_BEGIN
 + (void)deleteCollectedDataIncludingIntermediate:(BOOL)includingIntermediate
                                 includingBundles:(BOOL)includingBundles
                                       completion:(nullable void (^)(BOOL success))completion;
+
+// ---- UIKit-touching public calls (facade group 2): inline on main, asynchronous hop otherwise (ordered with the other hops).
++ (void)captureViewHierarchy;
+/// `view` is a UIView.
++ (void)addSecureView:(id)view;
++ (void)removeSecureView:(id)view;
++ (void)addSecureWebView:(nullable id)webView;
+
+// ---- Appearance (BugseeTheme). A SYNCHRONOUS hop, because a set followed by a get must agree (workbook 5.6.2a): inline when
+// already on main, otherwise queued to main and waited for, with a BOUNDED wait (mainSyncTimeoutSeconds) so a main thread that is
+// itself waiting for the caller cannot deadlock it. NO / nil = rejected name or not finished in time (a queued set still lands).
+// Only property names starting with "report" or "feedback" are accepted (native-surface.json "theme" lists them).
+// `value` is a UIColor or an NSString per the property; nil resets to the SDK default. A read-only or unknown name returns NO / nil.
++ (BOOL)setAppearanceValue:(nullable id)value forName:(NSString *)name;
++ (nullable id)appearanceValueForName:(NSString *)name;
+
+/// The bound of the synchronous hop above, in seconds (default 2, clamped to 0.05 ... 10).
+@property(class, nonatomic) NSTimeInterval mainSyncTimeoutSeconds;
 
 @end
 

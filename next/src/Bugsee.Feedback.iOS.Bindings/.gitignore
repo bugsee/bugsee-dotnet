@@ -1,0 +1,4 @@
+# Fetched / built native artefacts: never committed (see docs/binding-surface.md).
+native/
+bin/
+obj/

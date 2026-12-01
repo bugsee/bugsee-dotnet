@@ -1,0 +1,45 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Binding of the Bugsee Feedback add-on glue ($(BugseeIosFeedbackSdkVersion), build/Versions.props). net8.0-ios only.
+    The add-on is a Swift SOURCE package: scripts/fetch-feedback.sh pins and verifies it, scripts/build-feedback.sh builds it with
+    glue/ into native/BugseeFeedbackNet.xcframework against the core of ../Bugsee.iOS.Bindings (read docs/binding-surface.md first).
+    The native binary is NOT in git. Not in Bugsee.Next.sln (owned by the foundation gate): see docs/facade/p1-requests.md.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0-ios</TargetFramework>
+    <SupportedOSPlatformVersion>$(BugseeIosDeploymentTarget)</SupportedOSPlatformVersion>
+    <AssemblyName>Bugsee.Feedback.iOS.Bindings</AssemblyName>
+    <RootNamespace>BugseePlugin.Bindings.iOS.Feedback</RootNamespace>
+    <IsBindingProject>true</IsBindingProject>
+    <IsPackable>false</IsPackable>
+    <NoWarn>$(NoWarn);1591</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ObjcBindingApiDefinition Include="ApiDefinition.cs" />
+    <ObjcBindingCoreSource Include="StructsAndEnums.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Bugsee.Feedback" />
+    <InternalsVisibleTo Include="Bugsee.Feedback.iOS.Bindings.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The core SDK framework comes from this binding (the add-on links @rpath/Bugsee.framework/Bugsee); build order only. -->
+    <ProjectReference Include="../Bugsee.iOS.Bindings/Bugsee.iOS.Bindings.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <!-- The add-on with our glue: dynamic framework, embedded into the app's Frameworks/ and signed with it. -->
+  <ItemGroup>
+    <NativeReference Include="native/BugseeFeedbackNet.xcframework">
+      <Kind>Framework</Kind>
+      <SmartLink>false</SmartLink>
+    </NativeReference>
+  </ItemGroup>
+
+  <Target Name="BugseeRequireFeedbackNative" BeforeTargets="BeforeBuild;ResolveReferences">
+    <Error Condition="!Exists('$(MSBuildThisFileDirectory)native/BugseeFeedbackNet.xcframework')"
+           Text="native/BugseeFeedbackNet.xcframework is missing. Run scripts/fetch-feedback.sh then scripts/build-feedback.sh (see docs/binding-surface.md)." />
+  </Target>
+</Project>

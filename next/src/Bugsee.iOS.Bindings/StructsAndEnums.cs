@@ -69,3 +69,15 @@ internal enum BugseeNetworkType : ulong
 	WebSocket = 1,
 	UDPSocket = 2,
 }
+
+/// <summary>BGSSpanStatus (BGSSpan.h). The facade maps its own status by name; the values are the SDK's.</summary>
+[Native]
+internal enum BGSSpanStatus : long
+{
+	Ok = 0,
+	Error = 1,
+	Timeout = 2,
+	Cancelled = 3,
+	DeadlineExceeded = 4,
+	Unknown = 5,
+}
