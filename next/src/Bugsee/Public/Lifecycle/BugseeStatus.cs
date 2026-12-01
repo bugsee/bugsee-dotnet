@@ -5,7 +5,7 @@ namespace BugseePlugin
     /// <summary>What the Bugsee SDK is doing, as the SDK reported it.</summary>
     public enum BugseeStatus
     {
-        /// <summary>Bugsee has not been launched (or no lifecycle event has been seen yet).</summary>
+        /// <summary>Bugsee has not been launched and the native SDK reported no status (or there is no native SDK). Android reports <see cref="Stopped"/> instead before the first launch.</summary>
         NotLaunched = 0,
 
         /// <summary>A launch is in progress.</summary>

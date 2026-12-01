@@ -34,8 +34,8 @@ public static class FacadeAssertions
 
         checks.Add(Check.Of("lifecycle.launch-order", InOrder(life, "Launching", "Launched"), string.Join(",", life)));
         var before = Strings(run, "status-before");
-        checks.Add(Check.Of("status.before-launch", before.Count == 1 && before[0] == "NotLaunched", "status before LaunchAsync=" + string.Join(",", before)));
-        checks.Add(Check.Of("status.transitions", InOrder(status, "NotLaunched>Launching", "Launching>Launched"), string.Join(",", status)));
+        checks.Add(Check.Of("status.before-launch", before.Count == 1 && (before[0] == "NotLaunched" || before[0] == "Stopped"), "status before LaunchAsync (documented: NotLaunched, or the native seed Stopped)=" + string.Join(",", before)));
+        checks.Add(Check.Of("status.transitions", before.Count == 1 && InOrder(status, before[0] + ">Launching", "Launching>Launched"), string.Join(",", status)));
         checks.Add(Check.Of("lifecycle.upload-order", InOrder(life, "BeforeReportAssembled", "AfterReportAssembled", "BeforeReportUploaded", "ReportUploadFailedWithFutureRetry"), string.Join(",", life)));
         checks.Add(Check.Of("lifecycle.blackout", InOrder(life, "BlackoutStarted", "BlackoutEnded"), string.Join(",", life)));
 

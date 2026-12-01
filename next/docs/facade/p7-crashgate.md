@@ -157,7 +157,7 @@ resolution.Controller!.AfterLaunch();   // a CrashGateController; bgcg_install; 
 `CrashGateHook.Resolve` reads the runtime, version and architecture itself (`CrashRuntimeDetector`, `Environment.Version`,
 `RuntimeInformation.ProcessArchitecture`); the overload taking explicit values is what the tests use. `BeforeLaunch` stays idempotent (the snapshot is taken once), so a launch path that still calls it is harmless. A controller whose
 snapshot was not taken installs nothing. Both calls are synchronous and inline (design rule S3: nothing is posted).
-P2 stays inert until it wires these two calls; the request is in `p7-crashgate-requests.md`.
+P2's launch path now makes both calls (`LaunchOptionsTranslator` and `LifecycleController`, see `p7-crashgate-requests.md`); the gate itself stays inert until `DeviceVerified` is flipped and the native library is packaged.
 
 ## 7. Recommended `CrashSignalMask` default as a function of strategy (pure code: `CrashGateMaskPolicy`)
 

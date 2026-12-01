@@ -96,7 +96,12 @@ namespace BugseePlugin
         // ---- status ----
 
         /// <summary>The status of Bugsee as its lifecycle events reported it.</summary>
-        /// <remarks>Without a native SDK: <see cref="BugseeStatus.NotLaunched"/>. Never throws.</remarks>
+        /// <remarks>
+        /// The status is seeded once from the native SDK (no change event for the seed), so before the first launch it is
+        /// <see cref="BugseeStatus.NotLaunched"/> when the native SDK reports nothing and <see cref="BugseeStatus.Stopped"/> when it
+        /// already reports that (the Android SDK does, on a fresh process). Do not test for <c>NotLaunched</c> to mean "never launched":
+        /// use <see cref="IsLaunched"/>. Without a native SDK: <see cref="BugseeStatus.NotLaunched"/>. Never throws.
+        /// </remarks>
         public static BugseeStatus Status => Guard.Run(() => Controller.Status, BugseeStatus.NotLaunched);
 
         /// <summary>Whether <see cref="Status"/> is <see cref="BugseeStatus.Launched"/>.</summary>
