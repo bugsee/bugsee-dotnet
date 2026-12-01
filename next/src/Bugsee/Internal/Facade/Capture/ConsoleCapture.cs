@@ -70,29 +70,25 @@ namespace BugseePlugin.Internal.Facade.Capture
 
         public void SetEnabled(bool enabled)
         {
-            if (enabled)
+            // One critical section per transition (flag, echo drop and writer swap together), so a concurrent opposite call sees either
+            // none of it or all of it. The engine call only installs a native filter and never calls back into the console.
+            lock (_gate)
             {
-                lock (_gate)
+                if (enabled)
                 {
                     if (_enabled)
                     {
                         return;
                     }
-                    _enabled = true;
-                }
-                _engine.SetEchoDropRequired(true);
-                lock (_gate)
-                {
+                    _engine.SetEchoDropRequired(true);
                     _originalOut = _console.Out;
                     _originalError = _console.Error;
                     _console.SetOut(new TeeWriter(_originalOut, _engine, LogSource.StdOut, LogLevel.Info));
                     _console.SetError(new TeeWriter(_originalError, _engine, LogSource.StdErr, LogLevel.Error));
+                    _enabled = true;
+                    return;
                 }
-                return;
-            }
 
-            lock (_gate)
-            {
                 if (!_enabled)
                 {
                     return;
@@ -108,8 +104,8 @@ namespace BugseePlugin.Internal.Facade.Capture
                 }
                 _originalOut = null;
                 _originalError = null;
+                _engine.SetEchoDropRequired(false);
             }
-            _engine.SetEchoDropRequired(false);
         }
 
         private sealed class TeeWriter : TextWriter
