@@ -16,18 +16,12 @@ namespace BugseePlugin.Platforms.Droid
 
         public static IDictionary<string, Java.IO.ISerializable> ToJavaMap(IReadOnlyList<AndroidNativeOption> options)
         {
-            var map = new Dictionary<string, Java.IO.ISerializable>(options.Count);
-            foreach (var option in options)
-            {
-                var value = ToJava(option);
-                if (value != null) map[option.Key] = value;
-            }
-            return map;
+            return AndroidOptionMap.Build(options, ToJava);
         }
 
         public static bool NdkClassExists()
         {
-            try { return Java.Lang.Class.ForName(NdkClass) != null; }
+            try { return AppClass(NdkClass) != null; }
             catch (Java.Lang.ClassNotFoundException) { return false; }
         }
 
@@ -68,9 +62,14 @@ namespace BugseePlugin.Platforms.Droid
             }
         }
 
+        // The one-argument Class.forName uses the class loader of the calling Java frame; a thread with none (a .NET threadpool
+        // thread after ConfigureAwait(false)) falls back to the boot loader and never finds com.bugsee.*. Use the app loader.
+        private static Java.Lang.Class? AppClass(string name)
+            => Java.Lang.Class.ForName(name, false, Android.App.Application.Context.ClassLoader);
+
         private static Java.IO.ISerializable? FromIntValue(string className, int value)
         {
-            var method = Java.Lang.Class.ForName(className)?.GetMethod("fromIntValue", Java.Lang.Integer.Type!);
+            var method = AppClass(className)?.GetMethod("fromIntValue", Java.Lang.Integer.Type!);
             return method?.Invoke(null, Java.Lang.Integer.ValueOf(value))?.JavaCast<Java.IO.ISerializable>();
         }
 

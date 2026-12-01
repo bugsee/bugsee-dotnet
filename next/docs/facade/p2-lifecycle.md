@@ -222,6 +222,8 @@ iOS passes the option map and the crash mask unconverted to the glue (`IosLaunch
 
 ## Not verified (nothing below was run on a device, an emulator or a simulator)
 
+
+- Android class-loader thread dependency: the NDK probe and the FrameRate/VideoQuality reflection use `Class.ForName(name, false, Application.Context.ClassLoader)` so a thread with no Java frame (a .NET threadpool thread after `ConfigureAwait(false)`) still finds com.bugsee.* classes. Not run off the main thread on a device; a lookup failure drops only that option (host-tested), but a missed NDK probe would drop capture.crash-signals.
 * The whole chain launch -> `AndroidLifecycleNative` -> `Bugsee.Launch(Context, token, map, Callback1)` is compiled but never ran. Unverified in particular: that
   `Application.Context` is a usable Context for the SDK at that point; that `Java.Lang.Boolean/Integer/Float/String` values are accepted by the SDK for the keys (the
   option types come from tables extracted from the pinned SDK, not from a run); that the reflective `FrameRate.fromIntValue` and `VideoQuality.fromIntValue` calls return an
