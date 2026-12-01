@@ -21,6 +21,8 @@ public class ReportReasonSourceTests
     {
         "Internal/Adapters/Android/AndroidSpecs.cs",
         "Internal/Adapters/iOS/IosEventMapping.cs",
+        // P4: reads the breadcrumb record text (the customer breadcrumb message, not native error text) around the filter
+        "Internal/Facade/Capture/NativeBreadcrumbGlue.cs",
     };
 
     private static string SrcRoot() => Path.Combine(RepoPaths.NextRoot, "src", "Bugsee");
