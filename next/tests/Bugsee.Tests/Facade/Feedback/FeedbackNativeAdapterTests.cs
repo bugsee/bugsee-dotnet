@@ -11,6 +11,9 @@ internal sealed class FakeFeedbackNative : IFeedbackNative
     public Action<string[]>? Received { get; private set; }
     public Action<string>? Sent { get; private set; }
     public bool Throw { get; set; }
+    public bool Available { get; set; } = true;
+
+    public bool IsAvailable() => Available;
 
     public void Show()
     {
@@ -181,6 +184,37 @@ public class FeedbackRegistrarTests
         var registrar = new FeedbackRegistrar(hub, () => null);
         Assert.False(registrar.Register());
         Assert.Null(hub.Extension);
+    }
+
+    [Fact]
+    public void ANativeThatSaysItIsNotAvailableIsNotRegisteredAndCanBeRetried()
+    {
+        var hub = new FeedbackHub();
+        var native = new FakeFeedbackNative { Available = false };
+        var registrar = new FeedbackRegistrar(hub, () => native);
+        Assert.False(registrar.Register());
+        Assert.False(registrar.IsRegistered);
+        Assert.Null(hub.Extension);
+        native.Available = true;
+        Assert.True(registrar.Register());
+        Assert.NotNull(hub.Extension);
+    }
+
+    [Fact]
+    public void AnAvailabilityCheckThatThrowsIsFalseWithoutThrowing()
+    {
+        var hub = new FeedbackHub();
+        var registrar = new FeedbackRegistrar(hub, () => new ThrowingAvailability());
+        Assert.False(registrar.Register());
+        Assert.Null(hub.Extension);
+    }
+
+    private sealed class ThrowingAvailability : IFeedbackNative
+    {
+        public bool IsAvailable() => throw new InvalidOperationException("SECRET-NATIVE");
+        public void Show() { }
+        public void SetGreeting(string? greeting) { }
+        public void SetHandlers(Action<string[]>? received, Action<string>? sent) { }
     }
 
     [Fact]
