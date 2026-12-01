@@ -108,7 +108,7 @@ public class FacadeAssertionTests
         OnlyFails(Run(e), "blackout.state");
     }
 
-    [Fact] public void Missing_blackout_lifecycle_fails() => OnlyFails(Run(Without("lifecycle", 6)), "lifecycle.blackout");
+    [Fact] public void Missing_blackout_lifecycle_fails() => OnlyFails(Run(Without("lifecycle", 3)), "lifecycle.blackout");
 
     [Fact] public void No_facade_bundle_fails()
     {
