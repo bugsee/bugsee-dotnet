@@ -1,3 +1,4 @@
+using System;
 using Microsoft.Maui.Controls;
 
 namespace BugseePlugin.Maui
@@ -14,12 +15,32 @@ namespace BugseePlugin.Maui
 
         /// <summary>Whether the element is marked secure.</summary>
         /// <param name="element">The element.</param>
-        /// <returns>True when marked secure.</returns>
-        public static bool GetIsSecure(BindableObject element) => (bool)element.GetValue(IsSecureProperty);
+        /// <returns>True when marked secure; false for a null element or a failed read.</returns>
+        public static bool GetIsSecure(BindableObject element)
+        {
+            try
+            {
+                return element != null && element.GetValue(IsSecureProperty) is true;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
 
         /// <summary>Marks or unmarks the element as secure.</summary>
         /// <param name="element">The element.</param>
         /// <param name="value">True to mark it secure.</param>
-        public static void SetIsSecure(BindableObject element, bool value) => element.SetValue(IsSecureProperty, value);
+        public static void SetIsSecure(BindableObject element, bool value)
+        {
+            try
+            {
+                element?.SetValue(IsSecureProperty, value);
+            }
+            catch (Exception)
+            {
+                // Never throws into app code: the element stays unmarked.
+            }
+        }
     }
 }
