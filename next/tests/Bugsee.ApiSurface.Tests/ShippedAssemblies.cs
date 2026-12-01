@@ -44,25 +44,6 @@ internal sealed class ShippedAssembly : IDisposable
                 }
             }
         }
-        // NuGet-only dependencies (the MAUI controls) are not copied next to a library's output: take the reference (lib) dlls from the package cache.
-        // The plain net8.0 build of each is enough to resolve names; it is last so anything above wins.
-        var cache = Environment.GetEnvironmentVariable("NUGET_PACKAGES")
-            ?? System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".nuget", "packages");
-        if (Directory.Exists(cache))
-        {
-            foreach (var pkg in Directory.GetDirectories(cache, "microsoft.maui.*"))
-            {
-                var versions = Directory.GetDirectories(pkg).OrderByDescending(d => d, StringComparer.Ordinal);
-                foreach (var v in versions.Take(1))
-                {
-                    var lib = System.IO.Path.Combine(v, "lib", "net8.0");
-                    if (Directory.Exists(lib))
-                    {
-                        all.AddRange(Directory.GetFiles(lib, "*.dll"));
-                    }
-                }
-            }
-        }
         // One file per simple name, first wins (the runtime dir comes first so System.* resolve to the host's).
         return all.GroupBy(f => System.IO.Path.GetFileName(f), StringComparer.OrdinalIgnoreCase).Select(g => g.First());
     }
