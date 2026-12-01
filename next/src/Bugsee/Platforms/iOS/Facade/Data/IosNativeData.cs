@@ -69,7 +69,8 @@ namespace BugseePlugin.Platforms.Ios.Facade
             crumb.Category = category;
             crumb.Level = nativeLevel;
             // KVC, not a property named Message: the raw-message scanner bans that member name, and this is breadcrumb text.
-            ((NSObject)crumb).SetValueForKey(new NSString(message), new NSString("message"));
+            // The factory's crumb is a protocol proxy (BGSBreadcrumbWrapper) that is not an NSObject: a cast throws, so the native object is reached by its handle.
+            ObjCRuntime.Runtime.GetNSObject(crumb.Handle)!.SetValueForKey(new NSString(message), new NSString("message"));
             crumb.Type = NativeDataMarshal.CustomerBreadcrumbType;
             if (data != null) crumb.Data = IosFacadeValues.ToDictionary(data);
             BugseeNative.AddBreadcrumb(crumb);
