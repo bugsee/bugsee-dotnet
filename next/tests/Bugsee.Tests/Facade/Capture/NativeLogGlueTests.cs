@@ -164,4 +164,27 @@ public class NativeLogGlueTests
         Run(new Entry(), (line, p, w, d) => { wrapper = w; d(line); });
         Assert.False(wrapper);
     }
+
+    [Fact]
+    public void AThrowingKeepOnALaterDecisionDoesNotReachTheDecider()
+    {
+        Action<LogEvent?>? later = null;
+        NativeLogGlue.Run(new Entry(), (line, p, w, d) => later = d, () => throw new InvalidOperationException("x"), () => { });
+        Assert.Null(Record.Exception(() => later!(new LogEvent("t", "x", LogLevel.Info, LogSource.StdOut, 0))));
+    }
+
+    [Fact]
+    public void AThrowingDropOnALaterDecisionDoesNotReachTheDecider()
+    {
+        Action<LogEvent?>? later = null;
+        NativeLogGlue.Run(new Entry(), (line, p, w, d) => later = d, () => { }, () => throw new InvalidOperationException("x"));
+        Assert.Null(Record.Exception(() => later!(null)));
+    }
+
+    [Fact]
+    public void AThrowingFilterWithAThrowingDropDoesNotThrowOutOfRun()
+    {
+        var ex = Record.Exception(() => NativeLogGlue.Run(new Entry(), (line, p, w, d) => throw new InvalidOperationException("f"), () => { }, () => throw new InvalidOperationException("x")));
+        Assert.Null(ex);
+    }
 }

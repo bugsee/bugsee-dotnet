@@ -124,4 +124,27 @@ public class NativeBreadcrumbGlueTests
     {
         NativeBreadcrumbGlue.Run(new Entry(), (r, d) => d(r), () => throw new InvalidOperationException("x"), () => { });
     }
+
+    [Fact]
+    public void AThrowingKeepOnALaterDecisionDoesNotReachTheDecider()
+    {
+        Action<BreadcrumbRecord?>? later = null;
+        NativeBreadcrumbGlue.Run(new Entry(), (r, d) => later = d, () => throw new InvalidOperationException("x"), () => { });
+        Assert.Null(Record.Exception(() => later!(new BreadcrumbRecord("cat", "manual", "hello", "info", null, 0))));
+    }
+
+    [Fact]
+    public void AThrowingDropOnALaterDecisionDoesNotReachTheDecider()
+    {
+        Action<BreadcrumbRecord?>? later = null;
+        NativeBreadcrumbGlue.Run(new Entry(), (r, d) => later = d, () => { }, () => throw new InvalidOperationException("x"));
+        Assert.Null(Record.Exception(() => later!(null)));
+    }
+
+    [Fact]
+    public void AThrowingFilterWithAThrowingDropDoesNotThrowOutOfRun()
+    {
+        var ex = Record.Exception(() => NativeBreadcrumbGlue.Run(new Entry(), (r, d) => throw new InvalidOperationException("f"), () => { }, () => throw new InvalidOperationException("x")));
+        Assert.Null(ex);
+    }
 }

@@ -47,7 +47,7 @@ namespace BugseePlugin.Internal.Facade.Capture
             void Finish(bool keepIt)
             {
                 if (Interlocked.Exchange(ref done, 1) != 0) return;
-                Swallow(keepIt ? keep : drop);
+                (keepIt ? keep : drop)();
             }
 
             try

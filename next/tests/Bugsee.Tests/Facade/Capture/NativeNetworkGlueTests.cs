@@ -204,4 +204,28 @@ public class NativeNetworkGlueTests
     {
         NativeNetworkGlue.Run(new Entry(), (r, d) => d(r), null, () => throw new InvalidOperationException("x"), () => { });
     }
+
+    [Fact]
+    public void AThrowingKeepOnALaterDecisionDoesNotReachTheDecider()
+    {
+        Action<NetworkEventRecord?>? later = null;
+        var e = new Entry();
+        NativeNetworkGlue.Run(e, (r, d) => later = d, null, () => throw new InvalidOperationException("x"), () => { });
+        Assert.Null(Record.Exception(() => later!(new NetworkEventRecord(e.Id, e.Method, e.Url, e.StageName, e.ResponseCode, e.StatusText, e.Headers, e.Body, e.Size, e.ShortError, e.NoBodyReasonName))));
+    }
+
+    [Fact]
+    public void AThrowingDropOnALaterDecisionDoesNotReachTheDecider()
+    {
+        Action<NetworkEventRecord?>? later = null;
+        NativeNetworkGlue.Run(new Entry(), (r, d) => later = d, null, () => { }, () => throw new InvalidOperationException("x"));
+        Assert.Null(Record.Exception(() => later!(null)));
+    }
+
+    [Fact]
+    public void AThrowingFilterWithAThrowingDropDoesNotThrowOutOfRun()
+    {
+        var ex = Record.Exception(() => NativeNetworkGlue.Run(new Entry(), (r, d) => throw new InvalidOperationException("f"), null, () => { }, () => throw new InvalidOperationException("x")));
+        Assert.Null(ex);
+    }
 }
