@@ -10,10 +10,10 @@ namespace BugseePlugin.Internal.Facade.Core
         private IDeadlineScheduler? _reportScheduler;
 
         /// <summary>The reports seam: the platform's, or the neutral one on plain net8.0.</summary>
-        public INativeReports Reports => _reports ??= CreateReportsOrNeutral();
+        public INativeReports Reports => Lazy(ref _reports, CreateReportsOrNeutral);
 
         /// <summary>The managed logic over <see cref="Reports"/>.</summary>
-        public ReportService ReportService => _reportService ??= new ReportService(Reports, _reportScheduler, platform: () => Platform);
+        public ReportService ReportService => Lazy(ref _reportService, () => new ReportService(Reports, _reportScheduler, platform: () => Platform));
 
         private INativeReports CreateReportsOrNeutral()
         {

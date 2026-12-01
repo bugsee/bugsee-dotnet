@@ -11,17 +11,17 @@ namespace BugseePlugin.Internal.Facade.Core
         private IDeadlineScheduler? _exceptionScheduler;
 
         /// <summary>The exceptions seam: the platform's, or the neutral one on plain net8.0.</summary>
-        public INativeExceptions Exceptions => _exceptions ??= CreateExceptionsOrNeutral();
+        public INativeExceptions Exceptions => Lazy(ref _exceptions, CreateExceptionsOrNeutral);
 
         /// <summary>The managed logic over <see cref="Exceptions"/>.</summary>
         public ExceptionService ExceptionService =>
-            _exceptionService ??= new ExceptionService(Exceptions, _exceptionScheduler);
+            Lazy(ref _exceptionService, () => new ExceptionService(Exceptions, _exceptionScheduler));
 
         private ExceptionHandlerInstaller? _exceptionHandlers;
 
         /// <summary>The state of the installed global hooks.</summary>
         public ExceptionHandlerInstaller ExceptionHandlers =>
-            _exceptionHandlers ??= new ExceptionHandlerInstaller(Exceptions, ExceptionService);
+            Lazy(ref _exceptionHandlers, () => new ExceptionHandlerInstaller(Exceptions, ExceptionService));
 
         private INativeExceptions CreateExceptionsOrNeutral()
         {

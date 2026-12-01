@@ -8,10 +8,10 @@ namespace BugseePlugin.Internal.Facade.Core
         private INativeViewHierarchy? _viewHierarchy;
         private ViewHierarchyHub? _viewHierarchyHub;
 
-        public INativeViewHierarchy ViewHierarchy => _viewHierarchy ??= CreateViewHierarchyOrNeutral();
+        public INativeViewHierarchy ViewHierarchy => Lazy(ref _viewHierarchy, CreateViewHierarchyOrNeutral);
 
         /// <summary>The provider slot and the managed-source wiring over <see cref="ViewHierarchy"/>.</summary>
-        public ViewHierarchyHub ViewHierarchyHub => _viewHierarchyHub ??= new ViewHierarchyHub(ViewHierarchy);
+        public ViewHierarchyHub ViewHierarchyHub => Lazy(ref _viewHierarchyHub, () => new ViewHierarchyHub(ViewHierarchy));
 
         private INativeViewHierarchy CreateViewHierarchyOrNeutral()
         {

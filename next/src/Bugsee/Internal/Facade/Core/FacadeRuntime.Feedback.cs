@@ -7,7 +7,7 @@ namespace BugseePlugin.Internal.Facade.Core
     {
         private FeedbackHub? _feedback;
 
-        public FeedbackHub Feedback => _feedback ??= new FeedbackHub();
+        public FeedbackHub Feedback => Lazy(ref _feedback, () => new FeedbackHub());
 
         /// <summary>Test seam: uses <paramref name="hub"/> as this runtime's feedback hub.</summary>
         internal FacadeRuntime UseFeedback(FeedbackHub hub)

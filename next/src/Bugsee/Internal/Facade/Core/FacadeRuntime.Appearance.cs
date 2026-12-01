@@ -7,7 +7,7 @@ namespace BugseePlugin.Internal.Facade.Core
     {
         private INativeAppearance? _appearance;
 
-        public INativeAppearance Appearance => _appearance ??= CreateAppearanceOrNeutral();
+        public INativeAppearance Appearance => Lazy(ref _appearance, CreateAppearanceOrNeutral);
 
         private INativeAppearance CreateAppearanceOrNeutral()
         {

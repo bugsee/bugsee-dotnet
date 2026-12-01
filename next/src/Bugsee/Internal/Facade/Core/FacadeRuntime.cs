@@ -14,6 +14,20 @@ namespace BugseePlugin.Internal.Facade.Core
     internal sealed partial class FacadeRuntime
     {
         private static readonly AsyncLocal<FacadeRuntime?> Overridden = new AsyncLocal<FacadeRuntime?>();
+        // One gate for the stateful lazy parts (feedback, view hierarchy, exceptions, reports, appearance): they are created exactly
+        // once, so a registration made on a first caller's instance is never lost to a racing one. Reentrant: a part may read another.
+        private readonly object _lazyGate = new object();
+
+        private T Lazy<T>(ref T? field, Func<T> create) where T : class
+        {
+            var current = Volatile.Read(ref field);
+            if (current != null) return current;
+            lock (_lazyGate)
+            {
+                return field ??= create();
+            }
+        }
+
         private static readonly Lazy<FacadeRuntime> ProcessWide = new Lazy<FacadeRuntime>(() => new FacadeRuntime());
 
         /// <summary>Production: seams come from the platform factories compiled into this build.</summary>
