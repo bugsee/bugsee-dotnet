@@ -33,7 +33,7 @@ class Base(unittest.TestCase):
 
 class Recording(Base):
     def test_records_path_method_and_body_size(self):
-        call(self, "POST", "/v2/ping", b"hello") if False else call(self.srv, "POST", "/v2/ping", b"hello")
+        call(self.srv, "POST", "/v2/ping", b"hello")
         recs = jget(self.srv, "/__requests")
         self.assertEqual(len(recs), 1)
         r = recs[0]
