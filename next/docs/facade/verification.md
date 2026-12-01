@@ -94,3 +94,28 @@ Build: `dotnet build -f net8.0-ios -p:RuntimeIdentifier=iossimulator-arm64` succ
 
 - Plan 5.5 items 7 (pixel privacy on video and screenshot: the `.bgsfile` format is not decoded; only the text/identifier part of secure view is asserted), 2 (lifecycle event order: the sample does not record `LifecycleEvent`), 6 (HttpClient to a dead port, redaction), 4 (ILogger/console/trace-listener lines), 10 (negative before-launch calls), the second MAUI 10 build leg, 16 KB page images, older API levels.
 - Staging leg with a real token: not attempted by design.
+
+
+## Task A: Android emulator pass (2026-12-01)
+
+Evidence (scratch): `/Volumes/External2TB/tmp-claude/claude-501/-Volumes-External2TB-Projects-Bugsee-cross-dotnet/419ebe10-23ce-48f0-a598-cb595477306f/scratchpad/scripts-v-android/` : `p7a/` (Pixel_7_Pro, API 33, emulator-5554), `p4/` (Pixel_4, API 29, emulator-5556), `device-smoke-android-5554.log`, `device-smoke-android-api29.log`. Every adb call went through the guard; the physical phone was not touched. New this pass: scenario `facade`, `FacadeAssertions`, `screenshot_check.py`, `secure_pixels.py`, `UiAssertions.SecurePixelsHidden`; the guard now accepts `ro.kernel.qemu=1` (API 29 images leave `ro.boot.qemu` empty).
+
+VERIFIED on both AVDs (run, evidence above; 86 of 88 device-smoke tests pass on each, the 2 failures are the defects below):
+- Launch status: `Launching` before `Launched` (lifecycle events and `StatusChanged`), `WaitUntilLaunchedAsync` true, native 7.6.1.
+- Startup hold released: the app screenshot after launch is not black (non-black fraction 0.974, `screenshot_check.py`), buttons and entry visible (`p7a/smoke/screenshot.png`).
+- Report lifecycle: BeforeReportAssembled, AfterReportAssembled, BeforeReportUploaded, ReportUploadFailedWithFutureRetry (503 mock), in order. BlackoutStarted/Ended and `IsBlackout` true/false.
+- Managed NRE and divide-by-zero caught: no crash bundle, no crash issue on the run or the relaunch (CrashSignals All and default).
+- Native SIGSEGV and SIGABRT with CrashSignals=All: one `crash` issue each on relaunch, `ndkCrash:true`.
+- View hierarchy: native tree plus managed MAUI tree in the bundle, no text content.
+- Attachment limits: handler offers 3 MiB, 3 MiB+1, 4 small, 1 more: results true,false,true,true,true,true,false; bundle holds exactly five `.attachment.bgsfile` of 10, 11, 12, 13 and 3145728 bytes.
+- Network filter side: Authorization is `<redacted>` in the captured HttpClient request; log filter redacts captured console lines; console line once.
+
+DEFECTS found (red on device, assertion named; not fixed, owners listed):
+1. `secure.pixels-hidden` (P6/P3 privacy): the BugseeSecure entry (magenta, `SECRET-TEXT-123`) is fully visible in the screenshot inside the uploaded report (`p7a/secure/report-screenshot.png`, 14669 magenta pixels vs 170807 on screen; API 29: 19677). The text and identifier are absent from the view tree, the pixels are not blacked out. Video frames not decoded.
+2. `logs.filter-redacts-api` (P4): a filter installed with SetLogFilter is not called for lines written by Bugsee.Log (it sees the trace and console lines); `SECRET-LOG-api-*` reaches the bundle unredacted.
+3. `logs.trace-once` (P4): a Trace.WriteLine line is recorded twice (source 98 and a logcat-sourced copy with tag); the filter also sees it twice.
+4. `network.dead-port-once` (P4, open question 2): one HttpClient call through BugseeHttpMessageHandler is captured twice (mechanism `dotnet` and `URLConnection` from AndroidMessageHandler). The app's own evidence POSTs are captured too.
+5. `status.before-launch` / `status.transitions` (P2): on a fresh process `Bugsee.Status` before the first launch is `Stopped` and the first `StatusChanged` is Stopped>Launching, not NotLaunched (the native status seed is adopted; public doc says NotLaunched before launch).
+6. P7 gate status: with the default crash mask (`CrashSignals` unset) a real native SIGSEGV is NOT reported (`p7a/segv-default*`: process died, relaunch uploads no crash issue), while the managed NRE does not create a crash. The gate that should restore real SEGV capture is not active in this build. With CrashSignals=All the SIGSEGV is captured but a managed NRE would then be a false crash on runtimes that route it through the signal handler (here it was not: the NRE run with All filed nothing).
+
+Not done: older AVDs Pixel_3a, Pixel_XL, Nexus_5X, limiter (16 KB) images; video frame privacy; unhandled-exception-on-UI-thread and unobserved-task scenarios; HttpClient AndroidMessageHandler default decision.
