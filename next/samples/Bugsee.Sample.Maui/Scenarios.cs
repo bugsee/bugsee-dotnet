@@ -33,6 +33,7 @@ public static class Scenarios
     {
         if (cfg.Scenario == "facade")
         {
+            await Evidence.Post(cfg, "status-before", Bugsee.Status.ToString()).ConfigureAwait(false);
             Bugsee.StatusChanged += (_, e) => _ = Evidence.Post(cfg, "status-changed", e.PreviousStatus + ">" + e.Status);
             Bugsee.LifecycleEvent += (_, e) => _ = Evidence.Post(cfg, "lifecycle", e.Type.ToString());
         }
