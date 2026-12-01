@@ -58,5 +58,11 @@ jobs:
       # iOS binding: fetch the checksum-pinned native SDK, then build the glue (needs Xcode).
       - run: bash src/Bugsee.iOS.Bindings/scripts/fetch-native.sh
       - run: bash src/Bugsee.iOS.Bindings/scripts/build-glue.sh
+      # Feedback add-on iOS binding (referenced by src/Bugsee.Feedback, so the solution build needs its xcframework): fetch the
+      # checksum-pinned add-on source, then build it against the core framework fetched above. Order matters: core first.
+      - run: bash src/Bugsee.Feedback.iOS.Bindings/scripts/fetch-feedback.sh
+      - run: bash src/Bugsee.Feedback.iOS.Bindings/scripts/build-feedback.sh
+      # The sample app is in the solution but has no Build.0 entry, and the device smoke project is plain net8.0, so neither needs a
+      # device or the maui workload (Bugsee.Maui uses the Microsoft.Maui.Controls package, not UseMaui).
       - run: dotnet build Bugsee.Next.sln -c Release
       - run: dotnet test Bugsee.Next.sln -c Release --no-build

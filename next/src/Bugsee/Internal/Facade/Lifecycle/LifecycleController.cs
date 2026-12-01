@@ -41,6 +41,7 @@ namespace BugseePlugin.Internal.Facade.Lifecycle
         private bool _ignoreStopping;
         private bool _launchInFlight;
         private Task? _stopTask;
+        private int _recordedByDeadline;
         private string? _lastToken;
         private BugseeLaunchOptions? _lastOptions;
         private bool _holdReleased;
@@ -367,13 +368,27 @@ namespace BugseePlugin.Internal.Facade.Lifecycle
                     {
                         _lastToken = token;
                         _lastOptions = options;
+                        _recordedByDeadline++; // a newer record: an older launch's late refusal must not erase it
                     }
                 }
                 ReleaseHold();
                 completion.TrySetResult(result);
             }
 
-            gate.Arm(_scheduler, LifecycleTimings.Launch, () => Finish(LaunchResult.Refused));
+            // The deadline answers Refused ("no answer in time") but cannot cancel the native launch, which may still reach Launched. So the
+            // token and options are remembered from that moment (RelaunchAsync keeps working) and forgotten only if the native SDK later
+            // refuses. A retry LaunchAsync before any native event can still start a second native launch; the SDK arbitrates those.
+            var deadlineSeq = 0;
+            gate.Arm(_scheduler, LifecycleTimings.Launch, () =>
+            {
+                lock (_gate)
+                {
+                    _lastToken = token;
+                    _lastOptions = options;
+                    deadlineSeq = ++_recordedByDeadline;
+                }
+                Finish(LaunchResult.Refused);
+            });
             try
             {
                 _native.Launch(new NativeLaunchRequest(token!, plan), accepted =>
@@ -381,6 +396,19 @@ namespace BugseePlugin.Internal.Facade.Lifecycle
                     if (gate.TryFinish())
                     {
                         Finish(accepted ? ClassifyAccepted() : LaunchResult.Refused);
+                        return;
+                    }
+                    if (!accepted)
+                    {
+                        lock (_gate)
+                        {
+                            // A late definitive refusal: forget what the deadline recorded, unless a newer launch recorded its own.
+                            if (deadlineSeq != 0 && deadlineSeq == _recordedByDeadline)
+                            {
+                                _lastToken = null;
+                                _lastOptions = null;
+                            }
+                        }
                     }
                 });
                 InstallCrashGate(plan);

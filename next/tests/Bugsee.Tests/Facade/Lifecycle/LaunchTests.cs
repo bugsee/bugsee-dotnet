@@ -237,4 +237,33 @@ public class LaunchTests
         await rig.Controller.LaunchAsync("TOKEN", null);
         Assert.Equal(LaunchResult.InvalidToken, await rig.Controller.RelaunchAsync(null));
     }
+
+    [Fact]
+    public async Task RelaunchAfterTheLaunchDeadlineStillKnowsTheToken()
+    {
+        // The deadline answers Refused, but the native launch may still reach Launched, so the token is kept for RelaunchAsync.
+        var rig = Rig.Android();
+        rig.Native.Launch = LaunchMode.Pending;
+        rig.Native.EventsOnLaunch = Array.Empty<string>();
+        var pending = rig.Controller.LaunchAsync("TOKEN", null);
+        rig.Time.Advance(LifecycleTimings.Launch);
+        Assert.Equal(LaunchResult.Refused, await pending);
+
+        _ = rig.Controller.RelaunchAsync(null);
+        Assert.Equal(2, rig.Native.LaunchCount); // it launched again with the remembered token instead of answering InvalidToken
+    }
+
+    [Fact]
+    public async Task ALateRefusalAfterTheDeadlineForgetsTheToken()
+    {
+        var rig = Rig.Android();
+        rig.Native.Launch = LaunchMode.Pending;
+        rig.Native.EventsOnLaunch = Array.Empty<string>();
+        var pending = rig.Controller.LaunchAsync("TOKEN", null);
+        rig.Time.Advance(LifecycleTimings.Launch);
+        Assert.Equal(LaunchResult.Refused, await pending);
+        rig.Native.CompleteLaunch(false); // the native SDK finally says no
+
+        Assert.Equal(LaunchResult.InvalidToken, await rig.Controller.RelaunchAsync(null));
+    }
 }

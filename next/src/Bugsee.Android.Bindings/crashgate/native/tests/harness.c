@@ -277,6 +277,17 @@ static void body_uninstall_puts_the_sdk_back(void)
     _exit(cur.sa_sigaction == sdk_reports_then_default ? 7 : 79);
 }
 
+static void body_a_relaunch_reinstalls_the_gate_over_the_new_sdk_handler(void)
+{
+    install_chain(runtime_recovers, sdk_reports_then_default, SA_ONSTACK, BGCG_BLOCK_NONE);
+    /* The SDK stopped: it put back what it saved over the gate. The next launch installs a new SDK handler on top. */
+    set(SIGSEGV, runtime_recovers, SA_ONSTACK); set(SIGBUS, runtime_recovers, SA_ONSTACK);
+    set(SIGSEGV, sdk_reports_and_returns, SA_ONSTACK); set(SIGBUS, sdk_reports_and_returns, SA_ONSTACK);
+    if (bgcg_install(BOTH, BGCG_BLOCK_NONE, 0x10000) != BOTH) { _exit(68); }
+    if (sigsetjmp(g_env, 1) == 0) { store((volatile int*)0); _exit(67); }
+    _exit(7); /* the gate is in front again: the managed null never reached the new SDK handler */
+}
+
 static void body_the_gate_flags_include_siginfo_and_onstack(void)
 {
     install_chain(runtime_recovers, sdk_reports_then_default, SA_ONSTACK, BGCG_BLOCK_NONE);
@@ -465,6 +476,9 @@ int main(int argc, char** argv)
 
     r = run(body_the_alternate_stack_is_respected);
     check("an existing sigaltstack is kept and the handlers run on it", crashed_by_segv_or_bus(&r) && strcmp(r.marks, "SO") == 0, &r);
+
+    r = run(body_a_relaunch_reinstalls_the_gate_over_the_new_sdk_handler);
+    check("a relaunch puts the gate back in front of the new SDK handler", r.exit_code == 7 && strcmp(r.marks, "R") == 0, &r);
 
     r = run(body_install_without_snapshot_installs_nothing);
     check("install without a snapshot installs nothing", r.exit_code == 7, &r);

@@ -17,6 +17,32 @@ namespace BugseePlugin.Internal.Facade.Feedback
         private string? _greeting;
         private bool _greetingSet;
         private Action<string[]>? _handler;
+        private Func<bool>? _retryRegistration;
+
+        /// <summary>
+        /// Set by the registrar when the native extension was not there yet (Android: the SDK creates it at launch). The hub calls it when the
+        /// app uses feedback while no extension is registered, so a Register before launch is not lost. Never throws.
+        /// </summary>
+        internal void SetRetryRegistration(Func<bool>? retry)
+        {
+            lock (_gate)
+            {
+                _retryRegistration = retry;
+            }
+        }
+
+        private void RetryRegistrationIfMissing()
+        {
+            Func<bool>? retry;
+            lock (_gate)
+            {
+                retry = _extension == null ? _retryRegistration : null;
+            }
+            if (retry != null)
+            {
+                Guard.Run(() => retry(), false, "Feedback registration");
+            }
+        }
 
         public IFeedbackExtension? Extension
         {
@@ -63,6 +89,7 @@ namespace BugseePlugin.Internal.Facade.Feedback
         /// <summary>Presents the chat. False when no extension is registered.</summary>
         public bool Show()
         {
+            RetryRegistrationIfMissing();
             var extension = Extension;
             if (extension == null)
             {
@@ -85,6 +112,10 @@ namespace BugseePlugin.Internal.Facade.Feedback
             {
                 Guard.Run(() => extension.SetGreeting(greeting), "Feedback extension");
             }
+            else
+            {
+                RetryRegistrationIfMissing(); // applies the greeting just stored, when the extension has appeared since
+            }
         }
 
         public void SetHandler(Action<string[]>? handler)
@@ -93,6 +124,7 @@ namespace BugseePlugin.Internal.Facade.Feedback
             {
                 _handler = handler;
             }
+            RetryRegistrationIfMissing();
         }
 
         public void OnMessagesReceived(IReadOnlyList<string?>? messages)

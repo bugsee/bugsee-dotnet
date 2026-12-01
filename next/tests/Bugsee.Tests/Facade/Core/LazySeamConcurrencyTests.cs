@@ -37,6 +37,26 @@ public class LazySeamConcurrencyTests
     [Fact]
     public void ConcurrentFirstAccessToPerformanceYieldsOneInstance() => AssertSingle(r => r.Performance, r => r.PerformanceFactoryCalls);
 
+    private static void AssertSame<T>(Func<FacadeRuntime, T> get) where T : class => AssertSingle(get, _ => 1);
+
+    [Fact]
+    public void ConcurrentFirstAccessToFeedbackYieldsOneInstance() => AssertSame(r => r.Feedback);
+
+    [Fact]
+    public void ConcurrentFirstAccessToViewHierarchyHubYieldsOneInstance() => AssertSame(r => r.ViewHierarchyHub);
+
+    [Fact]
+    public void ConcurrentFirstAccessToExceptionServiceYieldsOneInstance() => AssertSame(r => r.ExceptionService);
+
+    [Fact]
+    public void ConcurrentFirstAccessToExceptionHandlersYieldsOneInstance() => AssertSame(r => r.ExceptionHandlers);
+
+    [Fact]
+    public void ConcurrentFirstAccessToReportServiceYieldsOneInstance() => AssertSame(r => r.ReportService);
+
+    [Fact]
+    public void ConcurrentFirstAccessToAppearanceYieldsOneInstance() => AssertSame(r => r.Appearance);
+
     [Fact]
     public async Task ManualRegionsBindToThePrivacyTheRuntimeReturns()
     {

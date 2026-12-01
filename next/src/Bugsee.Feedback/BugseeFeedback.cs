@@ -51,12 +51,22 @@ namespace BugseePlugin
                 if (s_registrar == null || !ReferenceEquals(s_hub, hub))
                 {
                     s_hub = hub;
-                    s_registrar = new FeedbackRegistrar(hub, CreateNative);
+                    s_registrar = new FeedbackRegistrar(hub, CreateNative, WhenLaunched);
                 }
                 registrar = s_registrar;
             }
             return registrar.Register();
         }, false, nameof(Register));
+
+        // The registrar asks to be told when the SDK reaches Launched (the extension may only exist from then on).
+        private static void WhenLaunched(Action retry) =>
+            FacadeRuntime.Current.LifecycleController.AddStatusChanged((_, e) =>
+            {
+                if (e.Status == BugseeStatus.Launched)
+                {
+                    retry();
+                }
+            });
 
         private static IFeedbackNative? CreateNative()
         {
