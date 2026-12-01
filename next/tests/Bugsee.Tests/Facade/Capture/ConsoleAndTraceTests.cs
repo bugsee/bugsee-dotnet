@@ -444,4 +444,38 @@ public class ConsoleAndTraceTests
         listeners.TraceEvent(TraceEventType.Warning, 7, "from a trace source");
         Assert.Equal("from a trace source", Assert.Single(s.Logs).Text);
     }
+
+    private sealed class HookedConsole : IConsoleSurface
+    {
+        public TextWriter Original { get; } = new StringWriter();
+        public TextWriter Out { get; private set; }
+        public TextWriter Error { get; private set; } = new StringWriter();
+        public HookedConsole() => Out = Original;
+        public void SetOut(TextWriter writer) => Out = writer;
+        public void SetError(TextWriter writer) => Error = writer;
+        public bool OutIsOriginal => ReferenceEquals(Out, Original);
+    }
+
+    [Fact]
+    public void ConcurrentDisableDuringEnableLeavesNoTeeBehind()
+    {
+        var console = new HookedConsole();
+        var native = new FakeNativeCapture(true);
+        var runtime = new FacadeRuntime(new FakeNativeCore(NativePlatform.Android))
+            .UseCapture(native, new ManualTime(), new ManualTime(), console, new FakeTrace());
+        var capture = new ConsoleCapture(runtime.CaptureEngine, console);
+        System.Threading.Thread? disable = null;
+        native.OnFirstSetLogFilter = () =>
+        {
+            disable = new System.Threading.Thread(() => capture.SetEnabled(false));
+            disable.Start();
+            disable.Join(TimeSpan.FromMilliseconds(300)); // under a single critical section the disable waits for the enable to finish
+        };
+
+        capture.SetEnabled(true);
+        disable!.Join();
+
+        // Whatever the order, the flag and the console must agree: no tee while disabled.
+        Assert.Equal(!capture.IsEnabled, console.OutIsOriginal);
+    }
 }

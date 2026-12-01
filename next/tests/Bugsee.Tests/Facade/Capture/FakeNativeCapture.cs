@@ -60,8 +60,13 @@ internal sealed class FakeNativeCapture : INativeCapture
 
     public int MaxNetworkBodyBytes => MaxBytes;
 
+    /// <summary>Runs once, the first time a log filter is installed (a test's window between two steps of a caller).</summary>
+    public Action? OnFirstSetLogFilter { get => _onFirstSetLogFilter; set => _onFirstSetLogFilter = value; }
+    private Action? _onFirstSetLogFilter;
+
     public void SetLogFilter(NativeLogFilter? filter)
     {
+        System.Threading.Interlocked.Exchange(ref _onFirstSetLogFilter, null)?.Invoke();
         if (ThrowOnSet) throw new InvalidOperationException("native says SECRET-VALUE-123");
         LogFilter = filter;
         Calls.Add(filter == null ? "log:clear" : "log:set");
