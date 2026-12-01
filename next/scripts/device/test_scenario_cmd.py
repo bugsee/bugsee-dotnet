@@ -1,0 +1,48 @@
+import unittest
+
+import device_guard as g
+import scenario_cmd as s
+
+PKG = "com.bugsee.sample.maui"
+
+
+class AmStart(unittest.TestCase):
+    def test_builds_launcher_intent_with_string_extras(self):
+        a = s.am_start_args(PKG, {"scenario": "smoke", "endpoint": "http://127.0.0.1:8196", "nonce": "abc123"})
+        self.assertEqual(a[:2], ["shell", "am"])
+        self.assertIn("start", a)
+        self.assertIn("-p", a)
+        self.assertEqual(a[a.index("-p") + 1], PKG)
+        i = a.index("scenario")
+        self.assertEqual(a[i - 1:i + 2], ["--es", "scenario", "smoke"])
+
+    def test_refuses_non_loopback_endpoint(self):
+        with self.assertRaises(g.GuardError):
+            s.am_start_args(PKG, {"scenario": "smoke", "endpoint": "https://api.bugsee.com"})
+
+    def test_refuses_unknown_scenario_and_shell_metacharacters(self):
+        with self.assertRaises(g.GuardError):
+            s.am_start_args(PKG, {"scenario": "nope"})
+        with self.assertRaises(g.GuardError):
+            s.am_start_args(PKG, {"scenario": "smoke", "nonce": "a; rm -rf /"})
+
+    def test_refuses_a_token_extra(self):
+        with self.assertRaises(g.GuardError):
+            s.am_start_args(PKG, {"scenario": "smoke", "token": "abc"})
+
+
+class SimctlLaunch(unittest.TestCase):
+    def test_launch_args(self):
+        a = s.simctl_launch_args("booted", "com.bugsee.sample.maui", {"scenario": "smoke", "endpoint": "http://127.0.0.1:8196"})
+        self.assertEqual(a[0], "launch")
+        self.assertIn("--scenario", a)
+        self.assertEqual(a[a.index("--scenario") + 1], "smoke")
+        g.check_simctl_args(a)
+
+    def test_refuses_bad_endpoint(self):
+        with self.assertRaises(g.GuardError):
+            s.simctl_launch_args("booted", "x", {"scenario": "smoke", "endpoint": "http://192.168.0.2:1"})
+
+
+if __name__ == "__main__":
+    unittest.main()
