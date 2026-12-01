@@ -191,11 +191,13 @@ public static class Scenarios
     private static async Task Facade(LaunchConfig cfg)
     {
         if (!await Launch(cfg, false).ConfigureAwait(false)) { return; }
-        Bugsee.SetLogFilter(e => e.Text.Contains("SECRET-LOG") ? new BugseeLogEvent("[redacted]", e.Level) : e);
+        var seen = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        Bugsee.SetLogFilter(e => { if (e.Text.Contains(cfg.Nonce)) { seen.Enqueue(e.Text); } return e.Text.Contains("SECRET-LOG") ? new BugseeLogEvent("[redacted]", e.Level) : e; });
         Bugsee.InstallTraceListener();
         Bugsee.CaptureConsole(true);
         Bugsee.Log("facade-keep " + cfg.Nonce, BugseeLogLevel.Info);
-        Bugsee.Log("SECRET-LOG-" + cfg.Nonce, BugseeLogLevel.Info);
+        Bugsee.Log("SECRET-LOG-api-" + cfg.Nonce, BugseeLogLevel.Info);
+        Console.WriteLine("SECRET-LOG-console-" + cfg.Nonce);
         System.Diagnostics.Trace.WriteLine("facade-trace " + cfg.Nonce);
         Console.WriteLine("facade-console " + cfg.Nonce);
         await Task.Delay(1000).ConfigureAwait(false);
@@ -217,6 +219,7 @@ public static class Scenarios
             await Evidence.Post(cfg, "http-dead-port", ex.GetType().Name).ConfigureAwait(false);
         }
 
+        await Evidence.Post(cfg, "filter-seen", seen.ToArray()).ConfigureAwait(false);
         Bugsee.SetReportHandler(new LimitsHandler(cfg));
         Bugsee.Upload("facade-" + cfg.Nonce, "facade report", BugseeSeverityLevel.Medium, new List<string> { "facade" });
         await Evidence.Post(cfg, "report-uploaded", true).ConfigureAwait(false);

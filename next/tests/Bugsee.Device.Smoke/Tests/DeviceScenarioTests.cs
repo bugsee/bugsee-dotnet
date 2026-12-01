@@ -35,6 +35,8 @@ public class DeviceScenarioTests
 
     [DeviceFact] public void Smoke() => AllPass(SmokeAssertions.Run(Load("smoke"), NativeVersion()));
 
+    [DeviceFact] public void Facade() => AllPass(FacadeAssertions.Run(Load("facade")));
+
     [DeviceFact] public void Secure_view() => AllPass(UiAssertions.SecureView(Load("secure"), new[] { "SECRET-TEXT-123" }, "secure-entry"));
 
     [DeviceFact] public void View_hierarchy() => AllPass(UiAssertions.ViewHierarchy(Load("vh"), new[] { "SECRET-TEXT-123" }));

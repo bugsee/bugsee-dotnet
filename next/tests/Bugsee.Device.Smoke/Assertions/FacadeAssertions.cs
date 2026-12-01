@@ -54,10 +54,21 @@ public static class FacadeAssertions
         if (bundle != null)
         {
             var msgs = Events(bundle, ".log.json").Select(e => Str(e, "message") ?? "").ToList();
-            checks.Add(Check.Of("logs.filter-redacts", msgs.Count(m => m.Contains("SECRET-LOG")) == 0 && msgs.Count(m => m == "[redacted]") == 1, "redacted=" + msgs.Count(m => m == "[redacted]") + " leaked=" + msgs.Count(m => m.Contains("SECRET-LOG"))));
+            // the filter must see captured lines (console, trace) and, by the plan, lines logged through Bugsee.Log too
+            checks.Add(Check.Of("logs.filter-redacts-captured", !msgs.Any(m => m.Contains("SECRET-LOG-console")), "leaked=" + msgs.Count(m => m.Contains("SECRET-LOG-console"))));
+            checks.Add(Check.Of("logs.filter-redacts-api", !msgs.Any(m => m.Contains("SECRET-LOG-api")), "leaked=" + msgs.Count(m => m.Contains("SECRET-LOG-api"))));
             checks.Add(Check.Of("logs.kept-once", msgs.Count(m => m == "facade-keep " + nonce) == 1, "count=" + msgs.Count(m => m == "facade-keep " + nonce)));
             checks.Add(Check.Of("logs.trace-once", msgs.Count(m => m.Contains("facade-trace " + nonce)) == 1, "count=" + msgs.Count(m => m.Contains("facade-trace " + nonce))));
             checks.Add(Check.Of("logs.console-once", msgs.Count(m => m.Contains("facade-console " + nonce)) == 1, "count=" + msgs.Count(m => m.Contains("facade-console " + nonce))));
+
+            var sizes = bundle.Files.Where(f => f.Key.EndsWith(".attachment.bgsfile", StringComparison.Ordinal)).Select(f => f.Value.Length).OrderBy(x => x).ToList();
+            checks.Add(Check.Of("attachments.bundle", sizes.SequenceEqual(new[] { 10, 11, 12, 13, 3 * 1024 * 1024 }), "attachment sizes=" + string.Join(",", sizes)));
+
+            var net = Events(bundle, ".network.json").Where(e => (Str(e, "url") ?? "").Contains("facade-dead-port")).ToList();
+            var befores = net.Where(e => Str(e, "type") == "before").ToList();
+            checks.Add(Check.Of("network.dead-port-once", befores.Count == 1, "before events=" + befores.Count + " mechanisms=" + string.Join(",", befores.Select(e => Str(e, "mechanism")))));
+            var leaked = net.Count(e => Path(e, "custom", "headers", "Authorization") is { ValueKind: JsonValueKind.String } h && h.GetString() != "<redacted>");
+            checks.Add(Check.Of("network.authorization-redacted", leaked == 0, "unredacted Authorization headers=" + leaked));
         }
         return checks;
     }
