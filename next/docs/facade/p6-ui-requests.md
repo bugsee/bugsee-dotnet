@@ -41,7 +41,7 @@ Nothing below was changed by P6; each item is something P6 needs in a file it do
 
 11. **Open.** `tests/Bugsee.ApiSurface.Tests/ShippedAssemblies.cs` builds a `PathAssemblyResolver` from the framework reference assemblies only. `Bugsee.Maui` references `Microsoft.Maui.Controls`,
     so `RealPackagesObeyTheReflectionRules(Bugsee.Maui, *)` and `ThePublicSurfaceIsTheSameOnEveryTargetFrameworkOutsidePlatforms` throw FileNotFoundException. Please add the MAUI
-    package assemblies (NuGet cache `microsoft.maui.*/lib/net8.0`; choose the cached version by parsed version, not by folder-name string order, where `8.0.91` would sort above `8.0.100`) to the resolver. P6 does not change this folder.
+    package assemblies (NuGet cache `microsoft.maui.*/lib/net8.0`; choose the cached version by parsed version, not by folder-name string order, where `8.0.91` would sort above `8.0.100`) to the resolver. **This is an out-of-scope edit, already made:** because the solution run needs it, P6 carries the change in this folder (`ShippedAssemblies.cs` and the new `ReferenceResolutionTests.cs`, commits df88679 red and b094bef green; an earlier attempt was reverted in f8155ec). G0 must accept it (then request 11 is done except the version parsing) or revert it.
 
 ## P1 (bindings), addendum
 
