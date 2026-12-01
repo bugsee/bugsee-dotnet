@@ -10,7 +10,8 @@ namespace BugseePlugin.Internal.Facade.Capture
     /// records the same exchange a second time. The wrapper notes each exchange it records (its event ids, and one credit per
     /// method and URL at the Before stage, noted BEFORE the submit and so before the request can start); the first native Before
     /// with the same method and URL consumes the credit, and that native event id is dropped at every stage. Wrapper event ids are
-    /// never dropped. Credits expire, so a copy that never comes does not drop a later, genuine request. Bounded; one short lock.
+    /// never dropped. The method and URL are compared in the canonical form of <see cref="Canonical"/> (the native URL has been through the
+    /// SDK's default sanitizer, the wrapper's has not). Credits expire, so a copy that never comes does not drop a later, genuine request. Bounded; one short lock.
     /// </summary>
     internal sealed class HttpEchoTable
     {
@@ -77,6 +78,18 @@ namespace BugseePlugin.Internal.Facade.Capture
             }
         }
 
-        private static string Key(string? method, string? url) => (method ?? string.Empty).ToUpperInvariant() + " " + (url ?? string.Empty);
+        private static string Key(string? method, string? url) => (method ?? string.Empty).ToUpperInvariant() + " " + Canonical(url);
+
+        /// <summary>
+        /// One form for both sides. The wrapper notes the URL as the app wrote it; the native side compares the URL AFTER the SDK's default
+        /// sanitizer (userinfo stripped, secret query values rewritten) and with escapes as sent. So only what neither side rewrites is kept:
+        /// scheme, host, port and the escaped path. The query, the userinfo and the fragment are left out. Not a URL: compared verbatim.
+        /// </summary>
+        internal static string Canonical(string? url)
+        {
+            if (string.IsNullOrEmpty(url)) return string.Empty;
+            if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.IsFile || string.IsNullOrEmpty(uri.Host)) return url!;
+            return uri.Scheme + "://" + uri.Host + ":" + uri.Port.ToString(System.Globalization.CultureInfo.InvariantCulture) + uri.AbsolutePath;
+        }
     }
 }
