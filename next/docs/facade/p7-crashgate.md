@@ -51,10 +51,11 @@ on a Mac host for the child-process harness; managed code decides everything els
 The managed/Java-visible fallback, with no native code at all, is the mask the SDK already honours
 (`capture.crash-signals`); that is the status quo and is the documented fallback when the gate is Off.
 
-iOS: `src/Bugsee.iOS.Bindings/crashgate/` holds an Objective-C class `BGSCrashGate` over the same C core, compiled like the
-existing glue (`xcrun clang`, `-fobjc-arc`); the core file is shared, not copied (the iOS build script includes it by relative
-path, a test keeps both in step). It is compile-checked and harness-run on the Mac host only; see section 8 for why the plan
-keeps it Off.
+iOS: the iOS native half is deferred. The C core is portable (the SIGFPE codes use the platform's `FPE_INTDIV`/`FPE_INTOVF`,
+which are 1 and 2 on Linux/Android and 7 and 8 on Darwin), but nothing wraps or builds it for iOS: there is no Objective-C glue,
+no build script and no test for it in this tree. `CrashGateInterop` binds `bgcg_*` to `__Internal` on iOS and there is
+no native code behind it yet, so any iOS call would fail to resolve. The planner keeps Apple Off (section 8), so the binding is
+never reached. Deferred reason: Apple needs the exception-port design of section 8 and device evidence first.
 
 ## 3a. Algorithm (native core, `bgcg_core.c`)
 
@@ -188,15 +189,31 @@ containing SEGV/BUS with the gate Off is the embedder's informed choice (documen
 
 ## 9. Verification status (honest)
 
-Ran on this Mac (host): the managed unit tests; the C harness (`scripts/test-crashgate-host.sh`) compiled with Apple clang
-and run with **real signals in forked child processes** (a fake "runtime" handler recovers by moving the PC; a fake that does
-not; a native-looking fault; real altstack kept; the raw-syscall path is Linux only and is covered in the Linux container
-run recorded below, if Docker was available); NDK cross-compile of the C core for the four ABIs (compile and link only);
-`xcrun clang` compile of the iOS glue. **Not verified on any device or emulator**: Mono's real handler returning with a changed
+Ran (host and containers, no device):
+
+* The managed unit tests, including the shared vector table (`native/tests/predicate-vectors.txt`, checked by both the C
+  harness and `CrashGateVectorTests`; SIGFPE lines use the symbolic `FPE_INTDIV`/`FPE_INTOVF`, so each side uses its own
+  platform value: the managed predicate is scoped to the Linux/Android values 1 and 2).
+* The C harness on the Mac (`scripts/test-crashgate-host.sh`, Apple clang, arm64): real signals in forked child processes (a
+  fake "runtime" handler recovers by moving the PC; a fake that does not; a native-looking fault; real altstack kept). ALL PASSED.
+  The same script with `CFLAGS_EXTRA='-arch x86_64'` (Rosetta) passes the integer-division case; its `x86 raise(SIGFPE) goes to
+  the SDK without the runtime` case fails there (a raised SIGFPE arrives with si_code 7, the Darwin `FPE_INTDIV`, under Rosetta;
+  natively it is 0). That is a Rosetta artifact of the harness, not a gate bug on any shipped platform, and it is unverified.
+* Linux arm64 in a container (`scripts/test-crashgate-linux-docker.sh`, image `bugsee/gh-actions-runner:2.337.0`, gcc, aarch64):
+  ALL PASSED, including the `RAW block` case, which is the raw `rt_sigprocmask` path (it does not exist on macOS).
+  Linux x86_64 was not run natively. Under linux/amd64 qemu emulation `x86 raise(SIGFPE) goes to the SDK without the runtime`
+  failed (marks="R"); whether that is an emulation artifact or a real `si_code` issue is unverified, so x86 SIGFPE gating on
+  Linux is covered only by the integer-division case and the shared vectors.
+* NDK cross-compile of the C core for the four ABIs (`scripts/test-crashgate-ndk.sh`, NDK 28.2, android26: aarch64, armv7a,
+  x86_64, i686): all four compile and link with `-Wall -Wextra -Werror`. Compile and link only; nothing was run.
+
+Everything on iOS is unverified, because the iOS native half does not exist (section 3).
+
+**Not verified on any device or emulator**: Mono's real handler returning with a changed
 context on arm64/x86_64 Android; libsigchain interaction; debuggerd re-send while blocked; API 26 to 35 behaviour; the
 `AndroidNativeLibrary` packaging; MAUI app with caught NRE producing no crash report and a real `kill -11`/native null
 dereference still producing one (plan 5.5 device scenarios D-A, "NRE handled", "NRE unhandled", "native SEGV from P/Invoke",
-"divide by zero"); everything on iOS. `CrashGateEvidence.DeviceVerified` therefore stays `false`.
+"divide by zero"); everything on iOS (deferred). `CrashGateEvidence.DeviceVerified` therefore stays `false`.
 
 Device matrix that flips it (for V): android-arm64 and x86_64 emulator x Debug/Release x Mono (net8, net9) x API 26, 33, 35:
 caught NRE -> no crash on relaunch; native `*(int*)0 = 1` from a P/Invoke -> one crash; native `*(int*)0x100000 = 1` -> one
@@ -207,7 +224,7 @@ crash; `abort()` -> one crash; x86_64 divide by zero -> no crash.
 | Path | What |
 |---|---|
 | `src/Bugsee/Internal/Crash/**` | pure decision code, the seam, the controller, the interop, the evidence constants |
-| `src/Bugsee.Android.Bindings/crashgate/native/` | `bgcg.h`, `bgcg_core.c` (the only signal code), `tests/harness.c`, `scripts/*.sh` |
-| `src/Bugsee.iOS.Bindings/crashgate/` | `BGSCrashGate.{h,m}`, `scripts/build-crashgate.sh` (compile check) |
+| `src/Bugsee.Android.Bindings/crashgate/native/` | `bgcg.h`, `bgcg_core.c` (the only signal code), `tests/harness.c`, `scripts/test-crashgate-host.sh`, `scripts/test-crashgate-linux-docker.sh`, `scripts/test-crashgate-ndk.sh` |
+| `src/Bugsee.iOS.Bindings/crashgate/` | does not exist: the iOS native half is deferred (section 3) |
 | `tests/Bugsee.Tests/Crash/**` | host unit tests, docs test, the test that runs the C harness |
 | `docs/facade/p7-crashgate-requests.md` | everything that needs another module's file |
