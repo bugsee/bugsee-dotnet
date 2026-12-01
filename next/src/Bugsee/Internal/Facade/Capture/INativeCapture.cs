@@ -28,6 +28,13 @@ namespace BugseePlugin.Internal.Facade.Capture
         /// <summary>The capture limit for one network body, in bytes (the launch option <c>MaxNetworkBodySize</c>).</summary>
         int MaxNetworkBodyBytes { get; }
 
+        /// <summary>
+        /// True when the SDK runs its log filter on a line the app wrote with <c>Bugsee.Log</c>. Android: false (measured on a device,
+        /// V finding logs.filter-redacts-api), so the wrapper runs the app's filter on those lines itself. iOS: not measured, so it
+        /// keeps the default (true) and the wrapper does not run the filter a second time.
+        /// </summary>
+        bool NativeFiltersExplicitLog => true;
+
         /// <summary>Installs the filter the SDK runs for every log line it records, or removes it (null). Android <c>setLogEventFilter</c>, iOS <c>+setLogEventFilter:</c>.</summary>
         void SetLogFilter(NativeLogFilter? filter);
 

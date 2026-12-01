@@ -79,6 +79,22 @@ namespace BugseePlugin.Internal.Facade.Capture
             return true;
         }
 
+        /// <summary>
+        /// Runs the app's log filter for a line written with <c>Bugsee.Log</c> when the SDK would not (<see cref="INativeCapture.NativeFiltersExplicitLog"/>
+        /// false), then hands the decision to <paramref name="deliver"/> (null drops the line). Fail closed: a filter that throws or misses
+        /// its deadline drops the line. With no user filter, or when the SDK filters these lines itself, the line is delivered unchanged.
+        /// </summary>
+        public void FilterExplicitLog(string message, LogLevel? level, Action<LogEvent?> deliver)
+        {
+            var user = Volatile.Read(ref _userLog);
+            if (user == null || _native.NativeFiltersExplicitLog)
+            {
+                deliver(new LogEvent(null, message, level, LogSource.Custom, -1));
+                return;
+            }
+            _logBridge.Run(new LogEvent(null, message, level, LogSource.Custom, -1), user, deliver, DeadlineFor(FilterKind.Log));
+        }
+
         public bool AddNetworkEvent(NetworkEventRecord networkEvent)
         {
             if (_network == null || networkEvent == null) return false;
