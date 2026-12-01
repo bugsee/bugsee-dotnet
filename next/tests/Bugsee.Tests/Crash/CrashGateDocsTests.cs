@@ -57,4 +57,26 @@ public class CrashGateDocsTests
             Assert.True(File.Exists(Path.Combine(RepoPaths.NextRoot, "src", "Bugsee.Android.Bindings", "crashgate", "scripts", name)), name + " is missing");
         }
     }
+
+    [Fact]
+    public void NoBgcgPInvokeIsBoundToInternalWithoutAnIosNativeHalf()
+    {
+        var iosHalf = Directory.Exists(Path.Combine(RepoPaths.NextRoot, "src", "Bugsee.iOS.Bindings", "crashgate"));
+        var src = File.ReadAllText(Path.Combine(RepoPaths.NextRoot, "src", "Bugsee", "Internal", "Crash", "CrashGateInterop.cs"));
+        Assert.True(iosHalf || !src.Contains("__Internal"), "a __Internal bgcg_ import is resolved at iOS link time and fails the app link without native code");
+    }
+
+    [Theory]
+    [InlineData("link time")]
+    [InlineData("install-after-launch window")]
+    public void TheDocStatesTheIosLinkRiskAndTheInstallWindow(string needle)
+    {
+        Assert.Contains(needle, Doc().Replace("**", ""));
+    }
+
+    [Fact]
+    public void TheDocNoLongerClaimsTheMaskPolicyKeysOnThePlanAlone()
+    {
+        Assert.DoesNotContain("only adds them when the gate reports Active", Doc().Replace("**", ""));
+    }
 }

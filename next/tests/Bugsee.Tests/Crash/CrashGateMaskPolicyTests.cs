@@ -62,7 +62,7 @@ public class CrashGateMaskPolicyTests
     [Fact]
     public void AnExplicitMaskPassesThroughUnchangedAndDrivesTheGate()
     {
-        var r = CrashGateHook.Resolve(Inputs(arch: Architecture.X64), Full, false);
+        var r = CrashGateHook.Resolve(Inputs(arch: Architecture.X64), Full, false, Covered());
         Assert.Equal(Full, r.EffectiveMask);
         Assert.True(r.Plan.Active);
         Assert.Equal(CrashSignals.Segv | CrashSignals.Bus | CrashSignals.Fpe, r.Plan.GatedSignals);
@@ -71,7 +71,7 @@ public class CrashGateMaskPolicyTests
     [Fact]
     public void ASdkSentinelMaskIsPassedThroughAndGatesNothing()
     {
-        var r = CrashGateHook.Resolve(Inputs(), CrashSignals.Default, true);
+        var r = CrashGateHook.Resolve(Inputs(), CrashSignals.Default, true, Covered());
         Assert.Equal(CrashSignals.Default, r.EffectiveMask);
         Assert.False(r.Plan.Active);
         Assert.Equal(CrashGateReason.NoGatedSignals, r.Plan.Reason);
@@ -80,7 +80,7 @@ public class CrashGateMaskPolicyTests
     [Fact]
     public void WithoutAnExplicitMaskAndWithoutDeviceEvidenceTheMaskStaysTheOldDefaultAndTheGateHasNothingToDo()
     {
-        var r = CrashGateHook.Resolve(Inputs(arch: Architecture.X64), null, false);
+        var r = CrashGateHook.Resolve(Inputs(arch: Architecture.X64), null, false, Covered());
         Assert.Equal(Base, r.EffectiveMask);
         Assert.False(r.Plan.Active);
         Assert.Equal(CrashGateReason.NoGatedSignals, r.Plan.Reason);
@@ -89,7 +89,7 @@ public class CrashGateMaskPolicyTests
     [Fact]
     public void WithoutAnExplicitMaskButWithEvidenceAnActiveGateGetsTheFullMask()
     {
-        var r = CrashGateHook.Resolve(Inputs(arch: Architecture.X64), null, true);
+        var r = CrashGateHook.Resolve(Inputs(arch: Architecture.X64), null, true, Covered());
         Assert.Equal(Full, r.EffectiveMask);
         Assert.True(r.Plan.Active);
     }
@@ -97,7 +97,7 @@ public class CrashGateMaskPolicyTests
     [Fact]
     public void AnInactiveStrategyKeepsTheOldDefaultEvenWithEvidence()
     {
-        var r = CrashGateHook.Resolve(Inputs(strategy: CrashGateStrategy.Default, arch: Architecture.X64), null, true);
+        var r = CrashGateHook.Resolve(Inputs(strategy: CrashGateStrategy.Default, arch: Architecture.X64), null, true, Covered());
         Assert.Equal(Base, r.EffectiveMask);
         Assert.False(r.Plan.Active);
         Assert.Equal(CrashGateReason.StrategyDefault, r.Plan.Reason);
@@ -106,9 +106,56 @@ public class CrashGateMaskPolicyTests
     [Fact]
     public void AnUnsupportedApiLevelKeepsTheOldDefaultEvenWithEvidence()
     {
-        var r = CrashGateHook.Resolve(Inputs(api: 24, arch: Architecture.X64), null, true);
+        var r = CrashGateHook.Resolve(Inputs(api: 24, arch: Architecture.X64), null, true, Covered());
         Assert.Equal(Base, r.EffectiveMask);
         Assert.Equal(CrashGateReason.ApiLevelTooLow, r.Plan.Reason);
+    }
+
+    private static FakeCrashGateNative Covered() => new() { SnapshotResult = (int)(CrashSignals.Segv | CrashSignals.Bus | CrashSignals.Fpe) };
+
+    [Fact]
+    public void ASnapshotThatCoversTheGatedSignalsWidensTheMaskAndHandsTheSameControllerToTheLaunch()
+    {
+        var native = Covered();
+        var r = CrashGateHook.Resolve(Inputs(arch: Architecture.X64), null, true, native);
+        Assert.Equal(Full, r.EffectiveMask);
+        Assert.True(r.Plan.Active);
+        Assert.Equal(new[] { "snapshot" }, native.Calls);
+        Assert.NotNull(r.Controller);
+        Assert.False(r.Controller!.BeforeLaunch(), "the snapshot is taken once, by Resolve");
+        Assert.Equal(new[] { "snapshot" }, native.Calls);
+        Assert.True(r.Controller.AfterLaunch());
+        Assert.Equal(new[] { "snapshot", "install" }, native.Calls);
+    }
+
+    [Fact]
+    public void ANativeUnavailableSnapshotKeepsTheOldMaskEvenWithEvidence()
+    {
+        var native = new FakeCrashGateNative { Throw = new DllNotFoundException() };
+        var r = CrashGateHook.Resolve(Inputs(arch: Architecture.X64), null, true, native);
+        Assert.Equal(Base, r.EffectiveMask);
+        Assert.Equal(CrashGateOutcome.NativeUnavailable, r.Controller!.Outcome);
+        Assert.False(r.Controller.AfterLaunch());
+        Assert.DoesNotContain("install", native.Calls);
+    }
+
+    [Fact]
+    public void ANothingToGateSnapshotKeepsTheOldMaskEvenWithEvidence()
+    {
+        var native = new FakeCrashGateNative { SnapshotResult = 0 };
+        var r = CrashGateHook.Resolve(Inputs(arch: Architecture.Arm64), null, true, native);
+        Assert.Equal(Base | CrashSignals.Fpe, r.EffectiveMask);
+        Assert.Equal(CrashGateOutcome.NothingToGate, r.Controller!.Outcome);
+        Assert.DoesNotContain("install", native.Calls);
+    }
+
+    [Fact]
+    public void WithoutEvidenceOrAnActivePlanTheNativeLibraryIsNotTouchedWhileResolving()
+    {
+        var native = Covered();
+        CrashGateHook.Resolve(Inputs(arch: Architecture.X64), null, false, native);
+        CrashGateHook.Resolve(Inputs(strategy: CrashGateStrategy.Default, arch: Architecture.X64), null, true, native);
+        Assert.Empty(native.Calls);
     }
 
     [Fact]
