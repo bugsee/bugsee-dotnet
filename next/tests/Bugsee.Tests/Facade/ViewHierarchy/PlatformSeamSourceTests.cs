@@ -57,6 +57,15 @@ public class PlatformSeamSourceTests
     }
 
     [Fact]
+    public void TheAndroidFeedbackHelperIsReadAsTheStaticPropertyTheBindingGenerates()
+    {
+        // the generated binding exposes isAvailable()Z as a static property; calling it like a method is CS1955 on net8.0-android only
+        var code = Strip(Read("src/Bugsee.Feedback/Platforms/Android/AndroidFeedbackNative.cs"));
+        Assert.DoesNotContain("FeedbackAccess.IsAvailable(", code);
+        Assert.Contains("FeedbackAccess.IsAvailable", code);
+    }
+
+    [Fact]
     public void EveryPlatformFacadeFileIsThin()
     {
         // thin = conversions only: no loops over user data and no more than a few hundred lines
