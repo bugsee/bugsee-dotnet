@@ -9,10 +9,10 @@ P2 changed files it does not own; each is listed here as an out-of-scope edit fo
 | `src/Bugsee/Internal/Adapters/iOS/IosAdapterCore.cs` | new `DeleteCollectedData` forward (0e990db, 6b57818) |
 | `src/Bugsee/Platforms/iOS/IosPlatformHost.cs` | new `Current` property; `EnsureStarted` restructured (8142b49) |
 | `src/Bugsee/Platforms/Android/AndroidPlatformHost.cs` | comments only (8142b49) |
-| `src/Bugsee/Platforms/Android/AndroidWrapperNative.cs` | comments only (8142b49) |
+| `src/Bugsee/Platforms/Android/AndroidWrapperNative.cs` | BEHAVIOUR CHANGE: `NotifyWrapperReady()` no longer throws `NotSupportedException`, it calls the real `DotNetWrapper.NotifyWrapperReady()`, the native half of the hold pairing (36740ab); also comments (8142b49) |
+| `src/Bugsee/Internal/Adapters/Android/AndroidAdapterCore.cs` | doc comment only: the stale "hold is currently OFF in the bindings manifest" sentence corrected, the manifest is ON and the seam exists (8e2fed1) |
 | `tests/Bugsee.Tests/Adapters/iOS/IosFakes.cs` | fake extended for the new forward (0e990db) |
 | `tests/Bugsee.Tests/Adapters/iOS/IosLifecycleAndChannelTests.cs` | tests for the delete forward (0e990db) |
-| `tests/Bugsee.Tests/Adapters/iOS/IosLaunchAndPinsTests.cs` | wrapper-exchange guard now allows `GetLaunchOptions` / `GetHostLaunchOptions` in `IosLifecycleNative.cs` only (8142b49) |
 
 Decision on P1's edit of `src/Bugsee/Platforms/iOS/BindingChannelNative.cs` (P1 request row 0): P2 ACCEPTS it, together with the binding retype (`IBGSBreadcrumb`, `NSObject` cast for `SetValueForKey`). It is required to compile against the retyped bindings and fixes a real runtime bug in the old class typing. G0 is informed as file owner and may object, but P2 does not revert it.
 

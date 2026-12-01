@@ -255,8 +255,7 @@ public class IosLaunchAndPinsTests
             var text = File.ReadAllText(file);
             foreach (Match m in Regex.Matches(text, @"BugseeNative\.(\w+)"))
             {
-                var name = m.Groups[1].Value;
-                Assert.True(name == "GetExchangeFactory", Path.GetFileName(file) + " calls BugseeNative." + name);
+                Assert.True(m.Groups[1].Value == "GetExchangeFactory", Path.GetFileName(file) + " calls BugseeNative." + m.Groups[1].Value);
             }
         }
     }

@@ -226,7 +226,7 @@ iOS passes the option map and the crash mask unconverted to the glue (`IosLaunch
 
 ## Ownership of shared files and P1's open request
 
-P2 edited shared adapter and host files beyond the delegated manifest hold line (`IosAdapterCore`, `IosPlatformHost.Current` and `EnsureStarted`, comments in the two Android host files, three iOS test files); they are not P2-owned and are listed per file in `p2-lifecycle-requests.md` for their owner to accept. P2 also accepts P1's `BindingChannelNative.cs` edit (see the same file for the decision).
+P2 edited shared adapter and host files beyond the delegated manifest hold line (`IosAdapterCore`, `IosPlatformHost.Current` and `EnsureStarted`, a comment in `AndroidPlatformHost.cs`, the real `DotNetWrapper.NotifyWrapperReady()` call in `AndroidWrapperNative.cs`, a doc comment in `AndroidAdapterCore.cs`, two iOS test files); they are not P2-owned and are listed per file in `p2-lifecycle-requests.md` for their owner to accept. P2 also accepts P1's `BindingChannelNative.cs` edit (see the same file for the decision).
 
 ## Not verified (nothing below was run on a device, an emulator or a simulator)
 
