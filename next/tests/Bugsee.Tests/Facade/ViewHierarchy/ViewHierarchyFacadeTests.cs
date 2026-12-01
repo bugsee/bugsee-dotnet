@@ -74,6 +74,22 @@ public class ViewHierarchyFacadeTests
     }
 
     [Fact]
+    public void TheWalkBudgetIsMeasuredOnTheRuntimesClockSoAnOverloadedMachineCannotTruncateATest()
+    {
+        // The 40 ms walk budget is real behaviour. Without an injected clock the facade tests raced the wall clock
+        // (a cold JIT under parallel load can pass 40 ms and drop the child). The runtime must hand its clock to the hub.
+        var fake = new FakeNativeViewHierarchy();
+        var slow = new FakeClock { StepMs = 1000 }; // every read costs a second: far over budget
+        using (FacadeRuntime.Override(new FacadeRuntime(new FakeNativeCore(NativePlatform.Ios)).UseViewHierarchy(fake, slow)))
+        {
+            Bugsee.SetViewHierarchyProvider(new FakeProvider(WalkHarness.Window(new FakeNode("Login"))));
+            var replies = new List<string?>();
+            fake.CurrentSource!.Capture(replies.Add);
+            Assert.DoesNotContain("\"class_name\":\"Login\"", Assert.Single(replies));
+        }
+    }
+
+    [Fact]
     public void ReplacingTheProviderAnswersFromTheNewOneAndNullRemovesTheSource()
     {
         var fake = new FakeNativeViewHierarchy();

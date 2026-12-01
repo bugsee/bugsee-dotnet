@@ -22,8 +22,8 @@ namespace BugseePlugin.Internal.Facade.Core
 
         partial void CreateViewHierarchyNative(ref INativeViewHierarchy? native);
 
-        /// <summary>Test seam: uses <paramref name="fake"/> as the view-hierarchy seam.</summary>
-        internal FacadeRuntime UseViewHierarchy(INativeViewHierarchy fake)
+        /// <summary>Test seam: uses <paramref name="fake"/> as the view-hierarchy seam, with <paramref name="clock"/> as the walk clock.</summary>
+        internal FacadeRuntime UseViewHierarchy(INativeViewHierarchy fake, IWalkClock? clock = null)
         {
             _viewHierarchy = fake;
             _viewHierarchyHub = null;
