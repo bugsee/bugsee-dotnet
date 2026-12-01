@@ -12,7 +12,7 @@ public class FacadeAssertionTests
 {
     internal static List<AppEvent> GoodEvents() => new()
     {
-        Ev("start", "null"),
+        Ev("start", "null"), Ev("status-before", "\"NotLaunched\""),
         Ev("status-changed", "\"NotLaunched>Launching\""), Ev("lifecycle", "\"Launching\""),
         Ev("status-changed", "\"Launching>Launched\""), Ev("lifecycle", "\"Launched\""),
         Ev("blackout", "{\"during\":true,\"after\":false}"), Ev("lifecycle", "\"BlackoutStarted\""), Ev("lifecycle", "\"BlackoutEnded\""),
@@ -55,8 +55,15 @@ public class FacadeAssertionTests
     [Fact] public void Launched_before_Launching_fails()
     {
         var e = GoodEvents();
-        (e[2], e[4]) = (e[4], e[2]);
+        (e[3], e[5]) = (e[5], e[3]);
         OnlyFails(Run(e), "lifecycle.launch-order");
+    }
+
+    [Fact] public void Status_before_launch_not_NotLaunched_fails()
+    {
+        var e = GoodEvents();
+        e[1] = Ev("status-before", "\"Stopped\"");
+        OnlyFails(Run(e), "status.before-launch");
     }
 
     [Fact] public void Missing_status_transition_fails() => OnlyFails(Run(Without("status-changed", 1)), "status.transitions");
@@ -64,28 +71,28 @@ public class FacadeAssertionTests
     [Fact] public void Upload_events_out_of_order_fails()
     {
         var e = GoodEvents();
-        (e[9], e[10]) = (e[10], e[9]);
+        (e[10], e[11]) = (e[11], e[10]);
         OnlyFails(Run(e), "lifecycle.upload-order");
     }
 
     [Fact] public void Missing_future_retry_fails()
     {
         var e = GoodEvents();
-        e.RemoveAt(12);
+        e.RemoveAt(13);
         OnlyFails(Run(e), "lifecycle.upload-order");
     }
 
     [Fact] public void Oversized_attachment_accepted_fails()
     {
         var e = GoodEvents();
-        e[8] = Ev("attach-results", "[true,true,true,true,true,true,false]");
+        e[9] = Ev("attach-results", "[true,true,true,true,true,true,false]");
         OnlyFails(Run(e), "attachments.limits");
     }
 
     [Fact] public void Sixth_attachment_accepted_fails()
     {
         var e = GoodEvents();
-        e[8] = Ev("attach-results", "[true,false,true,true,true,true,true]");
+        e[9] = Ev("attach-results", "[true,false,true,true,true,true,true]");
         OnlyFails(Run(e), "attachments.limits");
     }
 
@@ -104,7 +111,7 @@ public class FacadeAssertionTests
     [Fact] public void Blackout_flag_wrong_fails()
     {
         var e = GoodEvents();
-        e[5] = Ev("blackout", "{\"during\":false,\"after\":false}");
+        e[6] = Ev("blackout", "{\"during\":false,\"after\":false}");
         OnlyFails(Run(e), "blackout.state");
     }
 
