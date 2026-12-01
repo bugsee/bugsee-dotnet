@@ -59,16 +59,20 @@ let package = Package(
     ])
 SWIFT
 
-# The add-on has a public class named like its module (BugseeFeedback.BugseeFeedback). Xcode 26.x (Swift 6.3) then emits a
-# .swiftinterface with "BugseeFeedback.BugseeFeedbackMessageType", which resolves to the class, and its own verification
-# fails ("failed to verify module interface"). We only consume the Objective-C header and the binary, so the verification
-# of the textual interface is switched off; the vendor sources stay unmodified.
+# The add-on has a public class named like its module (BugseeFeedback.BugseeFeedback). Xcode 26.x (Swift 6.3) then emits
+# .swiftinterface files with "BugseeFeedback.BugseeFeedbackMessageType", which resolves to the class, and the SwiftVerifyEmittedModuleInterface
+# tasks fail ("failed to verify module interface"). We only consume the Objective-C header and the binary, so the verification is
+# removed with the swiftc driver flag -no-verify-emitted-module-interface (the Xcode setting SWIFT_VERIFY_EMITTED_MODULE_INTERFACE=NO
+# does not remove those tasks in a package build, and the flag wrapped in -Xfrontend is ignored). Library evolution stays on and the
+# interfaces are still emitted; the vendor sources stay unmodified.
+echo "xcode: $(xcodebuild -version | tr '\n' ' ')| $(xcrun swift --version 2>&1 | head -1)" >&2
 build_slice() {
   local sdk="$1"
   ( cd "$pkg" && xcodebuild -scheme "$framework" -destination "generic/platform=$2" -derivedDataPath "$work/dd-$sdk" \
-      -configuration Release BUILD_LIBRARY_FOR_DISTRIBUTION=YES SWIFT_VERIFY_EMITTED_MODULE_INTERFACE=NO SKIP_INSTALL=NO build >"$work/build-$sdk.log" 2>&1 ) \
+      -configuration Release BUILD_LIBRARY_FOR_DISTRIBUTION=YES SKIP_INSTALL=NO OTHER_SWIFT_FLAGS=-no-verify-emitted-module-interface build >"$work/build-$sdk.log" 2>&1 ) \
     || { tail -40 "$work/build-$sdk.log" >&2; echo "build failed for $sdk" >&2; exit 1; }
   local fw="$work/dd-$sdk/Build/Products/Release-$sdk/PackageFrameworks/$framework.framework"
+  echo "$sdk: SwiftVerifyEmittedModuleInterface tasks: $(grep -c '^[[:space:]]*SwiftVerifyEmittedModuleInterface' "$work/build-$sdk.log" || true); emitted interfaces: $(find "$work/dd-$sdk" -name '*.swiftinterface' | wc -l | tr -d ' ')" >&2
   [ -d "$fw" ] || { echo "no framework produced for $sdk" >&2; exit 1; }
   # The privacy manifest of the add-on (what it collects) must ship inside the framework: SPM leaves it in a resource bundle.
   cp "$src/Sources/BugseeFeedback/PrivacyInfo.xcprivacy" "$fw/PrivacyInfo.xcprivacy"
