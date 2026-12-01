@@ -24,14 +24,6 @@ public class MainPage : ContentPage
     {
         var secure = new Entry { Placeholder = "secure entry", Text = "SECRET-TEXT-123", IsPassword = false, AutomationId = "secure-entry", BackgroundColor = Color.FromArgb("#FF00FF") };
         BugseeSecure.SetIsSecure(secure, true);
-#if IOS
-        // BugseeSecure.IsSecure only marks the managed tree (K3 BugseeSecureView is deferred): the native pixel mask needs the bound native call.
-        secure.HandlerChanged += (s, _) =>
-        {
-            if (((Entry)s!).Handler?.PlatformView is UIKit.UIView v)
-                System.Diagnostics.Debug.WriteLine("AddSecureView returned " + BugseePlugin.Platforms.BugseeSecureViews.AddSecureView(v));
-        };
-#endif
         var stack = new VerticalStackLayout { Padding = 16, Spacing = 8 };
         stack.Add(_status);
         stack.Add(secure);

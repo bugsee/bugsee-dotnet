@@ -5,13 +5,13 @@ namespace BugseePlugin.Maui
 {
     /// <summary>
     /// Marks an element as holding secret content. The view-hierarchy walk reports a marked element alone: with no identifiers
-    /// and nothing below it. XAML: <c>bugsee:BugseeSecure.IsSecure="True"</c>.
+    /// and nothing below it, and (iOS and Android) its native view is registered with the SDK's secure-view call so its pixels are blacked out in screenshots and video. XAML: <c>bugsee:BugseeSecure.IsSecure="True"</c>.
     /// </summary>
     public static class BugseeSecure
     {
         /// <summary>The attached property behind <see cref="GetIsSecure"/> and <see cref="SetIsSecure"/>. Default false.</summary>
         public static readonly BindableProperty IsSecureProperty =
-            BindableProperty.CreateAttached("IsSecure", typeof(bool), typeof(BugseeSecure), false);
+            BindableProperty.CreateAttached("IsSecure", typeof(bool), typeof(BugseeSecure), false, propertyChanged: BugseePlugin.Internal.Maui.SecureViewBinding.OnMarkChanged);
 
         /// <summary>Whether the element is marked secure.</summary>
         /// <param name="element">The element.</param>
