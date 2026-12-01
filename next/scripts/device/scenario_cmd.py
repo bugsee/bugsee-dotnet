@@ -21,10 +21,10 @@ def _validate(extras):
     return extras
 
 
-def am_start_args(package, extras):
-    """adb args after '-s SERIAL' for: am start of the launcher activity with string extras."""
+def am_start_args(component, extras):
+    """adb args after '-s SERIAL' for: am start of the launcher activity (package/.Activity component) with string extras."""
     _validate(extras)
-    a = ["shell", "am", "start", "-W", "-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER", "-p", package]
+    a = ["shell", "am", "start", "-W", "-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER", "-n", component]
     for k, v in extras.items():
         a += ["--es", k, v]
     return a
