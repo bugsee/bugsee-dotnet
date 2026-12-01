@@ -30,6 +30,9 @@ internal sealed class FakeNativeCapture : INativeCapture
     public bool ThrowOnSet { get; set; }
 
     /// <summary>Whether the SDK runs its log filter on a line the app wrote with Bugsee.Log (true: iOS unverified; false: Android, measured).</summary>
+    /// <summary>Whether the SDK also records, natively, what an HttpClient call sends (Android: AndroidMessageHandler goes through URLConnection, measured).</summary>
+    public bool NativeCapturesHttpClientTraffic { get; set; }
+
     public bool NativeFiltersExplicitLog { get; set; } = true;
 
     public int MaxBytes { get; set; } = 64;
