@@ -48,8 +48,12 @@ namespace BugseePlugin.Platforms.Droid
 
         public void SetNetworkEventFilter(ManagedFilter<NetworkEventRecord>? filter)
         {
+            // Measured: a native network filter replaces the SDK's built-in redaction, so the default sanitizer runs first (as on iOS).
             _network = filter == null ? null : new AndroidEventFilter((entry, callback) =>
-                NativeNetworkGlue.Run(new AndroidNetworkEntry(entry), filter, null, () => callback.Run(entry), () => { }));
+            {
+                var wrapped = new AndroidNetworkEntry(entry);
+                NativeNetworkGlue.Run(wrapped, filter, wrapped.SanitizeWithDefault, () => callback.Run(entry), () => { });
+            });
             NativeBugsee.SetNetworkEventFilter(_network);
         }
 
