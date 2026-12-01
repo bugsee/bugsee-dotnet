@@ -123,16 +123,20 @@ Not done: older AVDs Pixel_3a, Pixel_XL, Nexus_5X, limiter (16 KB) images; video
 
 ## Task P4 capture defects: fix pass (2026-12-01)
 
-Evidence (scratch): `/Volumes/External2TB/tmp-claude/claude-501/-Volumes-External2TB-Projects-Bugsee-cross-dotnet/419ebe10-23ce-48f0-a598-cb595477306f/scratchpad/scripts-v-fix-a/` : `r1/facade` (before the redaction fix), `r2/facade` (final build), `vh-1`..`vh-3`, `build-android.log`. Device: a fresh Pixel_3a AVD (API 28, arm64) on emulator-5570, booted with `emulator_boot.py` and shut down afterwards; every adb call went through the guard; the physical phone was not touched. Strict TDD: each fix has a `red:` and a `green:` commit.
+Durable evidence is in the repo, `docs/facade/evidence/p4-fix-a/` (assertion lines with their detail strings for `r1`, `r2` and the final re-run, and the `vh` walk times). The raw run directories
+(scratch, may be cleared): `.../scratchpad/scripts-v-fix-a/` (`r1/facade` before the redaction fix, `r2/facade` after, `vh-1`..`vh-3`) and `.../scratchpad/scripts-v-fix-a-2/` (final re-run, below). Device: a fresh Pixel_3a AVD (API 28, arm64) on emulator-5570 for r1/r2 and emulator-5572 for the re-run, each booted with `emulator_boot.py` and shut down afterwards; every adb call went through the guard; the physical phone was not touched. Strict TDD: each fix has a `red:` and a `green:` commit.
 
-VERIFIED on the emulator (scenario `facade`, `FacadeAssertions` over the uploaded bundle, `r2/facade`):
+Build provenance: the `build-android.log` kept from the r1/r2 session is from 09:19, BEFORE the sanitizer commits (09:22-09:23), so it is NOT the build that produced the APK used for r2 and no claim is made that any retained log is that build. The APK for r2 was built from a tree between `c752b42` and `b741fb5` (r2 ran 09:23; its build log was not kept).
+The final re-run below used a fresh `--no-incremental` build of the net8.0-android sample (0 warnings, 0 errors, APK 09:34:01) at the commit named in `evidence/p4-fix-a/README.md`.
+
+VERIFIED on the emulator (scenario `facade`, `FacadeAssertions` over the uploaded bundle, `r2/facade`; assertion lines in `evidence/p4-fix-a/r2-assertions.txt`):
 - `logs.filter-redacts-api` PASS (`leaked=0`): `Bugsee.Log` lines now pass the app's `SetLogFilter` filter (wrapper-side, because the Android SDK does not filter them).
 - `logs.trace-once` PASS (`count=1`), `logs.kept-once`, `logs.console-once` PASS.
 - `network.dead-port-once` PASS (`before events=1 mechanisms=dotnet`): the `URLConnection` copy is dropped.
 - `network.harness-not-captured` PASS (new): the sample's evidence posts to the mock no longer appear (sample-level network filter; documented in `capture.md`).
 - `network.authorization-redacted` PASS (`unredacted Authorization headers=0`).
 
-FOUND and fixed during this pass (not in the earlier list): with the sample's network filter installed the first device run FAILED `network.authorization-redacted` (`unredacted Authorization headers=1`, `r1/facade`). On Android a native network filter replaces the SDK's built-in redaction.
+FOUND and fixed during this pass (not in the earlier list): with the sample's network filter installed the first device run FAILED `network.authorization-redacted` (`unredacted Authorization headers=1`, `r1/facade`, `evidence/p4-fix-a/r1-assertions.txt`). On Android a native network filter replaces the SDK's built-in redaction.
 This was latent for every app that calls `SetNetworkEventFilter`, and the dedupe filter would have removed redaction for every `HttpClient` user. The default sanitizer is now bound and called first in every Android network filter (re-run: PASS).
 
 Still FAILING on the same run, not in this module: `status.before-launch` (`Stopped`) and `status.transitions` (`Stopped>Launching`), the P2 defect 5 above, unchanged.
@@ -144,5 +148,14 @@ NOT VERIFIED:
 - Pixel_7_Pro / Pixel_4 re-runs (emulators in use by other sessions).
 
 Android first managed view-hierarchy tree "truncated after cold start": investigated, NOT changed. The walk budget is 40 ms (`ViewTreeLimits.TimeBudgetMs`); the earlier truncated tree had `walk_ms` 41.2 (just over budget, the first walk pays JIT cost), the second 5.6.
-Three fresh cold starts of scenario `vh` on API 28 (`vh-1`..`vh-3`): first walk 17.8, 16.6, 12.7 ms, second walk 1.4, 1.3, 1.5 ms, none truncated. So the first walk is 10x the warm one and the budget has 2 to 3x headroom on this emulator; a loaded host or a slow phone can still truncate the first capture.
+Three fresh cold starts of scenario `vh` on API 28 (`vh-1`..`vh-3`, `evidence/p4-fix-a/vh-walk-ms.txt`): first walk 17.8, 16.6, 12.7 ms, second walk 1.4, 1.3, 1.5 ms, none truncated. So the first walk is 10x the warm one and the budget has 2 to 3x headroom on this emulator; a loaded host or a slow phone can still truncate the first capture.
 A one-off larger first-walk budget would block the UI thread longer once and is a behaviour decision for the owner (P6), not a cheap safe fix; left as is, truncation is marked (`truncated: true`) in the tree.
+
+### Review fixes after the P4 pass (2026-12-01)
+
+Code changes (red and green commits): the HttpClient echo key is now canonical (scheme, host, port, escaped path) on both sides, so escapes, userinfo and the default sanitizer's query redaction no longer defeat it; the credit expiry and the Before-only stage check are test-pinned (mutation-checked: deleting the expiry loop fails 1 test, deleting the stage check fails 3);
+the Trace echo drop is gated on `INativeCapture.NativeEchoesTraceToProcessLog` (Android only) and skipped for tagged lines.
+
+Device re-run on the final code: Pixel_3a API 28, emulator-5572, scenario `facade`, `evidence/p4-fix-a/rerun-final-assertions.txt`. VERIFIED PASS: `logs.trace-once count=1`, `logs.filter-redacts-api leaked=0`, `network.dead-port-once before events=1 mechanisms=dotnet`, `network.harness-not-captured`, `network.authorization-redacted`, lifecycle, attachments.
+Still FAIL: `status.before-launch` and `status.transitions` (P2 defect 5, unchanged, not in this module).
+NOT VERIFIED on a device: an HttpClient URL with percent-escapes, userinfo or a secret query parameter (unit tests only; the sample's scenario only calls the plain dead-port URL); `Trace.WriteLine(message, category)` and `TraceEvent` (documented limitation, unit-tested that no credit is left); iOS for all three fixes (the trace gate keeps iOS unchanged: no native log filter is installed for trace lines).
