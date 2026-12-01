@@ -1,16 +1,29 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
-    SHELL of the MAUI sample app (owner: P6, used by the verification gate V). It is NOT part of the default solution
-    build: a real MAUI app needs the maui-android and maui-ios workloads (and a .NET SDK that ships them), which the
-    default CI runner does not install. The solution lists it with its Build step disabled; build it explicitly:
-      dotnet build samples/Bugsee.Sample.Maui
-    P6 turns this into the app (UseMaui, OutputType Exe) when the workloads are available. Until then it is a plain
-    library that references the facade, so it restores and compiles on the .NET 8 workloads already installed.
+    The verification sample: a real minimal MAUI app (net8.0-android;net8.0-ios) that references the facade and runs one scenario chosen by launch
+    arguments (iOS) or intent extras (Android). See docs/facade/verification.md for the exact build and run commands.
+
+    It is NOT part of the default solution build (the solution lists it without a Build step): it needs the maui-android and maui-ios workloads, which the
+    default CI runner (android + ios workloads only) does not install. Build it explicitly: source scripts/env.sh; dotnet build samples/Bugsee.Sample.Maui -f net8.0-android
   -->
   <PropertyGroup>
     <TargetFrameworks>net8.0-android;net8.0-ios</TargetFrameworks>
+    <OutputType>Exe</OutputType>
+    <UseMaui>true</UseMaui>
+    <SingleProject>true</SingleProject>
     <RootNamespace>SampleApp</RootNamespace>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <ApplicationTitle>Bugsee Sample</ApplicationTitle>
+    <ApplicationId>com.bugsee.sample.maui</ApplicationId>
+    <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+    <ApplicationVersion>1</ApplicationVersion>
     <IsPackable>false</IsPackable>
+    <EnableDefaultCompileItems>true</EnableDefaultCompileItems>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <AndroidGenerateResourceDesigner>true</AndroidGenerateResourceDesigner>
+    <AndroidPackageFormat>apk</AndroidPackageFormat>
+    <AndroidUseAapt2>true</AndroidUseAapt2>
   </PropertyGroup>
   <PropertyGroup Condition="$(TargetFramework.EndsWith('-android'))">
     <SupportedOSPlatformVersion>$(BugseeAndroidMinSdkVersion).0</SupportedOSPlatformVersion>
@@ -18,6 +31,9 @@
   <PropertyGroup Condition="$(TargetFramework.EndsWith('-ios'))">
     <SupportedOSPlatformVersion>$(BugseeIosDeploymentTarget)</SupportedOSPlatformVersion>
   </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Maui.Controls" Version="8.0.100" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Bugsee\Bugsee.csproj" />
     <ProjectReference Include="..\..\src\Bugsee.Maui\Bugsee.Maui.csproj" />

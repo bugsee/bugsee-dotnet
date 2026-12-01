@@ -1,0 +1,53 @@
+using System;
+using System.Collections.Generic;
+
+namespace SampleApp;
+
+/// <summary>What the harness asked for: parsed from iOS launch arguments (--scenario smoke --endpoint http://127.0.0.1:8196) or Android intent extras.</summary>
+public sealed class LaunchConfig
+{
+    /// <summary>The all-zero placeholder token: the sample never holds a real one.</summary>
+    public const string PlaceholderToken = "00000000-0000-0000-0000-000000000000";
+
+    public string? Scenario { get; private set; }
+    public string Endpoint { get; private set; } = "http://127.0.0.1:8196";
+    public string Nonce { get; private set; } = Guid.NewGuid().ToString("N").Substring(0, 12);
+    public string Signal { get; private set; } = "segv";
+    public string CrashSignals { get; private set; } = "all";
+
+    public static LaunchConfig Current { get; set; } = new LaunchConfig();
+
+    public static LaunchConfig FromPairs(IEnumerable<KeyValuePair<string, string?>> pairs)
+    {
+        var c = new LaunchConfig();
+        foreach (var kv in pairs)
+        {
+            if (string.IsNullOrEmpty(kv.Value))
+            {
+                continue;
+            }
+            switch (kv.Key.TrimStart('-'))
+            {
+                case "scenario": c.Scenario = kv.Value; break;
+                case "endpoint": c.Endpoint = kv.Value!; break;
+                case "nonce": c.Nonce = kv.Value!; break;
+                case "signal": c.Signal = kv.Value!; break;
+                case "crash-signals": c.CrashSignals = kv.Value!; break;
+            }
+        }
+        return c;
+    }
+
+    public static LaunchConfig FromArgs(string[] args)
+    {
+        var pairs = new List<KeyValuePair<string, string?>>();
+        for (var i = 0; i < args.Length - 1; i++)
+        {
+            if (args[i].StartsWith("--", StringComparison.Ordinal))
+            {
+                pairs.Add(new KeyValuePair<string, string?>(args[i], args[i + 1]));
+            }
+        }
+        return FromPairs(pairs);
+    }
+}
