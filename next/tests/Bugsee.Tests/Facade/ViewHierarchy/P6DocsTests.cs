@@ -251,4 +251,36 @@ public class P6DocsTests
         var row = doc.Split('\n').First(l => l.StartsWith("| `IFeedbackExtension`"));
         Assert.Contains("`FeedbackAccess.IsAvailable`", row.Split('|')[2]);
     }
+
+    [Theory]
+    [InlineData("p6-ui.md")]
+    [InlineData("p6-ui-requests.md")]
+    public void EveryCommitHashCitedIsAnAncestorOfHead(string file)
+    {
+        var hashes = System.Text.RegularExpressions.Regex.Matches(Doc(file), @"(?<![0-9A-Za-z.])(?=[0-9a-f]*[0-9])(?=[0-9a-f]*[a-f])[0-9a-f]{7}(?![0-9A-Za-z])")
+            .Select(m => m.Value).Distinct().ToList();
+        Assert.NotEmpty(hashes);
+        var bad = hashes.Where(h => !IsAncestorOfHead(h)).ToList();
+        Assert.True(bad.Count == 0, "not ancestors of HEAD: " + string.Join(", ", bad));
+    }
+
+    private static bool IsAncestorOfHead(string hash)
+    {
+        var psi = new System.Diagnostics.ProcessStartInfo("git", $"merge-base --is-ancestor {hash} HEAD")
+        {
+            WorkingDirectory = RepoPaths.NextRoot, RedirectStandardError = true, RedirectStandardOutput = true,
+        };
+        using var p = System.Diagnostics.Process.Start(psi)!;
+        p.StandardOutput.ReadToEnd(); p.StandardError.ReadToEnd();
+        p.WaitForExit();
+        return p.ExitCode == 0;
+    }
+
+    [Fact]
+    public void NoForeignCommitNoteRemains()
+    {
+        var doc = Doc("p6-ui.md");
+        Assert.DoesNotContain("LogException", doc);
+        Assert.DoesNotContain("19c74da", doc);
+    }
 }
