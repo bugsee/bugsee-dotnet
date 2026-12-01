@@ -1,0 +1,40 @@
+using System;
+using BugseePlugin.Internal.Channel;
+
+namespace BugseePlugin.Internal.Facade.Capture
+{
+    /// <summary>
+    /// The native log filter as the SDK calls it: the line, whether the line is PROTECTED (a line the app wrote through
+    /// the SDK's own log call, which an echo drop must never remove, workbook 5.5.3) and the decision callback.
+    /// <paramref name="fromWrapper"/> is true when the line is one the wrapper itself submitted through the channel (the SDK
+    /// runs its filter on those too); such a line is never an echo of the process output and is exempt from the echo drop.
+    /// <paramref name="decide"/> with null drops the line. The adapter calls it exactly as the SDK asks and never blocks.
+    /// </summary>
+    internal delegate void NativeLogFilter(LogEvent line, bool isProtected, bool fromWrapper, Action<LogEvent?> decide);
+
+    /// <summary>
+    /// SEAM of the capture area (docs/facade/design-rules.md, "Seams"; phase (b) members are listed in docs/facade/capture.md).
+    /// What the capture logic needs from the native side, in managed types. Calls are direct and synchronous (design rule 6),
+    /// never posted; the filter setters take effect before they return (workbook 5.6.1).
+    /// </summary>
+    internal interface INativeCapture
+    {
+        /// <summary>
+        /// The process-wide holder of the wrapper channel (the one the platform host feeds from <c>setWrapper</c> and from
+        /// lifecycle events), or null when there is no native SDK (plain net8.0).
+        /// </summary>
+        ChannelHolder? Channel { get; }
+
+        /// <summary>The capture limit for one network body, in bytes (the launch option <c>MaxNetworkBodySize</c>).</summary>
+        int MaxNetworkBodyBytes { get; }
+
+        /// <summary>Installs the filter the SDK runs for every log line it records, or removes it (null). Android <c>setLogEventFilter</c>, iOS <c>+setLogEventFilter:</c>.</summary>
+        void SetLogFilter(NativeLogFilter? filter);
+
+        /// <summary>Installs or removes the network event filter. iOS: the installed block must still call <c>defaultNetworkSanitizer</c> (iOS sync report 2.4).</summary>
+        void SetNetworkEventFilter(ManagedFilter<NetworkEventRecord>? filter);
+
+        /// <summary>Installs or removes the breadcrumb filter. Android <c>setBreadcrumbFilter</c>, iOS <c>+setBreadcrumbFilter:</c>.</summary>
+        void SetBreadcrumbFilter(ManagedFilter<BreadcrumbRecord>? filter);
+    }
+}

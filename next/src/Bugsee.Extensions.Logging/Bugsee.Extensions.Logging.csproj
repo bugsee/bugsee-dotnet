@@ -9,6 +9,8 @@
     <AssemblyName>Bugsee.Extensions.Logging</AssemblyName>
     <PackageId>Bugsee.Extensions.Logging</PackageId>
     <IsPackable>false</IsPackable>
+    <!-- The API-surface tests load the built dll with MetadataLoadContext from its output folder and need its dependencies there. -->
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <NoWarn>$(NoWarn);1591</NoWarn>
   </PropertyGroup>
