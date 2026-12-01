@@ -111,6 +111,7 @@ Every type here appears in the trimmed API. `Bugsee` is further trimmed to the m
 | `com.bugsee.library.contracts.exchange.Event` | Base of the event types (timestamp). |
 | `com.bugsee.library.contracts.exchange.EventFilter` | What the public filter setters take; C# implements it for the managed filters. |
 | `com.bugsee.library.contracts.exchange.LogEvent` | What the log filter sees and edits. |
+| `com.bugsee.library.contracts.exchange.NetworkDataSanitizer` | Return type of `getDefaultNetworkSanitizer`: the SDK's built-in redaction, which a native network filter replaces, so the filter calls it first (measured on a device). |
 | `com.bugsee.library.contracts.exchange.NetworkEvent` | What the wrapper submits through the channel and the network filter edits. |
 | `com.bugsee.library.contracts.exchange.NetworkEvent.NetworkBodyAbsenceReason` | Field of `NetworkEvent`. |
 | `com.bugsee.library.contracts.exchange.NetworkEvent.NetworkEventStage` | Field of `NetworkEvent`; request lifecycle stage. |
@@ -141,7 +142,7 @@ Every type here appears in the trimmed API. `Bugsee` is further trimmed to the m
 `launch` (Context overloads only), `stop`, `relaunch`, `deleteCollectedDataOnDevice`, `getLaunched`, `getStatus`,
 `getHostLaunchOptions`, `getSdkVersion`, `getSdkBuild`, `setUserIdentifier`, `getUserIdentifier`,
 `clearUserIdentifier`, `setAttribute`, `getAttribute`, `clearAttribute`, `clearAllAttributes`, `getAllAttributes`,
-`createReport`, `upload`, `showReportDialog`, `setNetworkEventFilter`, `setLogEventFilter`, `setBreadcrumbFilter`,
+`createReport`, `upload`, `showReportDialog`, `setNetworkEventFilter`, `getDefaultNetworkSanitizer`, `setLogEventFilter`, `setBreadcrumbFilter`,
 `setReportHandler`, `setLifecycleEventsListener`, `log`, `logException` (one and three argument forms),
 `logUnhandledException`, `addBreadcrumb`, `getExchangeFactory`, `startBlackout`, `endBlackout`, `isBlackout`, `event`, `trace`, `notify`, `getLaunchOptions`, `startTransaction`, `startSpan`, `getActiveSpan`, `getAppearance`, `captureViewHierarchy`, `addSecureView`, `removeSecureView`, `addSecureWebView`, `addSecureActivity`, `removeSecureActivity`, `isSecureActivity`.
 
@@ -170,8 +171,8 @@ they are SDK-internal. The manual rectangle API (`addSecureRectangle`...) stays 
   `logException(Throwable, Map)` (only `domain` and `skipFrames` were ever read).
 - `LaunchResult`, `RelaunchResult`, `StopResult`: no public overload returns them.
 - The rectangle half of the secure-area methods (`addSecureRectangle`, `removeSecureRectangle`, `getAllSecureRectangles`, `removeAllSecureRectangles`, `addSecureViews`),
-  `getVideoFrameConsumer`, `ext`/`registerExt`, `testCrash`, `onUncaughtException`, `resetVideoCapturePermission`,
-  `getDefaultNetworkSanitizer`. Not needed to forward the workbook's required surface; add each with a line here when the facade needs it.
+  `getVideoFrameConsumer`, `ext`/`registerExt`, `testCrash`, `onUncaughtException`, `resetVideoCapturePermission`.
+  Not needed to forward the workbook's required surface; add each with a line here when the facade needs it.
 - `Report.enumerateScreenshots` (needs `Callback2`). `Callback1`'s static helpers and `NOOP`.
 - Everything in the NDK artefact except `CrashSignals` and `NdkOptions`: its provider registers itself, and its other classes are internal.
   There are two `NdkOptions` classes; only `contracts.options.NdkOptions` is public API.
