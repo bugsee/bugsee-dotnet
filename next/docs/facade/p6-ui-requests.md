@@ -19,7 +19,7 @@ Nothing below was changed by P6; each item is something P6 needs in a file it do
 
 5. **iOS view-hierarchy source slot.** `IosAdapterCore` builds `new IosDataRequestRouter()` (line 53) and `IosPlatformHost` has no counterpart of `AndroidPlatformHost.SetViewHierarchySource`.
    `IosDataRequestRouter` now takes `Func<IViewHierarchySource?>` (default: none, so existing behavior is unchanged). Please add `IosPlatformHost.SetViewHierarchySource(IViewHierarchySource?)` and pass
-   `() => source` to the router (inline, no timer). Until then iOS still answers nil in production.
+   `() => source` to the router (inline, no timer). The router and the inline iOS slot (`IosViewHierarchySlot`) are in place in the facade; only this host-side call is missing, so until it is made iOS answers nil in production.
 6. The Android router needs no change: it already hands the source a reply callback and accepts an inline reply.
 
 ## P1 (bindings)
@@ -42,3 +42,8 @@ Nothing below was changed by P6; each item is something P6 needs in a file it do
 11. `tests/Bugsee.ApiSurface.Tests/ShippedAssemblies.cs` builds a `PathAssemblyResolver` from the framework reference assemblies only. `Bugsee.Maui` references `Microsoft.Maui.Controls`,
     so `RealPackagesObeyTheReflectionRules(Bugsee.Maui, *)` and `ThePublicSurfaceIsTheSameOnEveryTargetFrameworkOutsidePlatforms` throw FileNotFoundException. Please add the MAUI
     package assemblies (NuGet cache `microsoft.maui.*/8.0.100/lib/net8.0`) to the resolver.
+
+## P1 (bindings), addendum
+
+12. **Java `ViewProbe`** (batched probe, design 5.2): please add `com.bugsee.dotnet.wrapper.ViewProbe.probe(Object[] handles, int[] outInts, float[] outFloats)` to `Bugsee.Android.Bindings/Java`
+    with its Metadata entry, as specified in `p6-ui.md` ("What phase (b) needs from P1"). P6 then replaces the per-read calls in `AndroidGeometryProbe` with one call; nothing else changes.

@@ -1,9 +1,9 @@
-# P6 UI, MAUI, feedback and view hierarchy: phase (a)
+# P6 UI, MAUI, feedback and view hierarchy: phase (b)
 
-Module P6 of the public facade plan (rows H1-H4, I1, K3, L1-L3, M1). This is **phase (a)**: the managed core, the public members, the seam
-interfaces, fakes and unit tests. It needs G0 only. **Phase (b)**, the Android and iOS seam implementations and the MAUI-typed code, waits for the
-bindings (P1) and for a MAUI workload; what it needs is listed in "What phase (b) needs" below. Requests to other modules are in
-`p6-ui-requests.md`. Design source: `maui-vh-design.md` (synchronous on main inside `requestData`; collect, probe, assemble).
+Module P6 of the public facade plan (rows H1-H4, I1, K3, L1-L3, M1). **Phase (a)** was the managed core, the public members, the seam interfaces, fakes and unit
+tests. **Phase (b)** (this state of the branch) adds the Android and iOS seam implementations, the `Bugsee.Feedback` platform glue and the MAUI-typed code
+(`Bugsee.Maui`). What is still not done is in "Deferred", each with its reason. Requests to other modules are in `p6-ui-requests.md`. Design source: `maui-vh-design.md`
+(synchronous on main inside `requestData`; collect, probe, assemble).
 
 Evidence tags: **[V]** verified by a test or build in this branch; **[I]** inferred or taken from the design, not run on a device.
 
@@ -16,11 +16,11 @@ Evidence tags: **[V]** verified by a test or build in this branch; **[I]** infer
 | H3 | shake / screenshot triggers, style | options, owned by P2 (`Public/Options`); nothing here |
 | H4 | `SetKeyboardVisibility` | `[Obsolete]` no-op, done |
 | I1 | feedback members + `IFeedbackExtension` seam | done; the package side (`Bugsee.Feedback`) is phase (b) |
-| K3 | `BugseeSecure.IsSecure`, `BugseeSecureView` | **not started**: needs MAUI types (phase b); VH side (`IsSecureBoundary`) is done |
+| K3 | `BugseeSecure.IsSecure`, `BugseeSecureView` | `BugseeSecure.IsSecure` done (a8d5120), host tested; `BugseeSecureView` deferred (see Deferred) |
 | L1 | `CaptureViewHierarchy()` | done over a seam, native half is phase (b) |
 | L2 | `SetViewHierarchyProvider(...)` | done (public extension point) |
 | L3 | MAUI view tree | the neutral core (collect, probe, assemble, privacy, caps, JSON) is done and fully tested; `MauiTreeReader` is phase (b) |
-| M1 | `UseBugsee()` | **not started**: needs MAUI types (phase b). `BugseeMauiOptions` (the options object) is done |
+| M1 | `UseBugsee()` | done (a8d5120): installs `MauiTreeProvider` through `SetViewHierarchyProvider`; does not register feedback (see Deferred) |
 
 ## Public API
 
@@ -42,7 +42,7 @@ and is mirrored on `IBugsee`.
   public so that a UI-framework package (the MAUI one) installs its tree through the public provider slot and needs no `InternalsVisibleTo` for it.
   **By construction no member can return user-visible text**; the two identifier-like strings are `AutomationId` and `StyleId`.
 - **MAUI package** (`BugseePlugin.Maui`): `BugseeMauiOptions { CaptureManagedViewTree = true, IncludeAutomationIds = true }`. `UseBugsee`, `BugseeSecure`,
-  `BugseeSecureView`, `ExtraRoots`/`RegisterRoot` need MAUI types and are phase (b).
+  `UseBugsee`, `BugseeSecure.IsSecure` and the element reader are done; `BugseeSecureView` and a `RegisterRoot` method are deferred (`ExtraRoots` exists).
 
 ## Where the code lives
 
@@ -93,9 +93,9 @@ Phase (b) fills these seams; the left column is what exists now.
 |---|---|---|
 | `INativeAppearance` (`SetColor/GetColor/SetString/GetString` by key) | `Bugsee.getAppearance()` then `Appearance.setColor(String, Integer)`, `getColor`, `setString`, `getString`; keys `Report::X` / `Feedback::X` | `BugseeTheme.shared` (`+[Bugsee getAppearance]`), KVC-free property set by the property name in the table (27 writable properties, 2 not applied); setter on the main thread, inline if already there, else a SYNCHRONOUS hop |
 | `INativeViewHierarchy.CaptureNow` | `Bugsee.captureViewHierarchy()` | `+[Bugsee captureViewHierarchy]` |
-| `INativeViewHierarchy.SetManagedSource` | `AndroidPlatformHost.Instance.SetViewHierarchySource` (exists) | needs an iOS equivalent (request to P2) |
+| `INativeViewHierarchy.SetManagedSource` | `AndroidPlatformHost.Instance.SetViewHierarchySource` (exists) | `IosViewHierarchySlot.Set`, routed inline from `IosDataRequestRouter` (done here; request 5 to P2 only asks for the host-side wiring) |
 | `IViewHierarchyHost` | `Looper.MyLooper() == Looper.MainLooper`; `Bugsee.isBlackout()` | `NSThread.IsMain`; blackout read not needed (the SDK checks on main before it asks) |
-| `IGeometryProbe` | one batch call over `android.view.View` (design 5.2) | C# over UIKit (design 5.2) |
+| `IGeometryProbe` | design 5.2 asks for one batch call; built as one JNI crossing per read, see Deferred | C# over UIKit (design 5.2) |
 | `ISecureRegions` | `SecureRegionRegistry` snapshots of every display, adapted to `ScreenRect` | same |
 | `IFeedbackExtension` | `Bugsee.ext(Feedback.class)` | `BugseeFeedback` (Swift add-on) |
 
@@ -121,8 +121,8 @@ Microsoft.iOS only (`UIView.Window/Hidden/Alpha/Bounds/ConvertRectToCoordinateSp
 
 ## Test evidence
 
-Full run on this branch (clean `dotnet build next/Bugsee.Next.sln -c Release`: 0 warnings, 0 errors): `Bugsee.Tests` 989 passed, `Bugsee.ApiSurface.Tests` 139 passed,
-`Bugsee.Maui.Tests` 3 passed. New tests of this module in `Bugsee.Tests`: `IosRouterViewHierarchyTests` 13, `ManagedTreeShapeTests` 21, `ManagedTreePruningTests` 25,
+Full run on this branch (clean `dotnet build next/Bugsee.Next.sln -c Release`: 0 warnings, 0 errors): `Bugsee.Tests` 1035 passed, `Bugsee.ApiSurface.Tests` 149 passed,
+`Bugsee.Maui.Tests` 37 passed (4 surface cases that failed on MAUI references are fixed in the resolver, see the red/green table). New tests of this module in `Bugsee.Tests`: `IosRouterViewHierarchyTests` 13, `ManagedTreeShapeTests` 21, `ManagedTreePruningTests` 25,
 `ManagedTreePrivacyTests` 31, `ManagedTreeCapsTests` 22, `ManagedTreeFaultTests` 48, `ManagedTreeSourceTests` 16, `ViewHierarchyFacadeTests` 11, `AppearanceTableTests` 10,
 `AppearanceFacadeTests` 104, `FeedbackTests` 19.
 
@@ -141,6 +141,11 @@ Red/green history (commit subjects start `red:` / `green:`; each red commit carr
 | feedback | 67a2baf | b1bfa8d |
 | Maui options | 7bed3ea | 7fb814e |
 | ApiSurface guards (red evidence in the commit text) | n/a | 26ba909 |
+| host logic of the phase (b) seams (secure regions, probe batch, ARGB, feedback adapter and registrar, iOS router slot) | bfaa171 | 0fdba92 |
+| platform seam sources pinned (Android and iOS, internals grant) | e6c6787 | 7ef9a01 |
+| MAUI element reader (nodes, handles, provider, `UseBugsee`, `BugseeSecure`) | 311bed6 | a8d5120 |
+| surface tests resolve the MAUI references | 57e33d4 | aa1b010 |
+| guarded copy of the native feedback message list | 34c325b | bdf9633 |
 | consumer-compile probes (no red: a build gate; mutation by renaming an interface member breaks the build) | n/a | d4132de |
 
 Note: commit `19c74da` ("red: LogException ...") on this branch is not part of this module. It was made by another agent that shared this worktree and it swept
@@ -162,17 +167,30 @@ output), caching the managed source in the hub (every source reads the hub's cur
 - **MAUI workload**: `dotnet workload list` shows `maui 8.0.100` and `android 34.0.154` installed (no install was needed); `Microsoft.Maui.Controls 8.0.100` is referenced.
   `Bugsee.Maui` builds Release with 0 warnings on net8.0, net8.0-android and net8.0-ios, and `Bugsee.Maui.Tests` (37) pass on the host. The MAUI reader (`MauiViewNode`,
   `MauiHandles` safe `PlatformView`/`ContainerView` reads, `MauiTreeProvider`, `UseBugsee`, `BugseeSecure.IsSecure`) is **not verified on a device or emulator**.
-  `BugseeSecureView` and the native batched `ViewProbe` call from the MAUI side are not written here. [I]
-- **ApiSurface guard cannot load MAUI**: 4 `Bugsee.ApiSurface.Tests` cases fail (`FileNotFoundException: Microsoft.Maui.Controls`) because the G0 reference resolver does not include the
-  MAUI reference assemblies (request 11). Not edited here (G0-owned).
+  [I]
+- **ApiSurface guard and MAUI references**: fixed in the surface tests' resolver (NuGet cache `microsoft.maui.*/lib/net8.0`; request 11 is therefore closed by this branch, G0 may still prefer its own form).
 - **Clip rule for scroll views.** The design drops an off-screen `ScrollView`/`ItemsView`/`ListView` subtree; the neutral core uses `Page` or the probe's `ClipsChildren`
   for that. It holds if those controls clip natively. [I, device test]
-- **Feedback registration.** A module initializer in `Bugsee.Feedback` only runs once the assembly is loaded; an app that references the package but never touches its types
-  would never register. Phase (b) must add an explicit idempotent `BugseeFeedback.Register()` (the warning text already says so) and `UseBugsee()` should call it.
-  The package-side public event `BugseeFeedback.MessageSent` is not written: it needs `InternalsVisibleTo` (request). The hub already raises an internal `MessageSent`.
+- **Feedback registration.** A module initializer in `Bugsee.Feedback` only runs once the assembly is loaded. `BugseeFeedback.Register()` (idempotent) exists, and the public
+  `BugseeFeedback.MessageSent` event exists (`FeedbackInternalsAccess.cs` grants the internals). The native feedback code is not run on a device. [I]
 - **Deviations from the plan**: (1) feedback appearance is **not** gated on the package: the native store keeps keys independently of whether the feedback screen exists, and
   gating would drop values set before the package registers; (2) `SetNewFeedbackMessagesHandler` takes `Action<string[]>?` instead of the old named delegate, because the ApiSurface
   guards reject a public delegate (compiler-generated members are undocumented and nullable-oblivious); lambdas and method groups convert unchanged; (3) without a native SDK appearance writes are dropped,
   not stored (plan rule 9 lists attributes and the user identifier as the kept ones).
 - **Android multi-display**: the request does not say which display asks (design 5.5); the same tree is served to each request.
 - **iOS presentation layer**: the native iOS tree uses the presentation layer when there is one, the probe uses the model layer (design 10).
+
+## Deferred
+
+Not done in this branch. Each has the reason; none is hidden behind a passing test.
+
+- **Batched native `ViewProbe`** (design 5.2). `AndroidGeometryProbe` reads each property through Mono.Android, so one node costs about 9 JNI crossings (location, attached, shown,
+  width, height, alpha, clip, input type, layout params). The Java `com.bugsee.dotnet.wrapper.ViewProbe.probe(Object[], int[], float[])` described under "What phase (b) needs from P1"
+  is not written. Reason: it belongs to the bindings module (Java under `Bugsee.Android.Bindings/Java`, compiled by its wrapper AAR target, plus a binding Metadata entry), no request
+  item asked for it explicitly until now (request 12 in `p6-ui-requests.md`), and its value is only measurable on a device against the 40 ms budget, which has not been run. The seam
+  (`IGeometryProbe`) and the tested batch loop do not change when it lands. Cost of the current version: unmeasured.
+- **`BugseeSecureView`** (K3). Reason: it must publish its rectangle through P3's public secure-view API (`AddSecureView`, request 9), which is not available to this module, and it needs a
+  device to prove the rectangle is blacked out. `BugseeSecure.IsSecure` (which the managed walk honors) is done.
+- **`RegisterRoot`** (a method form of roots). `BugseeMauiOptions.ExtraRoots` (a list the reader walks next to the window roots) is done. Reason: the list covers the need at configuration time; a runtime `RegisterRoot` is not written and nothing in this branch calls for it.
+- **`BugseeFeedback.Register()` from `UseBugsee()`**. Reason: `Bugsee.Maui` references only the core package (`Bugsee.csproj`), not the optional `Bugsee.Feedback` package, so `UseBugsee` cannot call
+  it without making feedback a hard dependency. An app that uses feedback calls `BugseeFeedback.Register()` at startup, before `Bugsee.Launch`.
