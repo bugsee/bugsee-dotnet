@@ -3,7 +3,7 @@ import re
 
 import device_guard as g
 
-SCENARIOS = ("smoke", "crash-managed-null", "crash-native", "secure", "vh", "idle")
+SCENARIOS = ("smoke", "crash-managed-null", "crash-native", "secure", "vh", "idle", "facade")
 ALLOWED_KEYS = ("scenario", "endpoint", "nonce", "signal", "crash-signals")
 SAFE_VALUE = re.compile(r"^[A-Za-z0-9._:/-]+$")
 

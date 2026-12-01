@@ -8,7 +8,7 @@ namespace SampleApp;
 /// <summary>The scenarios the device smoke tests drive. Every step posts evidence to the mock ingest.</summary>
 public static class Scenarios
 {
-    public static readonly string[] Names = { "smoke", "crash-managed-null", "crash-native", "secure", "vh", "idle" };
+    public static readonly string[] Names = { "smoke", "crash-managed-null", "crash-native", "secure", "vh", "idle", "facade" };
 
     private static BugseeLaunchOptions Options(LaunchConfig cfg, bool crashScenario)
     {
@@ -31,6 +31,11 @@ public static class Scenarios
 
     private static async Task<bool> Launch(LaunchConfig cfg, bool crashScenario)
     {
+        if (cfg.Scenario == "facade")
+        {
+            Bugsee.StatusChanged += (_, e) => _ = Evidence.Post(cfg, "status-changed", e.PreviousStatus + ">" + e.Status);
+            Bugsee.LifecycleEvent += (_, e) => _ = Evidence.Post(cfg, "lifecycle", e.Type.ToString());
+        }
         var result = await Bugsee.LaunchAsync(LaunchConfig.PlaceholderToken, Options(cfg, crashScenario)).ConfigureAwait(false);
         await Evidence.Post(cfg, "launch-result", result.ToString()).ConfigureAwait(false);
         var launched = await Bugsee.WaitUntilLaunchedAsync(TimeSpan.FromSeconds(20)).ConfigureAwait(false);
@@ -51,6 +56,7 @@ public static class Scenarios
                 case "crash-managed-null": await CrashManagedNull(cfg).ConfigureAwait(false); break;
                 case "crash-native": await CrashNative(cfg).ConfigureAwait(false); break;
                 case "secure": await Secure(cfg).ConfigureAwait(false); break;
+                case "facade": await Facade(cfg).ConfigureAwait(false); break;
                 case "vh": await ViewHierarchy(cfg).ConfigureAwait(false); break;
                 case "idle": await Launch(cfg, true).ConfigureAwait(false); await Task.Delay(TimeSpan.FromSeconds(25)).ConfigureAwait(false); break;
                 default: await Evidence.Post(cfg, "unknown-scenario", cfg.Scenario).ConfigureAwait(false); break;
@@ -159,5 +165,60 @@ public static class Scenarios
         Bugsee.Upload(report);
         await Evidence.Post(cfg, "report-uploaded", true).ConfigureAwait(false);
         await Task.Delay(TimeSpan.FromSeconds(15)).ConfigureAwait(false);
+    }
+
+    private sealed class LimitsHandler : IBugseeReportHandler
+    {
+        private readonly LaunchConfig _cfg;
+        public LimitsHandler(LaunchConfig cfg) { _cfg = cfg; }
+
+        public ValueTask OnBeforeReportCreatedAsync(IBugseeReportProxy report, CancellationToken cancellationToken) => default;
+
+        public async ValueTask OnAfterReportCreatedAsync(IBugseeReportProxy report, CancellationToken cancellationToken)
+        {
+            // 3 MiB (accepted), 3 MiB + 1 (refused), four small (accepted: five in all), one more (refused)
+            var sizes = new[] { 3 * 1024 * 1024, 3 * 1024 * 1024 + 1, 10, 11, 12, 13, 14 };
+            var results = new List<bool>();
+            for (var i = 0; i < sizes.Length; i++)
+            {
+                results.Add(report.AddAttachment(new byte[sizes[i]], "att-" + i + ".bin"));
+            }
+            await Evidence.Post(_cfg, "attach-results", results).ConfigureAwait(false);
+        }
+    }
+
+    private static async Task Facade(LaunchConfig cfg)
+    {
+        if (!await Launch(cfg, false).ConfigureAwait(false)) { return; }
+        Bugsee.SetLogFilter(e => e.Text.Contains("SECRET-LOG") ? new BugseeLogEvent("[redacted]", e.Level) : e);
+        Bugsee.InstallTraceListener();
+        Bugsee.CaptureConsole(true);
+        Bugsee.Log("facade-keep " + cfg.Nonce, BugseeLogLevel.Info);
+        Bugsee.Log("SECRET-LOG-" + cfg.Nonce, BugseeLogLevel.Info);
+        System.Diagnostics.Trace.WriteLine("facade-trace " + cfg.Nonce);
+        Console.WriteLine("facade-console " + cfg.Nonce);
+        await Task.Delay(1000).ConfigureAwait(false);
+
+        Bugsee.StartBlackout();
+        var during = Bugsee.IsBlackout;
+        Bugsee.AddSecureRect(new BugseeSecureRect(10, 400, 300, 100));
+        Bugsee.EndBlackout();
+        await Evidence.Post(cfg, "blackout", new { during, after = Bugsee.IsBlackout }).ConfigureAwait(false);
+
+        try
+        {
+            using var http = new System.Net.Http.HttpClient(new BugseeHttpMessageHandler()) { Timeout = TimeSpan.FromSeconds(5) };
+            http.DefaultRequestHeaders.Add("Authorization", "Bearer facade-secret-" + cfg.Nonce);
+            await http.GetAsync("http://127.0.0.1:9/facade-dead-port").ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            await Evidence.Post(cfg, "http-dead-port", ex.GetType().Name).ConfigureAwait(false);
+        }
+
+        Bugsee.SetReportHandler(new LimitsHandler(cfg));
+        Bugsee.Upload("facade-" + cfg.Nonce, "facade report", BugseeSeverityLevel.Medium, new List<string> { "facade" });
+        await Evidence.Post(cfg, "report-uploaded", true).ConfigureAwait(false);
+        await Task.Delay(TimeSpan.FromSeconds(20)).ConfigureAwait(false);
     }
 }
