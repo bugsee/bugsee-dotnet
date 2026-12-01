@@ -147,7 +147,7 @@ public class P6DocsTests
     public void TheTestEvidenceMatchesACleanRun()
     {
         var evidence = Section(Doc("p6-ui.md"), "## Test evidence");
-        Assert.Contains("`Bugsee.Tests` 1127 passed", evidence);
+        Assert.Contains("`Bugsee.Tests` 1130 passed", evidence);
         Assert.DoesNotContain("1113", evidence);
         Assert.DoesNotContain("1108", evidence);
         Assert.Contains("`Bugsee.Maui.Tests` 40 passed", evidence);

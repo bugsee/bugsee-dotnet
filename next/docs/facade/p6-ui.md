@@ -123,7 +123,7 @@ Microsoft.iOS only (`UIView.Window/Hidden/Alpha/Bounds/ConvertRectToCoordinateSp
 
 ## Test evidence
 
-Full run on this branch at its final commit (clean `dotnet build next/Bugsee.Next.sln -c Release` after fetch-native, build-glue, fetch-feedback and build-feedback: 0 warnings, 0 errors, including net8.0-android; the commit before it, 2bb5f9a, did not build for net8.0-android, CS1955, because it was checked by host tests only): `Bugsee.Tests` 1127 passed (`-c Release`; counts of earlier commits in this branch differ because tests were added), `Bugsee.Maui.Tests` 40 passed,
+Full run on this branch at its final commit (clean `dotnet build next/Bugsee.Next.sln -c Release` after fetch-native, build-glue, fetch-feedback and build-feedback: 0 warnings, 0 errors, including net8.0-android; the commit before it, 2bb5f9a, did not build for net8.0-android, CS1955, because it was checked by host tests only): `Bugsee.Tests` 1130 passed (`-c Release`; counts of earlier commits in this branch differ because tests were added), `Bugsee.Maui.Tests` 40 passed, `Bugsee.Android.Bindings.Tests` 65 passed, `Bugsee.iOS.Bindings.Tests` 122 passed, `Bugsee.Extensions.Logging.Tests` 1 passed (`Bugsee.Consumer.Compile` has no tests, it is a build gate), every test project passing, P6DocsTests 68 passed,
 `Bugsee.ApiSurface.Tests` 149 passed: the surface tests resolve the NuGet-only MAUI references from the package cache (the resolver change df88679/b094bef is carried on this branch, an out-of-scope edit, see Unverified). The stack overflow of the assembler in Debug builds is fixed (the assemble phase keeps an explicit stack, test `TheAssemblePhaseUsesAnExplicitStackNotOneFramePerTreeLevel`). New tests of this module in `Bugsee.Tests`: `IosRouterViewHierarchyTests` 13, `ManagedTreeShapeTests` 21, `ManagedTreePruningTests` 25,
 `ManagedTreePrivacyTests` 31, `ManagedTreeCapsTests` 23, `ManagedTreeFaultTests` 48, `ManagedTreeSourceTests` 16, `ViewHierarchyFacadeTests` 11, `AppearanceTableTests` 10,
 `AppearanceFacadeTests` 104, `FeedbackTests` 19.
@@ -133,16 +133,16 @@ Red/green history (commit subjects start `red:` / `green:`; each red commit carr
 | Area | red | green |
 |---|---|---|
 | iOS router | 252fe16 | 7351cf8 |
-| payload shape | 695297b | c295c77 |
-| probe and clip pruning | 827050f | f9a1110 |
-| privacy | f43f603 | e404339 |
-| caps, iterative, cycles | 73257ee | 720c71a |
-| per-member guards | c67490b, 90b1ee3 | e6d6490 |
-| source, hub, public members | d4b8df8 | 987e862 |
-| appearance | f02a9a8 | 7ed6e32 |
-| feedback | 67a2baf | b1bfa8d |
-| Maui options | 7bed3ea | 7fb814e |
-| ApiSurface guards (red evidence in the commit text) | n/a | 26ba909 |
+| payload shape | 83854be | 68227be |
+| probe and clip pruning | d4f4bd5 | d8b62d0 |
+| privacy | 861e6c6 | f798df9 |
+| caps, iterative, cycles | 357c785 | ea16998 |
+| per-member guards | 6d65448, adfb87d | 1da7535 |
+| source, hub, public members | 8fde280 | 44f5174 |
+| appearance | e936f6d | 46c6f15 |
+| feedback | c1336f0 | 589ee4a |
+| Maui options | 126e4a1 | 2d976b6 |
+| ApiSurface guards (red evidence in the commit text) | n/a | 54acf34 |
 | host logic of the phase (b) seams (secure regions, probe batch, ARGB, feedback adapter and registrar, iOS router slot) | bfaa171 | 0fdba92 |
 | platform seam sources pinned (Android and iOS, internals grant) | e6c6787 | 7ef9a01 |
 | MAUI element reader (nodes, handles, provider, `UseBugsee`, `BugseeSecure`) | 311bed6 | a8d5120 |
@@ -152,11 +152,9 @@ Red/green history (commit subjects start `red:` / `green:`; each red commit carr
 | surface-test resolver for NuGet-only references (out-of-scope edit in G0's folder; an earlier attempt was reverted in f8155ec, these are the carried re-application) | df88679 | b094bef |
 | registrar consults the native `IsAvailable` | 08f6278 | 2bb5f9a |
 | Android `FeedbackAccess.IsAvailable` is a static property (build break of 2bb5f9a on net8.0-android) | 4c6ec9a | a814a7b |
-| consumer-compile probes (no red: a build gate; mutation by renaming an interface member breaks the build) | n/a | d4132de |
+| consumer-compile probes (no red: a build gate; mutation by renaming an interface member breaks the build) | n/a | ff48b17 |
 
-Note: commit `19c74da` ("red: LogException ...") on this branch is not part of this module. It was made by another agent that shared this worktree and it swept
-up the staged stub files of the first red of the payload shape (`ManagedTreeAssembler` stub, `ViewTreeSeams`, the four public view-hierarchy types). Its content is
-correct for this module; only its message is foreign.
+Note: the first commit that added the view-hierarchy stub files (`ManagedTreeAssembler` stub, `ViewTreeSeams`, the four public view-hierarchy types) is `977938b`; its subject says it was mis-labelled by a shared-script collision, its content is the P6 view-hierarchy skeleton.
 
 **Mutation testing** (a test must be able to fail). About 130 mutants were applied by script, one at a time, against the new `Internal/Facade/**` code and
 `IosDataRequestRouter` with the relevant test classes (each outcome is in the green commit message). Killed: every gate, fallback direction, cap, marker, shape filter,
