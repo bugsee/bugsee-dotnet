@@ -1,0 +1,118 @@
+using System.Collections.Generic;
+using System.Linq;
+using BugseePlugin.Device.Smoke.Assertions;
+using BugseePlugin.Device.Smoke.Evidence;
+using Xunit;
+using static BugseePlugin.Device.Smoke.Tests.Synth;
+
+namespace BugseePlugin.Device.Smoke.Tests;
+
+/// <summary>The "facade" scenario: lifecycle order, status transitions, attachment limits, filters, log sources, blackout. One broken fact per test.</summary>
+public class FacadeAssertionTests
+{
+    internal static List<AppEvent> GoodEvents() => new()
+    {
+        Ev("start", "null"),
+        Ev("status-changed", "\"NotLaunched>Launching\""), Ev("lifecycle", "\"Launching\""),
+        Ev("status-changed", "\"Launching>Launched\""), Ev("lifecycle", "\"Launched\""),
+        Ev("blackout", "{\"during\":true,\"after\":false}"), Ev("lifecycle", "\"BlackoutStarted\""), Ev("lifecycle", "\"BlackoutEnded\""),
+        Ev("attach-results", "[true,false,true,true,true,true,false]"),
+        Ev("lifecycle", "\"BeforeReportAssembled\""), Ev("lifecycle", "\"AfterReportAssembled\""), Ev("lifecycle", "\"BeforeReportUploaded\""), Ev("lifecycle", "\"ReportUploadFailedWithFutureRetry\""),
+        Ev("done", "null"),
+    };
+
+    internal static Bundle GoodBundle(string logs = null!)
+    {
+        logs ??= "{\"message\":\"facade-keep " + Nonce + "\"},{\"message\":\"[redacted]\"},{\"message\":\"facade-trace " + Nonce + "\"},{\"message\":\"facade-console " + Nonce + "\"}";
+        return new Bundle("0007.bin", new Dictionary<string, byte[]>
+        {
+            ["request.json"] = B("{\"type\":\"bug\",\"summary\":\"facade-" + Nonce + "\"}"),
+            ["c.log.json"] = B("{\"version\":2,\"events\":[" + logs + "]}"),
+        });
+    }
+
+    private static IReadOnlyList<Check> Run(IEnumerable<AppEvent>? events = null, Bundle? bundle = null) =>
+        FacadeAssertions.Run(Run2(events, bundle));
+
+    private static RunEvidence Run2(IEnumerable<AppEvent>? events, Bundle? bundle) => Synth.Run(events ?? GoodEvents(), new[] { bundle ?? GoodBundle() });
+
+    private static void OnlyFails(IReadOnlyList<Check> checks, string name)
+    {
+        var failed = checks.Failed();
+        Assert.True(failed.Any(c => c.Name == name), "expected " + name + " to fail:\n" + checks.Describe());
+        Assert.True(failed.All(c => c.Name == name), "only " + name + " should fail:\n" + checks.Describe());
+    }
+
+    private static List<AppEvent> Without(string step, int nth = 0)
+    {
+        var e = GoodEvents();
+        e.RemoveAt(e.Select((x, i) => (x, i)).Where(t => t.x.Step == step).ElementAt(nth).i);
+        return e;
+    }
+
+    [Fact] public void Good_evidence_passes() { var c = Run(); Assert.Empty(c.Failed()); Assert.True(c.Count >= 8); }
+
+    [Fact] public void Launched_before_Launching_fails()
+    {
+        var e = GoodEvents();
+        (e[2], e[4]) = (e[4], e[2]);
+        OnlyFails(Run(e), "lifecycle.launch-order");
+    }
+
+    [Fact] public void Missing_status_transition_fails() => OnlyFails(Run(Without("status-changed", 1)), "status.transitions");
+
+    [Fact] public void Upload_events_out_of_order_fails()
+    {
+        var e = GoodEvents();
+        (e[9], e[10]) = (e[10], e[9]);
+        OnlyFails(Run(e), "lifecycle.upload-order");
+    }
+
+    [Fact] public void Missing_future_retry_fails()
+    {
+        var e = GoodEvents();
+        e.RemoveAt(12);
+        OnlyFails(Run(e), "lifecycle.upload-order");
+    }
+
+    [Fact] public void Oversized_attachment_accepted_fails()
+    {
+        var e = GoodEvents();
+        e[8] = Ev("attach-results", "[true,true,true,true,true,true,false]");
+        OnlyFails(Run(e), "attachments.limits");
+    }
+
+    [Fact] public void Sixth_attachment_accepted_fails()
+    {
+        var e = GoodEvents();
+        e[8] = Ev("attach-results", "[true,false,true,true,true,true,true]");
+        OnlyFails(Run(e), "attachments.limits");
+    }
+
+    [Fact] public void Secret_log_not_redacted_fails() =>
+        OnlyFails(Run(bundle: GoodBundle("{\"message\":\"facade-keep " + Nonce + "\"},{\"message\":\"SECRET-LOG-1\"},{\"message\":\"facade-trace " + Nonce + "\"},{\"message\":\"facade-console " + Nonce + "\"}")), "logs.filter-redacts");
+
+    [Fact] public void Kept_log_missing_fails() =>
+        OnlyFails(Run(bundle: GoodBundle("{\"message\":\"[redacted]\"},{\"message\":\"facade-trace " + Nonce + "\"},{\"message\":\"facade-console " + Nonce + "\"}")), "logs.kept-once");
+
+    [Fact] public void Trace_line_duplicated_fails() =>
+        OnlyFails(Run(bundle: GoodBundle("{\"message\":\"facade-keep " + Nonce + "\"},{\"message\":\"[redacted]\"},{\"message\":\"facade-trace " + Nonce + "\"},{\"message\":\"facade-trace " + Nonce + "\"},{\"message\":\"facade-console " + Nonce + "\"}")), "logs.trace-once");
+
+    [Fact] public void Console_line_missing_fails() =>
+        OnlyFails(Run(bundle: GoodBundle("{\"message\":\"facade-keep " + Nonce + "\"},{\"message\":\"[redacted]\"},{\"message\":\"facade-trace " + Nonce + "\"}")), "logs.console-once");
+
+    [Fact] public void Blackout_flag_wrong_fails()
+    {
+        var e = GoodEvents();
+        e[5] = Ev("blackout", "{\"during\":false,\"after\":false}");
+        OnlyFails(Run(e), "blackout.state");
+    }
+
+    [Fact] public void Missing_blackout_lifecycle_fails() => OnlyFails(Run(Without("lifecycle", 6)), "lifecycle.blackout");
+
+    [Fact] public void No_facade_bundle_fails()
+    {
+        var checks = FacadeAssertions.Run(Synth.Run(GoodEvents(), new Bundle[0]));
+        Assert.Contains(checks.Failed(), c => c.Name == "bundle.facade-present");
+    }
+}
