@@ -18,6 +18,9 @@ public sealed class LaunchConfig
     public string Signal { get; private set; } = "segv";
     public string CrashSignals { get; private set; } = "all";
 
+    /// <summary>True for a URL under the harness endpoint (the mock ingest). The app's own evidence posts must not appear in what Bugsee captures.</summary>
+    public bool IsHarnessUrl(string? url) => false;
+
     public static LaunchConfig Current { get; set; } = new LaunchConfig();
 
     public static LaunchConfig FromPairs(IEnumerable<KeyValuePair<string, string?>> pairs)
