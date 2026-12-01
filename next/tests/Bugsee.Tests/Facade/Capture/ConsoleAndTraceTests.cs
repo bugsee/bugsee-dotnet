@@ -85,6 +85,55 @@ public class ConsoleAndTraceTests
         Assert.Equal(LogLevel.Info, line.Level);
     }
 
+    private sealed class Wrapper : TextWriter
+    {
+        private readonly TextWriter _inner;
+        public Wrapper(TextWriter inner) => _inner = inner;
+        public override System.Text.Encoding Encoding => _inner.Encoding;
+        public override void Write(string? value) => _inner.Write(value);
+        public override void Write(char value) => _inner.Write(value);
+    }
+
+    [Fact]
+    public void DisablingDoesNotClobberAWriterInstalledAfterTheTee()
+    {
+        using var s = new Scope();
+        var original = s.Console.Out;
+        Bugsee.CaptureConsole(true);
+        var foreign = new Wrapper(s.Console.Out);
+        s.Console.SetOut(foreign);
+        var foreignError = new Wrapper(s.Console.Error);
+        s.Console.SetError(foreignError);
+        Bugsee.CaptureConsole(false);
+        Assert.Same(foreign, s.Console.Out);
+        Assert.Same(foreignError, s.Console.Error);
+        s.Console.Out.WriteLine("after");
+        Assert.Equal("after" + Environment.NewLine, original.ToString());
+        Assert.Empty(s.Logs);
+    }
+
+    [Fact]
+    public void DisablingStillRestoresTheOriginalWhenTheTeeIsInstalled()
+    {
+        using var s = new Scope();
+        var original = s.Console.Out;
+        Bugsee.CaptureConsole(true);
+        Bugsee.CaptureConsole(false);
+        Assert.Same(original, s.Console.Out);
+    }
+
+    [Fact]
+    public void ReEnablingBehindAForeignWriterDoesNotCaptureTwice()
+    {
+        using var s = new Scope();
+        Bugsee.CaptureConsole(true);
+        s.Console.SetOut(new Wrapper(s.Console.Out));
+        Bugsee.CaptureConsole(false);
+        Bugsee.CaptureConsole(true);
+        s.Console.Out.WriteLine("once");
+        Assert.Single(s.Logs);
+    }
+
     [Fact]
     public void ErrorOutputIsRecordedAsStdErrError()
     {
