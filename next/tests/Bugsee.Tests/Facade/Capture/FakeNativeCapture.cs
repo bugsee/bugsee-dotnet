@@ -29,6 +29,9 @@ internal sealed class FakeNativeCapture : INativeCapture
 
     public bool ThrowOnSet { get; set; }
 
+    /// <summary>Whether the SDK runs its log filter on a line the app wrote with Bugsee.Log (true: iOS unverified; false: Android, measured).</summary>
+    public bool NativeFiltersExplicitLog { get; set; } = true;
+
     public int MaxBytes { get; set; } = 64;
 
     public NativeLogFilter? LogFilter { get; private set; }
