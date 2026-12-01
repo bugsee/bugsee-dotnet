@@ -122,7 +122,16 @@ public class FeedbackBindingTests
         // class and fail "failed to verify module interface". The .NET binding only consumes the Objective-C header and the
         // binary, never the textual interface, so the verification is switched off (the sources are the vendor's, unmodified).
         var script = Read("scripts/build-feedback.sh");
-        Assert.Contains("SWIFT_VERIFY_EMITTED_MODULE_INTERFACE=NO", script);
+        // Measured: the Xcode setting SWIFT_VERIFY_EMITTED_MODULE_INTERFACE=NO does NOT remove the SwiftVerifyEmittedModuleInterface
+        // tasks of a package build (CI run 46578956705 still failed on BugseeFeedback.private.swiftinterface); the swiftc driver
+        // flag, unwrapped (with -Xfrontend it is still ignored), does. Library evolution stays on, interfaces are still emitted.
+        Assert.Contains("OTHER_SWIFT_FLAGS=-no-verify-emitted-module-interface", script);
+        Assert.DoesNotContain("SWIFT_VERIFY_EMITTED_MODULE_INTERFACE=NO", script);
+        Assert.DoesNotContain("-Xfrontend -no-verify", script);
+        Assert.Contains("BUILD_LIBRARY_FOR_DISTRIBUTION=YES", script);
+        // The effective interface-related facts reach the log, so a CI failure is diagnosable without another round trip.
+        Assert.Contains("SwiftVerifyEmittedModuleInterface", script);
+        Assert.Contains("xcodebuild -version", script);
     }
 
     [Fact]
