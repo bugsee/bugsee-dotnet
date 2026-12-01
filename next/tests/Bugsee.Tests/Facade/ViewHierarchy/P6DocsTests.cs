@@ -147,7 +147,8 @@ public class P6DocsTests
     public void TheTestEvidenceMatchesACleanRun()
     {
         var evidence = Section(Doc("p6-ui.md"), "## Test evidence");
-        Assert.Contains("`Bugsee.Tests` 1113 passed", evidence);
+        Assert.Contains("`Bugsee.Tests` 1126 passed", evidence);
+        Assert.DoesNotContain("1113", evidence);
         Assert.DoesNotContain("1108", evidence);
         Assert.Contains("`Bugsee.Maui.Tests` 40 passed", evidence);
         Assert.Contains("`Bugsee.ApiSurface.Tests` 149 passed", evidence);
@@ -167,8 +168,11 @@ public class P6DocsTests
     {
         var doc = Doc("p6-ui.md");
         var line = Section(doc, "## Unverified and open").Split('\n').First(l => l.Contains("request 11"));
-        Assert.Contains("57e33d4", line);
-        Assert.Contains("aa1b010", line);
+        Assert.Contains("df88679", line);
+        Assert.Contains("b094bef", line);
+        Assert.DoesNotContain("57e33d4", doc);
+        Assert.DoesNotContain("aa1b010", doc);
+        Assert.Contains("out-of-scope edit", line);
         Assert.Contains("carried", line);
         Assert.DoesNotContain("fail", line);
         Assert.DoesNotContain("until G0 resolves request 11", Section(doc, "## Test evidence"));
@@ -209,5 +213,29 @@ public class P6DocsTests
         var unverified = Section(Doc("p6-ui.md"), "## Unverified and open");
         Assert.Contains("IsBlackout", unverified);
         Assert.Contains("blackout", unverified);
+    }
+
+    [Theory]
+    [InlineData("a3c0392")]
+    [InlineData("bec8cef")]
+    [InlineData("fce2fd6")]
+    [InlineData("31664ba")]
+    [InlineData("df88679")]
+    [InlineData("b094bef")]
+    [InlineData("08f6278")]
+    [InlineData("2bb5f9a")]
+    [InlineData("4c6ec9a")]
+    [InlineData("a814a7b")]
+    public void TheRedGreenTableListsEveryPair(string sha) => Assert.Contains(sha, Section(Doc("p6-ui.md"), "## Test evidence"));
+
+    [Fact]
+    public void TheRequestsDocRecordsTheOutOfScopeEditInsteadOfClaimingNothingWasTouched()
+    {
+        var requests = Doc("p6-ui-requests.md");
+        Assert.DoesNotContain("P6 does not change this folder", requests);
+        var item = requests.Split('\n').SkipWhile(l => !l.StartsWith("11.")).TakeWhile((l, i) => i == 0 || l.StartsWith("    ")).Aggregate((a, b) => a + b);
+        Assert.Contains("out-of-scope edit", item);
+        Assert.Contains("df88679", item);
+        Assert.Contains("b094bef", item);
     }
 }
