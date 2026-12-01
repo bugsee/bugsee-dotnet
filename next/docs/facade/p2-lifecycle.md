@@ -183,10 +183,12 @@ iOS passes the option map and the crash mask unconverted to the glue (`IosLaunch
   with the platform classes, the manifest flip, the converter hardening and these docs. (The seam logic and the red tests of that second group were first one commit; it was split afterwards, the final tree is unchanged.)
 * Never-throw guard for the stop completion: `AThrowingStopCompletionNeverReachesTheNativeThread` (Android and iOS). Mutation S1 below had survived all 225 lifecycle tests; the red commit
   carries the mutation itself (`Failed: 2, Passed: 976, Total: 978`, `Expected: null, Actual: System.InvalidOperationException: boom`) and the next commit restores the code (`Passed: 978`).
+* Android class-loader change: red `5004572` (`AndroidOptionMapTests`: a throwing or null native option lookup must drop only that option; `error CS0103: The name 'AndroidOptionMap' does not exist in the current context`),
+  green `92fe4c0` (`AndroidOptionMap`; the enum and NDK class lookups use the app class loader; `Passed: 980, Total: 980`).
 * One existing guard had to change: `IosLaunchAndPinsTests.TheWrapperLayerNeverUsesPublicSdkApisForItsOwnExchange` failed on the new `BugseeNative.GetLaunchOptions` call
   (a customer-facing read, not a wrapper exchange); it now allows exactly `GetLaunchOptions` and `GetHostLaunchOptions` in `IosLifecycleNative.cs` only (mutation: a
   `SetUserIdentifier` call in that file fails it).
-* Final run (Release, 0 warnings, 0 errors, `dotnet build -c Release` of `Bugsee.Next.sln` for `net8.0`, `net8.0-android`, `net8.0-ios`): `Bugsee.Tests` 978 passed, 0 skipped;
+* Final run (Release, 0 warnings, 0 errors, `dotnet build -c Release` of `Bugsee.Next.sln` for `net8.0`, `net8.0-android`, `net8.0-ios`): `Bugsee.Tests` 980 passed, 0 skipped (HEAD after 5004572 / 92fe4c0, which added `AndroidOptionMapTests`);
   `Bugsee.ApiSurface.Tests` 139; `Bugsee.Android.Bindings.Tests` 65; `Bugsee.iOS.Bindings.Tests` 121 passed, 1 skipped (not ours); Maui and Logging tests 1 each.
 * Mutation checks of phase (b) ("Failed N" = failing tests; each mutation applied to the source, the project tested, the source restored):
 
@@ -219,6 +221,10 @@ iOS passes the option map and the crash mask unconverted to the glue (`IosLaunch
     S1 `Once.Of(Action)` (the stop completion wrapper, Android and iOS) without its try/catch: first run Passed all (gap), `AThrowingStopCompletionNeverReachesTheNativeThread` added, rerun Failed 2
     (`Once.Of(Action<bool>)` without its try/catch was already caught: Failed 1)
   (A mutation that only changed a warning into an error was redone in a form that compiles; the incremental build after a restore can use a stale output, so the final run touched the sources first.)
+
+## Ownership of shared files and P1's open request
+
+P2 edited shared adapter and host files beyond the delegated manifest hold line (`IosAdapterCore`, `IosPlatformHost.Current` and `EnsureStarted`, comments in the two Android host files, three iOS test files); they are not P2-owned and are listed per file in `p2-lifecycle-requests.md` for their owner to accept. P2 also accepts P1's `BindingChannelNative.cs` edit (see the same file for the decision).
 
 ## Not verified (nothing below was run on a device, an emulator or a simulator)
 

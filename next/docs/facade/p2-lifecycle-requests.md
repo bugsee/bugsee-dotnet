@@ -1,6 +1,20 @@
 # P2 lifecycle: requests to other modules
 
-Nothing here was changed by P2 except the one P1 file the plan delegates (the manifest hold line, flipped in phase b); these are files owned by others.
+P2 changed files it does not own; each is listed here as an out-of-scope edit for its owner (G0 unless stated) to accept. The one delegated P1 file is the manifest hold line (`Bugsee.Android.Bindings/Native/AndroidManifest.xml`, flipped in phase b). The rest of this file lists requests to other modules.
+
+## Out-of-scope edits made by P2 (owner to accept)
+
+| File | Change (commits) |
+|---|---|
+| `src/Bugsee/Internal/Adapters/iOS/IosAdapterCore.cs` | new `DeleteCollectedData` forward (0e990db, 6b57818) |
+| `src/Bugsee/Platforms/iOS/IosPlatformHost.cs` | new `Current` property; `EnsureStarted` restructured (8142b49) |
+| `src/Bugsee/Platforms/Android/AndroidPlatformHost.cs` | comments only (8142b49) |
+| `src/Bugsee/Platforms/Android/AndroidWrapperNative.cs` | comments only (8142b49) |
+| `tests/Bugsee.Tests/Adapters/iOS/IosFakes.cs` | fake extended for the new forward (0e990db) |
+| `tests/Bugsee.Tests/Adapters/iOS/IosLifecycleAndChannelTests.cs` | tests for the delete forward (0e990db) |
+| `tests/Bugsee.Tests/Adapters/iOS/IosLaunchAndPinsTests.cs` | wrapper-exchange guard now allows `GetLaunchOptions` / `GetHostLaunchOptions` in `IosLifecycleNative.cs` only (8142b49) |
+
+Decision on P1's edit of `src/Bugsee/Platforms/iOS/BindingChannelNative.cs` (P1 request row 0): P2 ACCEPTS it, together with the binding retype (`IBGSBreadcrumb`, `NSObject` cast for `SetValueForKey`). It is required to compile against the retyped bindings and fixes a real runtime bug in the old class typing. G0 is informed as file owner and may object, but P2 does not revert it.
 
 ## To P1 (bindings)
 
