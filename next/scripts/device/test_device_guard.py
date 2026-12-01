@@ -24,9 +24,16 @@ class AdbGuard(unittest.TestCase):
         self.refused("-s", PHYSICAL, "install", "a.apk")
         self.refused("-s", PHYSICAL, "reboot")
 
-    def test_refuses_physical_serial_anywhere_in_the_arguments(self):
-        self.refused("-s", "emulator-5554", "shell", "echo", PHYSICAL)
+    def test_refuses_a_second_serial_option(self):
         self.refused("-s", "emulator-5554", "-s", PHYSICAL, "shell")
+
+    def test_refuses_unspecified_and_implicit_targets(self):
+        self.refused("shell", "ls")
+        self.refused("-d", "shell", "ls")
+        self.refused("-e", "shell", "ls")
+
+    def test_guard_names_no_device_serial(self):
+        self.assertFalse(hasattr(g, "KNOWN_PHYSICAL_SERIALS"))
 
     def test_refuses_unspecified_target(self):
         self.refused("shell", "ls")
@@ -119,10 +126,6 @@ class SimctlGuard(unittest.TestCase):
             g.check_simctl_args(["install", "iPhone", "/a.app"])
         with self.assertRaises(g.GuardError):
             g.check_simctl_args([])
-
-    def test_refuses_physical_android_serial_anywhere(self):
-        with self.assertRaises(g.GuardError):
-            g.check_simctl_args(["launch", "booted", PHYSICAL])
 
 
 class Endpoints(unittest.TestCase):
