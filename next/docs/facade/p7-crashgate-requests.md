@@ -31,3 +31,17 @@ with the NDK only; packaging is not verified).
 ## To V (device verification)
 
 Run the device matrix in `p7-crashgate.md` section 9; only then may `CrashGateEvidence.DeviceVerified` become `true`.
+
+## Open items before the gate can be activated (PR #10 review, re-checked)
+
+- Stop and relaunch. `LifecycleController` calls `AfterLaunch` after every native launch (wired, see above), but nothing calls
+  `CrashGateController.Uninstall` on stop. FIXED in the native part (red/green in `crashgate/native/tests/harness.c`): `bgcg_install` no longer trusts a
+  stale `installed` flag; if the current handler is not the gate (the SDK put its saved handler back on stop and installed a new one on the next
+  launch) it takes the new SDK handler and goes in front again, so a relaunch is gated. STILL OPEN: the stop path does not call `Uninstall`, so
+  after a stop that does NOT restore the SDK's handler the gate stays in front of a stale `s->sdk` until the next install refreshes it
+  (`bgcg_install` keeps a slot that is still the gate). NOT VERIFIED on a device: what the Android SDK's stop does to the signal handlers. Decide
+  and device-test (matrix in `p7-crashgate.md` section 9) before `DeviceVerified` becomes true.
+- `pending`, `pending_ip` and `pending_sp` are now accessed with relaxed/acquire/release atomics (no data race, no torn flag). The pair is
+  still not one atomic unit; a false match needs the same ip AND sp from two threads, which two live stacks cannot give. Per-thread state
+  (TLS) was rejected: TLS access in a signal handler of a dlopen'ed library may allocate on bionic.
+- The gate stays unreachable (`DeviceVerified = false`, library not packaged) as before.

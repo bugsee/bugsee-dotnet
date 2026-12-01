@@ -154,13 +154,14 @@ static void gate(int sig, siginfo_t* info, void* uc)
 
     /* The SDK already got this exact fault and returned without recovering: the re-executed instruction faulted again.
        Let the default action happen instead of cycling. */
-    if (s->pending && s->pending_ip == ip && s->pending_sp == sp)
+    if (__atomic_load_n(&s->pending, __ATOMIC_ACQUIRE)
+        && __atomic_load_n(&s->pending_ip, __ATOMIC_RELAXED) == ip && __atomic_load_n(&s->pending_sp, __ATOMIC_RELAXED) == sp)
     {
-        s->pending = 0;
+        __atomic_store_n(&s->pending, 0, __ATOMIC_RELAXED);
         restore_default(sig);
         return;
     }
-    s->pending = 0;
+    __atomic_store_n(&s->pending, 0, __ATOMIC_RELAXED);
 
     if (bgcg_may_recover(s->bit, info->si_code, (unsigned long long)(uintptr_t)info->si_addr, ip, g_null_limit, BGCG_IS_X86))
     {
@@ -191,9 +192,11 @@ static void gate(int sig, siginfo_t* info, void* uc)
     invoke(&s->sdk, sig, info, uc);
     if (!bgcg_recovered(ip, sp, ctx_ip(uc), ctx_sp(uc)))
     {
-        s->pending = 1;
-        s->pending_ip = ip;
-        s->pending_sp = sp;
+        /* Plain stores raced between faulting threads; the pair is only ever matched against the same thread's own ip and sp (its stack
+           is unique), so atomic fields (publish the flag last) are enough and no TLS is needed in a signal handler. */
+        __atomic_store_n(&s->pending_ip, ip, __ATOMIC_RELAXED);
+        __atomic_store_n(&s->pending_sp, sp, __ATOMIC_RELAXED);
+        __atomic_store_n(&s->pending, 1, __ATOMIC_RELEASE);
     }
 }
 
@@ -232,12 +235,16 @@ int bgcg_install(int signals, int block_mode, size_t null_limit)
     for (int i = 0; i < SLOTS; i++)
     {
         slot_t* s = &g_slots[i];
-        if ((signals & s->bit) == 0 || !s->has_runtime || s->installed) { continue; }
+        if ((signals & s->bit) == 0 || !s->has_runtime) { continue; }
         if (s->bit == BGCG_FPE && !BGCG_IS_X86) { continue; } /* arm64 never raises SIGFPE for a managed division */
 
         struct sigaction cur;
         memset(&cur, 0, sizeof cur);
         if (sigaction(s->signo, NULL, &cur) != 0) { continue; }
+        /* Already gated and still in front: nothing to do. Gated before, but the SDK has since put its saved handler back (a stop) and
+           installed a new one (the next launch): the slot is stale, take the new SDK handler and go in front of it again. */
+        if (s->installed && handler_address(&cur) == (uintptr_t)gate) { installed |= s->bit; continue; }
+        s->installed = 0;
         if (handler_address(&cur) == handler_address(&s->runtime)) { continue; } /* the SDK did not take this signal */
 
         s->sdk = cur;
