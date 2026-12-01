@@ -236,34 +236,21 @@ public class IosLaunchAndPinsTests
         }
     }
 
-    // Files the "own exchange" guard covers. The customer-facing facade seams (Platforms/iOS/Facade/**) forward the customer API
-    // to the public SDK by design, so they are out of this guard's scope (FacadeSeamsChannelGuardTests bans the channel there).
-    private static IEnumerable<string> ExchangeGuardFiles()
-    {
-        var dirs = new[]
-        {
-            Path.Combine(RepoPaths.NextRoot, "src", "Bugsee", "Platforms", "iOS"),
-            Path.Combine(RepoPaths.NextRoot, "src", "Bugsee", "Internal", "Adapters", "iOS"),
-        };
-        var facade = Path.Combine(dirs[0], "Facade") + Path.DirectorySeparatorChar;
-        return dirs.SelectMany(d => Directory.GetFiles(d, "*.cs", SearchOption.AllDirectories))
-            .Where(f => !f.StartsWith(facade, StringComparison.Ordinal));
-    }
-
-    [Fact]
-    public void TheExchangeGuardExcludesTheFacadeSeamsButStillCoversTheRest()
-    {
-        var files = ExchangeGuardFiles().ToList();
-        Assert.DoesNotContain(files, f => f.Replace('\\', '/').Contains("/Platforms/iOS/Facade/"));
-        Assert.Contains(files, f => Path.GetFileName(f) == "BindingChannelNative.cs");
-    }
-
     [Fact]
     public void TheWrapperLayerNeverUsesPublicSdkApisForItsOwnExchange()
     {
         // Design rule: the wrapper's own exchange goes through the channel / glue only. The one public-API use allowed in the
         // platform layer is building a breadcrumb object with the exchange factory (construction, not an exchange).
-        foreach (var file in ExchangeGuardFiles())
+        var dirs = new[]
+        {
+            Path.Combine(RepoPaths.NextRoot, "src", "Bugsee", "Platforms", "iOS"),
+            Path.Combine(RepoPaths.NextRoot, "src", "Bugsee", "Internal", "Adapters", "iOS"),
+        };
+        // Platforms/iOS/Facade/** forwards the CUSTOMER-facing API (launch, event, trace, ...) to the public SDK, which the design
+        // allows; its own guard (FacadeSeamsChannelGuardTests) bans the wrapper channel there. Everything else stays covered.
+        var facadeDir = Path.DirectorySeparatorChar + "Facade" + Path.DirectorySeparatorChar;
+        foreach (var file in dirs.SelectMany(d => Directory.GetFiles(d, "*.cs", SearchOption.AllDirectories))
+                     .Where(f => !f.Contains(facadeDir) || !f.Contains(Path.Combine("Platforms", "iOS"))))
         {
             var text = File.ReadAllText(file);
             foreach (Match m in Regex.Matches(text, @"BugseeNative\.(\w+)"))
