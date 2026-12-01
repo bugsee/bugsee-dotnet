@@ -131,6 +131,29 @@ public class ManagedTreeCapsTests
         Assert.All(All(root).Skip(1).Where(n => Subitems(n).Any()), n => Assert.True(Truncated(n)));
     }
 
+    private static int DeepestStackFor(int length)
+    {
+        var chain = Chain(length);
+        var all = new System.Collections.Generic.List<FakeNode>();
+        for (var n = chain; ; n = n.Kids[0])
+        {
+            n.RecordFrames = true;
+            all.Add(n);
+            if (n.Kids.Count == 0) break;
+        }
+        Assert.NotNull(new WalkHarness().Run(chain));
+        return all.Max(n => n.MaxFrames);
+    }
+
+    [Fact]
+    public void TheAssemblePhaseUsesAnExplicitStackNotOneFramePerTreeLevel()
+    {
+        // The default cap of 200 levels must not cost 200 frames: a stack overflow cannot be caught (iOS main thread: 1 MB).
+        var shallow = DeepestStackFor(3);
+        var deep = DeepestStackFor(190);
+        Assert.True(deep - shallow < 20, "stack growth from 3 to 190 levels: " + (deep - shallow) + " frames");
+    }
+
     [Fact]
     public void ADepthCapOverrideIsHonoured()
     {

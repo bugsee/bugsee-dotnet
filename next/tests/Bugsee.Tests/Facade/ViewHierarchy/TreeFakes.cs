@@ -77,9 +77,17 @@ internal sealed class FakeNode : IBugseeViewNode
 
     public int Reads(string member) => _reads.TryGetValue(member, out var n) ? n : 0;
 
+    /// <summary>The deepest call stack seen at any member read while <see cref="RecordFrames"/> was on.</summary>
+    public int MaxFrames { get; private set; }
+    public bool RecordFrames { get; set; }
+
     private T Get<T>(string member, T value)
     {
         _reads[member] = Reads(member) + 1;
+        if (RecordFrames)
+        {
+            MaxFrames = Math.Max(MaxFrames, new System.Diagnostics.StackTrace().FrameCount);
+        }
         if (_throws.Contains(member))
         {
             throw new InvalidOperationException("SECRET-VIEW-TEXT in " + member);
