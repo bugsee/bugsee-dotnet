@@ -32,13 +32,13 @@ namespace BugseePlugin.Platforms.Droid
         public ChannelHolder? Channel => AndroidPlatformHost.Instance.ChannelHolder;
 
         /// <summary>Measured: the Android SDK does not call its log filter for Bugsee.Log lines.</summary>
-        public bool NativeFiltersExplicitLog => false;
+        public bool NativeFiltersExplicitLog => true;
 
         /// <summary>Measured: AndroidMessageHandler goes through URLConnection, which the SDK records too.</summary>
-        public bool NativeCapturesHttpClientTraffic => true;
+        public bool NativeCapturesHttpClientTraffic => false;
 
         /// <summary>Measured: the platform's trace listener writes a Trace line to logcat and the SDK captures that copy.</summary>
-        public bool NativeEchoesTraceToProcessLog => true;
+        public bool NativeEchoesTraceToProcessLog => false;
 
         public int MaxNetworkBodyBytes => NativeCaptureNames.BodyLimitFrom(ReadBodyLimit);
 
