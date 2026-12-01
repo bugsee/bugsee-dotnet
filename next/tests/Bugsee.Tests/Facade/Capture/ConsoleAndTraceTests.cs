@@ -290,6 +290,33 @@ public class ConsoleAndTraceTests
         Assert.Contains("no native Bugsee SDK", Assert.Single(log.Messages));
     }
 
+    // ---- trace-once (V finding logs.trace-once) ----
+
+    [Fact]
+    public void ALogcatCopyOfATraceLineIsDroppedOnceAndTheListenersLineIsNot()
+    {
+        using var s = new Scope();
+        var l = new BugseeTraceListener();
+        l.WriteLine("trace text");
+        Assert.Single(s.Logs);
+        // the platform's default listener wrote the same text to logcat and the SDK captured it: the native copy is the echo
+        Assert.Null(Assert.Single(s.Native.RunNativeLog(new LogEvent("app", "trace text", LogLevel.Debug, LogSource.Unknown, 5))));
+        Assert.Equal("trace text", Assert.Single(s.Native.RunNativeLog(new LogEvent("app", "trace text", LogLevel.Debug, LogSource.Unknown, 6)))!.Text);
+    }
+
+    [Fact]
+    public void TheFilterSeesATraceLineOnceNotTwice()
+    {
+        using var s = new Scope();
+        var seen = new List<string>();
+        Bugsee.SetLogFilter(e => { seen.Add(e.Text); return e; });
+        var l = new BugseeTraceListener();
+        l.WriteLine("trace once");
+        s.Native.RunNativeLog(Assert.Single(s.Logs), fromWrapper: true);
+        s.Native.RunNativeLog(new LogEvent("app", "trace once", LogLevel.Debug, LogSource.Unknown, 5));
+        Assert.Equal(new[] { "trace once" }, seen);
+    }
+
     // ---- the listener itself ----
 
     [Fact]
