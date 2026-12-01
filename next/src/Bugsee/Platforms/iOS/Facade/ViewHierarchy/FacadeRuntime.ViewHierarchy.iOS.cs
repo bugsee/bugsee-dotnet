@@ -66,11 +66,11 @@ namespace BugseePlugin.Platforms.Ios
         private static ProbeResult ReadOne(object handle)
         {
             var view = handle as UIView ?? throw new ArgumentException("handle");
-            var window = view.Window;
+            var window = view as UIWindow ?? view.Window; // a UIWindow has no window above it: it is its own
             var rect = window == null ? view.Bounds : ToScreen(view, window);
             return new ProbeResult(
                 true,
-                window != null,
+                ProbeAttachment.IsAttached(view is UIWindow, view.Window != null),
                 !view.Hidden,
                 (double)rect.X,
                 (double)rect.Y,
