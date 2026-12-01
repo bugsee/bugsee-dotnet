@@ -168,9 +168,19 @@ Phase (b) test evidence: red `daba6bc` (28 of 39 new tests failed against defaul
 tree and list normalisation, breadcrumb level mapping, session event, null check, `Interlocked`): all 21 killed. The platform classes are not covered by any test beyond compilation.
 The concurrent first-access regression (`LazySeamConcurrencyTests`: 8 threads behind a `Barrier`, many rounds; red in `286e327`, `LazyInitializer` in `09173df` still ran the factory several times under a race, so the second red `b0a4520` (factory calls: expected 1, actual 8) was fixed in `8c89ec5` by building each seam once under a gate; mutation of the gate or the fast path turns the test red) covers `Data`, `Privacy`, `Performance` and the manual regions; no other `FacadeRuntime.<Area>.cs` of this module exists.
 
+### iOS secure-view ordering
+
+`addSecureView`, `removeSecureView` and `addSecureWebView` reach the SDK through the glue's `BGSNetRunOnMain` (inline on the main thread, otherwise `dispatch_async` to the main queue; it never waits). The main queue is FIFO, so:
+
+- add and remove posted from one background thread run in call order (the order the app made them).
+- Exception: a call made on the main thread runs inline, ahead of an earlier call still queued from another thread. Two threads racing have no defined order anyway, but "background add, then main-thread remove of the same view" can run remove first and leave the view secured.
+- The returned bool says only that the call was handed over; the SDK call may not have run yet.
+
+The fix (always `dispatch_async` for the secure-view calls) is in P1's glue and is requested in `p3-data-requests.md`; P3 does not edit the glue. The guarantee above is pinned by `SecureViewOrderingDocTests` (docs, request and the glue hop shape). Not run on a device.
+
 ## Not verified
 
-The full test run has one known failure that P3 may not fix: the G0-owned guard `IosLaunchAndPinsTests.TheWrapperLayerNeverUsesPublicSdkApisForItsOwnExchange` rejects the iOS seams' public API forwards (request 0 in `p3-data-requests.md`). Every other test passes (Release: Bugsee.Tests 927 of 928 pass, 0 warnings). An earlier attempt (`bb0d434`, `232cef9`) made it green by narrowing that guard; both were reverted (`898440b`, `47c9052`) because the file is G0-owned. P3's own replacement is `FacadeSeamsChannelGuardTests` (iOS facade seams never touch `BGSWrapperChannel`), which was born passing, so it is not red/green evidence; its evidence is a mutation (appending `BGSWrapperChannel` to a facade file fails it, then restored).
+The full test run is green. The G0 guard `IosLaunchAndPinsTests.TheWrapperLayerNeverUsesPublicSdkApisForItsOwnExchange` was rescoped by G0 to exclude `Platforms/iOS/Facade` (`f33673e` red, `da44fa0` green, merged in `0f5a649`); request 0 in `p3-data-requests.md` is resolved. Release results: Bugsee.Tests 941 of 941, ApiSurface 139, iOS bindings 122, Android bindings 65, Logging 1, Maui 1; `dotnet build Bugsee.Next.sln -c Release` 0 warnings, 0 errors. P3's own `FacadeSeamsChannelGuardTests` (iOS facade seams never touch `BGSWrapperChannel`) was born passing, so its evidence is a mutation (appending `BGSWrapperChannel` to a facade file fails it, then restored). The iOS severity cast is pinned by `IosSeverityCastTableTests` (mutation `+1` on the planned severity: 5 of 6 fail).
 
 Nothing in phase (b) has been run on a device or an emulator, and no Android or iOS unit test exercises the platform classes: they are compiled (Release, 0 warnings, both TFMs) and reviewed against the generated binding signatures only.
 What the host tests cover is the logic in `Internal/**`.
