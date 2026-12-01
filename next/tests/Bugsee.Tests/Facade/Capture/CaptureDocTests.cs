@@ -59,11 +59,11 @@ public class CaptureDocTests
     }
 
     [Theory]
-    [InlineData("`tests/Bugsee.Tests` 958")]
+    [InlineData("`tests/Bugsee.Tests` 967")]
     [InlineData("`NativeCaptureNamesTests` (56)")]
-    [InlineData("`NativeLogGlueTests` (17)")]
-    [InlineData("`NativeNetworkGlueTests` (19)")]
-    [InlineData("`NativeBreadcrumbGlueTests` (9)")]
+    [InlineData("`NativeLogGlueTests` (20)")]
+    [InlineData("`NativeNetworkGlueTests` (22)")]
+    [InlineData("`NativeBreadcrumbGlueTests` (12)")]
     [InlineData("`tests/Bugsee.iOS.Bindings.Tests` 122 (0 skipped)")]
     public void TheDocTestEvidenceMatchesTheTree(string needle) => Assert.Contains(needle, Doc());
 
