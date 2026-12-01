@@ -77,9 +77,11 @@ def emulators_in_device_list(output):
 
 def require_emulator(serial, runner):
     """runner(adb_args) -> stdout. Confirms the allowlisted serial really is an emulator (ro.boot.qemu == 1)."""
-    args = check_adb_args(["-s", serial, "shell", "getprop", "ro.boot.qemu"])
-    if (runner(args) or "").strip() != "1":
-        raise GuardError("refused: %s does not report ro.boot.qemu=1, not an emulator" % serial)
+    for prop in ("ro.boot.qemu", "ro.kernel.qemu"):  # older system images (API 29) only set the second
+        args = check_adb_args(["-s", serial, "shell", "getprop", prop])
+        if (runner(args) or "").strip() == "1":
+            return
+    raise GuardError("refused: %s does not report ro.boot.qemu=1 or ro.kernel.qemu=1, not an emulator" % serial)
 
 
 def check_simctl_args(args):
