@@ -47,12 +47,7 @@ namespace BugseePlugin.Platforms.Droid
 
             public void OnNewMessagesReceived(System.Collections.Generic.IList<string> newMessages)
             {
-                if (_received != null)
-                {
-                    var copy = new string[newMessages.Count];
-                    newMessages.CopyTo(copy, 0);
-                    _received(copy);
-                }
+                _received?.Invoke(NativeMessages.CopyOrEmpty(newMessages));
             }
         }
     }
