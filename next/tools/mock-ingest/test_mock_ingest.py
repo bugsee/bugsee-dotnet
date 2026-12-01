@@ -116,6 +116,13 @@ class Responses(Base):
         self.assertTrue(res["endpoint"].startswith(f"http://127.0.0.1:{self.srv.port}/upload/"))
         self.assertTrue(res["issue_id"] and res["recording_id"])
 
+    def test_session_post_answers_an_access_token(self):
+        # The Android SDK 7.6.1 reads result.access_token from the /v2/sessions answer (found in the SDK's own code); without it
+        # it retries the session and never posts an issue.
+        s, b, _ = call(self.srv, "POST", "/v2/sessions", b"{}")
+        self.assertEqual(s, 200)
+        self.assertTrue(json.loads(b)["result"]["access_token"])
+
     def test_upload_answers_503_by_default_and_mode_changes_it(self):
         self.assertEqual(call(self.srv, "PUT", "/upload/1", b"z")[0], 503)
         call(self.srv, "POST", "/__mode?upload=200")
