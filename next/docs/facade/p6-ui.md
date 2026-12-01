@@ -16,7 +16,7 @@ Evidence tags: **[V]** verified by a test or build in this branch; **[I]** infer
 | H3 | shake / screenshot triggers, style | options, owned by P2 (`Public/Options`); nothing here |
 | H4 | `SetKeyboardVisibility` | `[Obsolete]` no-op, done |
 | I1 | feedback members + `IFeedbackExtension` seam | done; the package side (`Bugsee.Feedback`) is phase (b) |
-| K3 | `BugseeSecure.IsSecure`, `BugseeSecureView` | `BugseeSecure.IsSecure` done (a8d5120), host tested; `BugseeSecureView` deferred (see Deferred) |
+| K3 | `BugseeSecure.IsSecure`, `BugseeSecureView` | `BugseeSecure.IsSecure` done (a8d5120), host tested; since fix pass B it also registers the element's native view with `AddSecureView` on handler changes (verified on iOS simulator and Android emulator, see verification.md); `BugseeSecureView` deferred (see Deferred) |
 | L1 | `CaptureViewHierarchy()` | done over a seam; the Android and iOS seam implementations call the bound native members (see Native mapping), not run on a device |
 | L2 | `SetViewHierarchyProvider(...)` | done (public extension point) |
 | L3 | MAUI view tree | the neutral core (collect, probe, assemble, privacy, caps, JSON) is done and fully tested; the MAUI element reader (`MauiTreeProvider`, `MauiViewNode`, `MauiHandles`) is done (a8d5120), host tested, not run on a device |
