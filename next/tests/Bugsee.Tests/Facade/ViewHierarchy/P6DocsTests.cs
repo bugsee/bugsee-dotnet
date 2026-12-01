@@ -1,4 +1,5 @@
 using System.IO;
+using System.Linq;
 using Xunit;
 
 namespace BugseePlugin.Tests.Facade.ViewHierarchy;
@@ -58,4 +59,126 @@ public class P6DocsTests
 
     [Fact]
     public void TheProbeRequestIsExplicit() => Assert.Contains("ViewProbe", Doc("p6-ui-requests.md").Replace("Java `ViewProbe`", "").Replace("p6-ui.md", ""));
+
+    private static string Section(string doc, string heading)
+    {
+        var at = doc.IndexOf(heading, System.StringComparison.Ordinal);
+        Assert.True(at >= 0, "no section " + heading);
+        var rest = doc.Substring(at + heading.Length);
+        var next = rest.IndexOf("\n## ", System.StringComparison.Ordinal);
+        return next < 0 ? rest : rest.Substring(0, next);
+    }
+
+    [Theory]
+    [InlineData("Bugsee.ext(Feedback.class)")]
+    [InlineData("showFeedbackActivity")]
+    [InlineData("setDefaultFeedbackGreeting")]
+    [InlineData("setOnNewFeedbackListener")]
+    [InlineData("+register")]
+    [InlineData("+shared")]
+    [InlineData("-setListener:")]
+    [InlineData("BugseeTheme.shared")]
+    [InlineData("KVC-free")]
+    [InlineData("+[Bugsee captureViewHierarchy]")]
+    public void TheNativeListsDoNotNameMembersTheCodeDoesNotUse(string stale)
+    {
+        var doc = Doc("p6-ui.md");
+        Assert.DoesNotContain(stale, Section(doc, "## Native mapping"));
+        Assert.DoesNotContain(stale, Section(doc, "## What phase (b) needs from P1"));
+    }
+
+    [Theory]
+    [InlineData("FeedbackAccess.Show")]
+    [InlineData("FeedbackAccess.SetGreeting")]
+    [InlineData("FeedbackAccess.SetListener")]
+    [InlineData("BGSNetFeedbackBridge.EnsureRegistered")]
+    [InlineData("BGSNetFeedbackBridge.Show")]
+    [InlineData("BGSNetFeedbackBridge.SetGreeting")]
+    [InlineData("BGSNetFeedbackBridge.SetHandlers")]
+    [InlineData("BGSNetBridge.SetAppearanceValue")]
+    [InlineData("BGSNetBridge.GetAppearanceValue")]
+    [InlineData("BGSNetBridge.CaptureViewHierarchy")]
+    [InlineData("Bugsee.AddSecureView")]
+    [InlineData("BGSNetBridge.AddSecureView")]
+    public void TheNativeListsNameTheP1RowsThatWereUsed(string member)
+    {
+        var doc = Doc("p6-ui.md");
+        Assert.Contains(member, Section(doc, "## Native mapping") + Section(doc, "## What phase (b) needs from P1"));
+    }
+
+    [Fact]
+    public void TheSecureViewDeferralDoesNotClaimTheNativeCallIsMissing()
+    {
+        var doc = Doc("p6-ui.md");
+        var deferred = Section(doc, "## Deferred");
+        var line = deferred.Split('\n').First(l => l.Contains("BugseeSecureView"));
+        Assert.DoesNotContain("not available", line);
+        Assert.Contains("already bound", line);
+    }
+
+    [Theory]
+    [InlineData("| L1 |")]
+    [InlineData("| L3 |")]
+    public void NoReaderRowPointsAtPhaseBWork(string row)
+    {
+        foreach (var line in Doc("p6-ui.md").Split('\n'))
+        {
+            if (line.StartsWith(row)) Assert.DoesNotContain("phase (b)", line);
+        }
+    }
+
+    [Fact]
+    public void NoDocumentNamesATypeThatDoesNotExist()
+    {
+        Assert.DoesNotContain("MauiTreeReader", Doc("p6-ui.md"));
+        Assert.DoesNotContain("MauiTreeReader", Doc("p6-ui-requests.md"));
+    }
+
+    [Fact]
+    public void TheIosHostWiringIsDescribedAsDone()
+    {
+        var requests = Doc("p6-ui-requests.md");
+        Assert.DoesNotContain("iOS answers nil in production", requests);
+        Assert.DoesNotContain("only this host-side call is missing", requests);
+        Assert.Contains("IosViewHierarchySlot", requests);
+    }
+
+    [Fact]
+    public void TheTestEvidenceMatchesACleanRun()
+    {
+        var evidence = Section(Doc("p6-ui.md"), "## Test evidence");
+        Assert.Contains("`Bugsee.Tests` 1077 passed", evidence);
+        Assert.DoesNotContain("1035", evidence);
+        Assert.Contains("`Bugsee.Maui.Tests` 40 passed", evidence);
+        Assert.Contains("135 passed, 4 failed", evidence);
+    }
+
+    [Fact]
+    public void RequestElevenStaysOpenAndTheBranchDoesNotClaimIt()
+    {
+        var doc = Doc("p6-ui.md");
+        Assert.DoesNotContain("closed by this branch", doc);
+        Assert.DoesNotContain("57e33d4", doc);
+        Assert.DoesNotContain("aa1b010", doc);
+        Assert.Contains("11.", Doc("p6-ui-requests.md"));
+        Assert.Contains("request 11", doc);
+        Assert.Contains("open", Section(doc, "## Unverified and open").Split('\n').First(l => l.Contains("request 11")));
+    }
+
+    [Fact]
+    public void TheMauiPublicApiBulletNamesEachMemberOnce()
+    {
+        var bullet = Doc("p6-ui.md").Split('\n').First(l => l.StartsWith("- **MAUI package**"));
+        var text = bullet + "\n" + Doc("p6-ui.md").Split('\n').SkipWhile(l => !l.StartsWith("- **MAUI package**")).Skip(1).First();
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(text, "`UseBugsee`"));
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(text, "`BugseeSecure`"));
+    }
+
+    [Fact]
+    public void TheIosBlackoutInferenceIsListedAsUnverified()
+    {
+        var unverified = Section(Doc("p6-ui.md"), "## Unverified and open");
+        Assert.Contains("IsBlackout", unverified);
+        Assert.Contains("blackout", unverified);
+    }
 }
