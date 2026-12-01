@@ -247,7 +247,11 @@ public class IosLaunchAndPinsTests
             Path.Combine(RepoPaths.NextRoot, "src", "Bugsee", "Platforms", "iOS"),
             Path.Combine(RepoPaths.NextRoot, "src", "Bugsee", "Internal", "Adapters", "iOS"),
         };
-        foreach (var file in dirs.SelectMany(d => Directory.GetFiles(d, "*.cs", SearchOption.AllDirectories)))
+        // Platforms/iOS/Facade/** forwards the CUSTOMER-facing API (launch, event, trace, ...) to the public SDK, which the design
+        // allows; its own guard (FacadeSeamsChannelGuardTests) bans the wrapper channel there. Everything else stays covered.
+        var facadeDir = Path.DirectorySeparatorChar + "Facade" + Path.DirectorySeparatorChar;
+        foreach (var file in dirs.SelectMany(d => Directory.GetFiles(d, "*.cs", SearchOption.AllDirectories))
+                     .Where(f => !f.Contains(facadeDir) || !f.Contains(Path.Combine("Platforms", "iOS"))))
         {
             var text = File.ReadAllText(file);
             foreach (Match m in Regex.Matches(text, @"BugseeNative\.(\w+)"))
