@@ -12,6 +12,8 @@ public sealed class LaunchConfig
     public string? Scenario { get; private set; }
     public string Endpoint { get; private set; } = "http://127.0.0.1:8196";
     public string Nonce { get; private set; } = Guid.NewGuid().ToString("N").Substring(0, 12);
+    /// <summary>True when a non-loopback --endpoint was given and ignored (the sample never talks to anything but loopback).</summary>
+    public bool EndpointRejected { get; private set; }
     public string Signal { get; private set; } = "segv";
     public string CrashSignals { get; private set; } = "all";
 
