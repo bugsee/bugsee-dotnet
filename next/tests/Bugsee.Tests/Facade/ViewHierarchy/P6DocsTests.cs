@@ -147,22 +147,51 @@ public class P6DocsTests
     public void TheTestEvidenceMatchesACleanRun()
     {
         var evidence = Section(Doc("p6-ui.md"), "## Test evidence");
-        Assert.Contains("`Bugsee.Tests` 1108 passed", evidence);
-        Assert.DoesNotContain("1035", evidence);
+        Assert.Contains("`Bugsee.Tests` 1111 passed", evidence);
+        Assert.DoesNotContain("1108", evidence);
         Assert.Contains("`Bugsee.Maui.Tests` 40 passed", evidence);
-        Assert.Contains("135 passed, 4 failed", evidence);
+        Assert.Contains("`Bugsee.ApiSurface.Tests` 149 passed", evidence);
+        Assert.DoesNotContain("135 passed, 4 failed", evidence);
     }
 
     [Fact]
-    public void RequestElevenStaysOpenAndTheBranchDoesNotClaimIt()
+    public void TheMauiWorkloadParagraphCountsTheRunsTests()
+    {
+        var unverified = Section(Doc("p6-ui.md"), "## Unverified and open");
+        Assert.Contains("`Bugsee.Maui.Tests` (40)", unverified);
+        Assert.DoesNotContain("(37)", unverified);
+    }
+
+    [Fact]
+    public void TheSurfaceResolverIsCarriedOnThisBranchSoTheSolutionRunIsGreen()
     {
         var doc = Doc("p6-ui.md");
-        Assert.DoesNotContain("closed by this branch", doc);
-        Assert.DoesNotContain("57e33d4", doc);
-        Assert.DoesNotContain("aa1b010", doc);
+        var line = Section(doc, "## Unverified and open").Split('\n').First(l => l.Contains("request 11"));
+        Assert.Contains("57e33d4", line);
+        Assert.Contains("aa1b010", line);
+        Assert.Contains("carried", line);
+        Assert.DoesNotContain("fail", line);
+        Assert.DoesNotContain("until G0 resolves request 11", Section(doc, "## Test evidence"));
         Assert.Contains("11.", Doc("p6-ui-requests.md"));
-        Assert.Contains("request 11", doc);
-        Assert.Contains("open", Section(doc, "## Unverified and open").Split('\n').First(l => l.Contains("request 11")));
+    }
+
+    [Fact]
+    public void TheDebugStackOverflowIsFixedNotDeferred()
+    {
+        var doc = Doc("p6-ui.md");
+        Assert.DoesNotContain("Not investigated in this change", doc);
+        Assert.DoesNotContain("Debug-build stack overflow", doc);
+        Assert.DoesNotContain("can also overflow its stack", doc);
+        Assert.Contains("explicit stack", doc);
+    }
+
+    [Fact]
+    public void TheFeedbackAvailabilityCheckIsDescribedAsWired()
+    {
+        var doc = Doc("p6-ui.md");
+        var bullet = Section(doc, "## Unverified and open").Split('\n').First(l => l.Contains("Feedback registration"));
+        Assert.Contains("IsAvailable", bullet);
+        Assert.Contains("returns `false`", bullet);
     }
 
     [Fact]
