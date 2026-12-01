@@ -23,6 +23,8 @@
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
     <AndroidGenerateResourceDesigner>true</AndroidGenerateResourceDesigner>
     <AndroidPackageFormat>apk</AndroidPackageFormat>
+    <!-- the harness installs the apk with plain adb install: no fast deployment (a Debug apk without embedded assemblies aborts at start) -->
+    <EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>
     <AndroidUseAapt2>true</AndroidUseAapt2>
   </PropertyGroup>
   <PropertyGroup Condition="$(TargetFramework.EndsWith('-android'))">

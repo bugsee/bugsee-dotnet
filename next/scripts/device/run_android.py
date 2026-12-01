@@ -74,6 +74,7 @@ def main(argv):
         print(adb(a.serial, "reverse", "tcp:%d" % a.port, "tcp:%d" % a.port), end="")
         if a.apk:
             meta["install"] = adb(a.serial, "install", "-r", "-t", a.apk, timeout=300).strip()
+        adb(a.serial, "shell", "am", "force-stop", PACKAGE)  # a second `am start` would only bring the old process to the front
         if not a.no_clear:
             adb(a.serial, "shell", "pm", "clear", PACKAGE)
         adb(a.serial, "shell", "pm", "grant", PACKAGE, "android.permission.POST_NOTIFICATIONS")
