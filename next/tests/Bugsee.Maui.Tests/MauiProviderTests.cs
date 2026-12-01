@@ -8,7 +8,7 @@ namespace BugseePlugin.Maui.Tests;
 
 public class MauiProviderTests
 {
-    private static MauiTreeProvider P(Application? app, BugseeMauiOptions? o = null) => new MauiTreeProvider(() => app, o ?? new BugseeMauiOptions());
+    private static MauiTreeProvider P(Window[]? windows, BugseeMauiOptions? o = null, object? app = null) => new MauiTreeProvider(() => windows, () => app, o ?? new BugseeMauiOptions());
 
     [Fact]
     public void ItNamesTheFrameworkAndItsVersion()
@@ -22,7 +22,7 @@ public class MauiProviderTests
     [Fact]
     public void RootTypeNameIsTheApplicationsType()
     {
-        Assert.Equal(typeof(MyApp).FullName, P(new MyApp()).RootTypeName);
+        Assert.Equal(typeof(MyApp).FullName, P(null, null, new MyApp()).RootTypeName);
     }
 
     private sealed class MyApp : Application { }
@@ -36,10 +36,7 @@ public class MauiProviderTests
     [Fact]
     public void TheRootsAreTheApplicationsWindowsAsWindowNodes()
     {
-        var app = new MyApp();
-        var w1 = new Window(new ContentPage());
-        app.OpenWindow(w1);
-        var roots = P(app).GetRoots();
+        var roots = P(new[] { new Window(new ContentPage()) }).GetRoots();
         Assert.Single(roots);
         Assert.Equal(BugseeViewNodeKind.Window, roots[0].Kind);
         Assert.Single(roots[0].Children);
@@ -48,12 +45,10 @@ public class MauiProviderTests
     [Fact]
     public void ExtraRootsFollowTheWindows()
     {
-        var app = new MyApp();
-        app.OpenWindow(new Window(new ContentPage()));
         var o = new BugseeMauiOptions();
         var extra = new ContentPage();
         o.ExtraRoots.Add(extra);
-        var roots = P(app, o).GetRoots();
+        var roots = P(new[] { new Window(new ContentPage()) }, o).GetRoots();
         Assert.Equal(2, roots.Count);
         Assert.Equal(BugseeViewNodeKind.Page, roots[1].Kind);
     }
@@ -63,35 +58,31 @@ public class MauiProviderTests
     {
         var o = new BugseeMauiOptions();
         o.ExtraRoots.Add(null!);
-        Assert.Empty(P(null, o).GetRoots());
+        o.ExtraRoots.Add(new ContentPage());
+        Assert.Single(P(null, o).GetRoots());
     }
 
     [Fact]
     public void AnApplicationAccessorThatThrowsGivesNoRoots()
     {
-        var p = new MauiTreeProvider(() => throw new System.InvalidOperationException("x"), new BugseeMauiOptions());
+        var p = new MauiTreeProvider(() => throw new System.InvalidOperationException("x"), () => null, new BugseeMauiOptions());
         Assert.Empty(p.GetRoots());
     }
 
     [Fact]
     public void TheAutomationIdOptionReachesTheNodes()
     {
-        var app = new MyApp();
-        var page = new ContentPage { AutomationId = "Home" };
-        app.OpenWindow(new Window(page));
-        var on = P(app).GetRoots()[0].Children[0];
+        var windows = new[] { new Window(new ContentPage { AutomationId = "Home" }) };
+        var on = P(windows).GetRoots()[0].Children[0];
         Assert.Equal("Home", on.AutomationId);
-        var off = P(app, new BugseeMauiOptions { IncludeAutomationIds = false }).GetRoots()[0].Children[0];
+        var off = P(windows, new BugseeMauiOptions { IncludeAutomationIds = false }).GetRoots()[0].Children[0];
         Assert.Null(off.AutomationId);
     }
 
     [Fact]
     public void EachCallStartsAFreshNodeCache()
     {
-        var app = new MyApp();
-        var w = new Window(new ContentPage());
-        app.OpenWindow(w);
-        var p = P(app);
+        var p = P(new[] { new Window(new ContentPage()) });
         Assert.NotSame(p.GetRoots()[0], p.GetRoots()[0]);
     }
 }

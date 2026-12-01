@@ -36,3 +36,9 @@ Nothing below was changed by P6; each item is something P6 needs in a file it do
 
 10. The MAUI sample (`samples/Bugsee.Sample.Maui`) and the design's device assertions (overlay of managed and native nodes, no sentinel text, secure subtree, cost p50/p95) are phase (b); they need the
     `maui-android`/`maui-ios` workloads on the runner.
+
+## G0 (ApiSurface guard)
+
+11. `tests/Bugsee.ApiSurface.Tests/ShippedAssemblies.cs` builds a `PathAssemblyResolver` from the framework reference assemblies only. `Bugsee.Maui` references `Microsoft.Maui.Controls`,
+    so `RealPackagesObeyTheReflectionRules(Bugsee.Maui, *)` and `ThePublicSurfaceIsTheSameOnEveryTargetFrameworkOutsidePlatforms` throw FileNotFoundException. Please add the MAUI
+    package assemblies (NuGet cache `microsoft.maui.*/8.0.100/lib/net8.0`) to the resolver.

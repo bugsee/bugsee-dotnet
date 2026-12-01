@@ -159,8 +159,12 @@ output), caching the managed source in the hub (every source reads the hub's cur
 - **Everything native.** No Android or iOS code of this module ran: probe geometry, the iOS coordinate-space conversion, `FLAG_SECURE`, the iOS router in the real glue, the
   appearance setters, the feedback extension. [I]
 - **The 40 ms budget** is the design's proposal and is unmeasured (design 9, gate 1). The caps are parameters of `ViewTreeLimits`.
-- **No MAUI code exists yet**: `Microsoft.Maui.Controls` is not in the local package cache and the machine has no maui workload, so `MauiTreeReader`, `UseBugsee`,
-  `BugseeSecure`, `BugseeSecureView` and `ExtraRoots` are not written (they would be unverified code). The neutral core was built so that `MauiTreeReader` is only a property mapper.
+- **MAUI workload**: `dotnet workload list` shows `maui 8.0.100` and `android 34.0.154` installed (no install was needed); `Microsoft.Maui.Controls 8.0.100` is referenced.
+  `Bugsee.Maui` builds Release with 0 warnings on net8.0, net8.0-android and net8.0-ios, and `Bugsee.Maui.Tests` (37) pass on the host. The MAUI reader (`MauiViewNode`,
+  `MauiHandles` safe `PlatformView`/`ContainerView` reads, `MauiTreeProvider`, `UseBugsee`, `BugseeSecure.IsSecure`) is **not verified on a device or emulator**.
+  `BugseeSecureView` and the native batched `ViewProbe` call from the MAUI side are not written here. [I]
+- **ApiSurface guard cannot load MAUI**: 4 `Bugsee.ApiSurface.Tests` cases fail (`FileNotFoundException: Microsoft.Maui.Controls`) because the G0 reference resolver does not include the
+  MAUI reference assemblies (request 11). Not edited here (G0-owned).
 - **Clip rule for scroll views.** The design drops an off-screen `ScrollView`/`ItemsView`/`ListView` subtree; the neutral core uses `Page` or the probe's `ClipsChildren`
   for that. It holds if those controls clip natively. [I, device test]
 - **Feedback registration.** A module initializer in `Bugsee.Feedback` only runs once the assembly is loaded; an app that references the package but never touches its types

@@ -69,7 +69,7 @@ public class MauiHandlesTests
     public void AHandlerThatThrowsIsNoHandleAndNeverThrows()
     {
         Assert.Null(MauiHandles.Read(new ElementOnly { Throws = true }));
-        Assert.Same(null, MauiHandles.Read(new ViewHandlerFake { ContainerThrows = true, Native = null }));
+        Assert.Null(MauiHandles.Read(new ViewHandlerFake { ContainerThrows = true, Native = null }));
     }
 
     [Fact]

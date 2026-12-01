@@ -1,3 +1,6 @@
+using System.Collections.Generic;
+using Microsoft.Maui.Controls;
+
 namespace BugseePlugin.Maui
 {
     /// <summary>
@@ -16,5 +19,8 @@ namespace BugseePlugin.Maui
 
         /// <summary>Whether the tree carries developer-assigned <c>AutomationId</c>s (never any text). Default true.</summary>
         public bool IncludeAutomationIds { get; set; } = true;
+
+        /// <summary>Extra top-level elements to report after the application's windows (for example a page shown outside any window). Null entries are ignored.</summary>
+        public IList<Element> ExtraRoots { get; } = new List<Element>();
     }
 }
