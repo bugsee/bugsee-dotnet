@@ -145,6 +145,13 @@ Final run (Release): `dotnet test tests/Bugsee.Tests` 900 passed, ApiSurface 139
 ## Not verified
 
 * The real `AppDomain.UnhandledException` and `TaskScheduler.UnobservedTaskException` subscriptions (the event wiring is process-wide and cannot be raised in a unit test without polluting other suites); device scenarios D-A / D-i.
+* **Known trade-off: abort inside `AppDomain.UnhandledException`.** The abort runs synchronously in our delegate. Delegates subscribed after
+  ours (an app logger added after `LaunchAsync`, another reporter) do not run for a terminating exception, and on Android, where the event is
+  raised inside the Java uncaught-exception chain, the platform default handler and Java-side reporters are skipped (the review finding is accurate).
+  It is the cost of the dotnet/runtime#137726 workaround. No safer ordering is available that we can verify: .NET gives no way to run last among
+  subscribers, a deferred abort (another thread, `ProcessExit`) races the runtime's own termination and ProcessExit is not guaranteed on an
+  unhandled crash, and returning leaves the runtime to abort through the startup SIGABRT handler, which is the loss the workaround avoids.
+  Mitigation today: subscribe other handlers before `LaunchAsync`. An opt-in flag is the remaining design option. NOT VERIFIED on a device or emulator.
 * Whether Android files a second JVM-side crash for the same incident after our record and abort, and whether iOS keeps the override report (plan F4 open item): measure on device.
 * The backend route and field acceptance for the payload above (open question 1), including `pdb_id`.
 * That `abort()` after recording yields exactly one crash in the SDK on CoreCLR and on Mono (plan says record yourself and abort; unmeasured here).
