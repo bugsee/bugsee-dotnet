@@ -126,8 +126,8 @@ public class FeedbackBindingTests
         // tasks of a package build (CI run 46578956705 still failed on BugseeFeedback.private.swiftinterface); the swiftc driver
         // flag, unwrapped (with -Xfrontend it is still ignored), does. Library evolution stays on, interfaces are still emitted.
         Assert.Contains("OTHER_SWIFT_FLAGS=-no-verify-emitted-module-interface", script);
-        Assert.DoesNotContain("SWIFT_VERIFY_EMITTED_MODULE_INTERFACE=NO", script);
-        Assert.DoesNotContain("-Xfrontend -no-verify", script);
+        Assert.DoesNotMatch(@"-configuration .*SWIFT_VERIFY_EMITTED_MODULE_INTERFACE=NO", script); // comments may mention it
+        Assert.DoesNotMatch(@"OTHER_SWIFT_FLAGS=.*-Xfrontend", script);
         Assert.Contains("BUILD_LIBRARY_FOR_DISTRIBUTION=YES", script);
         // The effective interface-related facts reach the log, so a CI failure is diagnosable without another round trip.
         Assert.Contains("SwiftVerifyEmittedModuleInterface", script);
