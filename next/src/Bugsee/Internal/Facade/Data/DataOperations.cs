@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using BugseePlugin.Internal.Channel;
+using BugseePlugin.Internal.Facade.Capture;
 using BugseePlugin.Internal.Facade.Core;
 using BugseePlugin.Internal.Safety;
 
@@ -121,8 +123,19 @@ namespace BugseePlugin.Internal.Facade.Data
                 return;
             }
 
-            rt.Data.Log(SurrogateSanitizer.Sanitize(message)!, NormalizeLevel(level));
-            rt.NoteDropped("Log");
+            var text = SurrogateSanitizer.Sanitize(message)!;
+            var normalized = NormalizeLevel(level);
+            // The app's SetLogFilter must see this line too. Where the SDK does not run it for Bugsee.Log (Android) the wrapper does,
+            // before the line reaches the SDK, so an unredacted secret never enters a report.
+            rt.CaptureEngine.FilterExplicitLog(text, CaptureConversions.ToChannelLevel(normalized), kept =>
+            {
+                if (kept == null || kept.Text == null)
+                {
+                    return;
+                }
+                rt.Data.Log(kept.Text, kept.Level.HasValue ? CaptureConversions.FromChannelLevel(kept.Level) : normalized);
+                rt.NoteDropped("Log");
+            });
         }
 
         /// <summary>An unknown level (including <see cref="BugseeLogLevel.Invalid"/>) is recorded as Info, like the previous SDK.</summary>

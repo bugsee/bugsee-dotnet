@@ -62,6 +62,16 @@ public class PlatformCaptureFilesTests
     }
 
     [Fact]
+    public void TheAndroidNetworkFilterKeepsTheBuiltInRedactionFirst()
+    {
+        // Measured on a device: a native network filter replaces the SDK's redaction (Authorization reached the bundle unredacted).
+        // Every Android network filter, the user's and the wrapper's own composite, must run the default sanitizer first.
+        var text = All("Android");
+        Assert.Contains("DefaultNetworkSanitizer", text);
+        Assert.DoesNotContain("filter, null,", text);
+    }
+
+    [Fact]
     public void TheAndroidEntryWrappersCastLazilyInsideTheGlueGuard()
     {
         // `new AndroidXEntry(native)` runs as an ARGUMENT, before the glue's try. A cast there (a type-erased EventFilter handing over

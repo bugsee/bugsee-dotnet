@@ -31,6 +31,8 @@ public static class Scenarios
 
     private static async Task<bool> Launch(LaunchConfig cfg, bool crashScenario)
     {
+        // The app's own evidence posts to the harness endpoint are not what is under test: keep them out of every report (V finding, harness self-leak).
+        Bugsee.SetNetworkEventFilter(e => cfg.IsHarnessUrl(e.Url) ? null : e);
         if (cfg.Scenario == "facade")
         {
             await Evidence.Post(cfg, "status-before", Bugsee.Status.ToString()).ConfigureAwait(false);

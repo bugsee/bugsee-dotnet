@@ -56,6 +56,12 @@ public class FacadeAssertionTests
 
     [Fact] public void Good_evidence_passes() { var c = Run(); Assert.Empty(c.Failed()); Assert.True(c.Count >= 8); }
 
+    [Fact] public void The_harness_evidence_post_in_the_bundle_fails()
+    {
+        var network = "{\"version\":2,\"events\":[{\"mechanism\":\"dotnet\",\"url\":\"http://127.0.0.1:9/facade-dead-port\",\"type\":\"before\",\"custom\":{\"headers\":{\"Authorization\":\"<redacted>\"}}},{\"mechanism\":\"URLConnection\",\"url\":\"http://127.0.0.1:8196/__event\",\"method\":\"POST\",\"type\":\"before\"}]}";
+        OnlyFails(Run(bundle: GoodBundle(network: network)), "network.harness-not-captured");
+    }
+
     [Fact] public void Launched_before_Launching_fails()
     {
         var e = GoodEvents();

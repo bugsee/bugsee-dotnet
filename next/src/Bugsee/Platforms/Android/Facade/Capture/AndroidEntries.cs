@@ -47,6 +47,9 @@ namespace BugseePlugin.Platforms.Droid
         // Cast on first use, which is inside the glue's try: a failed cast must drop the event, never throw out of the Java callback.
         private INetworkEvent View => _cast ??= _native.JavaCast<INetworkEvent>();
 
+        /// <summary>Runs the SDK's built-in redaction on the event (a native network filter replaces it; measured on a device).</summary>
+        public void SanitizeWithDefault() => (Com.Bugsee.Library.Bugsee.DefaultNetworkSanitizer ?? throw new InvalidOperationException("no default network sanitizer")).Sanitize(View);
+
         public string Id => View.Id ?? string.Empty;
         public string? Method => View.Method;
         public string? Url => View.Url;

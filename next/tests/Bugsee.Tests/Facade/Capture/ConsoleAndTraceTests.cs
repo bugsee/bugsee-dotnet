@@ -49,9 +49,9 @@ public class ConsoleAndTraceTests
     {
         private readonly IDisposable _override;
 
-        public Scope(bool neutral = false, bool launched = true)
+        public Scope(bool neutral = false, bool launched = true, bool traceEchoed = false)
         {
-            Native = new FakeNativeCapture(launched);
+            Native = new FakeNativeCapture(launched) { NativeEchoesTraceToProcessLog = traceEchoed };
             Time = new ManualTime();
             Console = new FakeConsole();
             Trace = new FakeTrace();
@@ -290,7 +290,55 @@ public class ConsoleAndTraceTests
         Assert.Contains("no native Bugsee SDK", Assert.Single(log.Messages));
     }
 
-    // ---- the listener itself ----
+    // ---- trace-once (V finding logs.trace-once) ----
+
+    [Fact]
+    public void ALogcatCopyOfATraceLineIsDroppedOnceAndTheListenersLineIsNot()
+    {
+        using var s = new Scope(traceEchoed: true);
+        var l = new BugseeTraceListener();
+        l.WriteLine("trace text");
+        Assert.Single(s.Logs);
+        // the platform's default listener wrote the same text to logcat and the SDK captured it: the native copy is the echo
+        Assert.Null(Assert.Single(s.Native.RunNativeLog(new LogEvent("app", "trace text", LogLevel.Debug, LogSource.Unknown, 5))));
+        Assert.Equal("trace text", Assert.Single(s.Native.RunNativeLog(new LogEvent("app", "trace text", LogLevel.Debug, LogSource.Unknown, 6)))!.Text);
+    }
+
+    [Fact]
+    public void TheFilterSeesATraceLineOnceNotTwice()
+    {
+        using var s = new Scope(traceEchoed: true);
+        var seen = new List<string>();
+        Bugsee.SetLogFilter(e => { seen.Add(e.Text); return e; });
+        var l = new BugseeTraceListener();
+        l.WriteLine("trace once");
+        s.Native.RunNativeLog(Assert.Single(s.Logs), fromWrapper: true);
+        s.Native.RunNativeLog(new LogEvent("app", "trace once", LogLevel.Debug, LogSource.Unknown, 5));
+        Assert.Equal(new[] { "trace once" }, seen);
+    }
+
+    [Fact]
+    public void WhereThePlatformDoesNotEchoTraceNothingIsInstalledAndNoLineIsDropped()
+    {
+        using var s = new Scope(traceEchoed: false);
+        new BugseeTraceListener().WriteLine("trace text");
+        Assert.Single(s.Logs);
+        Assert.Null(s.Native.LogFilter);
+        Assert.DoesNotContain("log:set", s.Native.Calls);
+    }
+
+    [Fact]
+    public void ACategorisedWriteLineNotesNoCreditBecauseLogcatShowsADifferentText()
+    {
+        using var s = new Scope(traceEchoed: true);
+        Bugsee.SetLogFilter(e => e); // keeps a native filter installed so the (absent) credit is observable
+        new BugseeTraceListener().WriteLine("trace text", "mycat");
+        Assert.Single(s.Logs);
+        // the process-log copy carries the category, so the plain text never matches; an identical genuine line is kept, no credit is left behind
+        Assert.Equal("trace text", Assert.Single(s.Native.RunNativeLog(new LogEvent("app", "trace text", LogLevel.Debug, LogSource.Unknown, 5)))!.Text);
+    }
+
+// ---- the listener itself ----
 
     [Fact]
     public void WriteLineBecomesADebugLine()

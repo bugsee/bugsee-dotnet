@@ -28,6 +28,27 @@ namespace BugseePlugin.Internal.Facade.Capture
         /// <summary>The capture limit for one network body, in bytes (the launch option <c>MaxNetworkBodySize</c>).</summary>
         int MaxNetworkBodyBytes { get; }
 
+        /// <summary>
+        /// True when the SDK runs its log filter on a line the app wrote with <c>Bugsee.Log</c>. Android: false (measured on a device,
+        /// V finding logs.filter-redacts-api), so the wrapper runs the app's filter on those lines itself. iOS: not measured, so it
+        /// keeps the default (true) and the wrapper does not run the filter a second time.
+        /// </summary>
+        bool NativeFiltersExplicitLog => true;
+
+        /// <summary>
+        /// True when the SDK also records, natively, the traffic an <c>HttpClient</c> call sends (Android: <c>AndroidMessageHandler</c> goes
+        /// through <c>URLConnection</c>, measured on a device, V finding network.dead-port-once). The wrapper then drops the SDK's second copy
+        /// of an exchange it records itself. iOS: not measured, default false.
+        /// </summary>
+        bool NativeCapturesHttpClientTraffic => false;
+
+        /// <summary>
+        /// True when the platform's own trace listener copies a <c>Trace.WriteLine</c> line to the process log and the SDK captures that
+        /// copy as a second line (Android logcat, measured, V finding logs.trace-once). The wrapper then drops that copy once. Default false:
+        /// iOS is not measured, and arming the echo drop would install a native log filter that runs managed code on every native log line.
+        /// </summary>
+        bool NativeEchoesTraceToProcessLog => false;
+
         /// <summary>Installs the filter the SDK runs for every log line it records, or removes it (null). Android <c>setLogEventFilter</c>, iOS <c>+setLogEventFilter:</c>.</summary>
         void SetLogFilter(NativeLogFilter? filter);
 

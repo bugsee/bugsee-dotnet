@@ -50,4 +50,14 @@ public class LaunchConfigTests
         var c = LaunchConfig.FromArgs(new[] { "--bogus", "x", "--scenario", "" });
         Assert.Null(c.Scenario);
     }
+
+    [Theory]
+    [InlineData("http://127.0.0.1:8196/__event", true)]
+    [InlineData("http://127.0.0.1:8196/v2/sessions", true)]
+    [InlineData("http://127.0.0.1:9/facade-dead-port", false)]
+    [InlineData("http://127.0.0.1:81960/__event", false)]
+    [InlineData("https://api.example.invalid/", false)]
+    [InlineData(null, false)]
+    public void The_harness_endpoint_is_recognised_so_the_app_can_keep_its_own_evidence_out_of_capture(string? url, bool expected) =>
+        Assert.Equal(expected, LaunchConfig.FromArgs(new[] { "--endpoint", "http://127.0.0.1:8196" }).IsHarnessUrl(url));
 }

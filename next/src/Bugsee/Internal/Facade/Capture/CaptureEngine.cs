@@ -32,6 +32,9 @@ namespace BugseePlugin.Internal.Facade.Capture
         private ManagedFilter<NetworkEventRecord>? _userNetwork;
         private ManagedFilter<BreadcrumbRecord>? _userCrumb;
         private int _echoRequired;
+        private int _echoTrace;
+        private int _httpEchoArmed;
+        private readonly HttpEchoTable _httpEcho;
         private int _logInstalled;
         private int _networkInstalled;
         private int _crumbInstalled;
@@ -42,6 +45,7 @@ namespace BugseePlugin.Internal.Facade.Capture
             Trace = new TraceCapture(trace ?? SystemTraceSurface.Instance);
             _native = native ?? throw new ArgumentNullException(nameof(native));
             _echo = new ConsoleEchoTable(clock);
+            _httpEcho = new HttpEchoTable(clock);
             _logBridge = new FilterBridge<LogEvent>(scheduler);
             _networkBridge = new FilterBridge<NetworkEventRecord>(scheduler);
             _crumbBridge = new FilterBridge<BreadcrumbRecord>(scheduler);
@@ -77,6 +81,61 @@ namespace BugseePlugin.Internal.Facade.Capture
                 _logs.Log(tag, text, level, source);
             }
             return true;
+        }
+
+        /// <summary>
+        /// Runs the app's log filter for a line written with <c>Bugsee.Log</c> when the SDK would not (<see cref="INativeCapture.NativeFiltersExplicitLog"/>
+        /// false), then hands the decision to <paramref name="deliver"/> (null drops the line). Fail closed: a filter that throws or misses
+        /// its deadline drops the line. With no user filter, or when the SDK filters these lines itself, the line is delivered unchanged.
+        /// </summary>
+        public void FilterExplicitLog(string message, LogLevel? level, Action<LogEvent?> deliver)
+        {
+            var user = Volatile.Read(ref _userLog);
+            if (user == null || _native.NativeFiltersExplicitLog)
+            {
+                deliver(new LogEvent(null, message, level, LogSource.Custom, -1));
+                return;
+            }
+            _logBridge.Run(new LogEvent(null, message, level, LogSource.Custom, -1), user, deliver, DeadlineFor(FilterKind.Log));
+        }
+
+        /// <summary>
+        /// Records a line the <see cref="BugseeTraceListener"/> produced. The platform's own trace listener writes the same text to the
+        /// process log, which the SDK captures as a second line, so the echo drop is armed (and a credit noted before the submit, so the
+        /// forward never races its own echo) and the process-log copy is dropped once, before the app's filter sees it (V finding logs.trace-once).
+        /// Only where the platform echoes (<see cref="INativeCapture.NativeEchoesTraceToProcessLog"/>), and only for an untagged line: the
+        /// process-log copy of a line with a category or source carries it, so the plain text would never match and the credit would linger.
+        /// </summary>
+        public bool AddTraceLog(string? tag, string text, LogLevel? level)
+        {
+            if (_logs == null) return false;
+            if (tag == null && _native.NativeEchoesTraceToProcessLog)
+            {
+                if (Interlocked.Exchange(ref _echoTrace, 1) == 0)
+                {
+                    SyncLogInstall();
+                }
+                _echo.NoteForwarded(text);
+            }
+            return AddLog(tag, text, level, LogSource.Custom);
+        }
+
+        /// <summary>
+        /// Submits one stage of an <c>HttpClient</c> exchange the wrapper records. Where the SDK records that traffic too
+        /// (<see cref="INativeCapture.NativeCapturesHttpClientTraffic"/>) the exchange is noted first, so the SDK's copy is dropped once.
+        /// </summary>
+        public bool AddHttpEvent(NetworkEventRecord networkEvent)
+        {
+            if (_network == null || networkEvent == null) return false;
+            if (_native.NativeCapturesHttpClientTraffic)
+            {
+                _httpEcho.NoteWrapperEvent(networkEvent.Id, networkEvent.Method, networkEvent.Url, string.Equals(networkEvent.Stage, "Before", StringComparison.OrdinalIgnoreCase));
+                if (Interlocked.Exchange(ref _httpEchoArmed, 1) == 0)
+                {
+                    SyncNetworkInstall();
+                }
+            }
+            return AddNetworkEvent(networkEvent);
         }
 
         public bool AddNetworkEvent(NetworkEventRecord networkEvent)
@@ -148,6 +207,11 @@ namespace BugseePlugin.Internal.Facade.Capture
 
         private void NativeNetwork(NetworkEventRecord networkEvent, Action<NetworkEventRecord?> decide)
         {
+            if (_native.NativeCapturesHttpClientTraffic && _httpEcho.IsEcho(networkEvent.Id, networkEvent.Method, networkEvent.Url, networkEvent.Stage))
+            {
+                Answer(decide, null);
+                return;
+            }
             var user = Volatile.Read(ref _userNetwork);
             if (user == null)
             {
@@ -169,10 +233,10 @@ namespace BugseePlugin.Internal.Facade.Capture
         }
 
         private void SyncLogInstall()
-            => Sync(ref _logInstalled, () => Volatile.Read(ref _userLog) != null || Volatile.Read(ref _echoRequired) != 0, on => _native.SetLogFilter(on ? NativeLog : (NativeLogFilter?)null));
+            => Sync(ref _logInstalled, () => Volatile.Read(ref _userLog) != null || Volatile.Read(ref _echoRequired) != 0 || Volatile.Read(ref _echoTrace) != 0, on => _native.SetLogFilter(on ? NativeLog : (NativeLogFilter?)null));
 
         private void SyncNetworkInstall()
-            => Sync(ref _networkInstalled, () => Volatile.Read(ref _userNetwork) != null, on => _native.SetNetworkEventFilter(on ? NativeNetwork : (ManagedFilter<NetworkEventRecord>?)null));
+            => Sync(ref _networkInstalled, () => Volatile.Read(ref _userNetwork) != null || Volatile.Read(ref _httpEchoArmed) != 0, on => _native.SetNetworkEventFilter(on ? NativeNetwork : (ManagedFilter<NetworkEventRecord>?)null));
 
         private void SyncCrumbInstall()
             => Sync(ref _crumbInstalled, () => Volatile.Read(ref _userCrumb) != null, on => _native.SetBreadcrumbFilter(on ? NativeBreadcrumb : (ManagedFilter<BreadcrumbRecord>?)null));

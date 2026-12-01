@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.Text;
+using BugseePlugin.Internal.Facade.Capture;
 using BugseePlugin.Internal.Facade.Core;
 
 namespace BugseePlugin
@@ -114,7 +115,12 @@ namespace BugseePlugin
             {
                 return;
             }
-            Bugsee.AddLogEntry(string.IsNullOrEmpty(tag) ? null : tag, text, level);
+            var engine = FacadeRuntime.Current.CaptureEngine;
+            if (!engine.IsAvailable)
+            {
+                return;
+            }
+            engine.AddTraceLog(string.IsNullOrEmpty(tag) ? null : tag, text, CaptureConversions.ToChannelLevel(level));
         }
 
         private static BugseeLogLevel LevelOf(TraceEventType type)
