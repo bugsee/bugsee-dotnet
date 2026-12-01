@@ -4,12 +4,12 @@ P7 edits none of these files. Each is a request to the owner.
 
 ## To P2 (CrashHandlerStrategy, launch path)
 
-Wire the three calls documented in `p7-crashgate.md` section 6, inline and synchronous, never posted, never throwing:
+Wire the two calls documented in `p7-crashgate.md` section 6, inline and synchronous, never posted, never throwing:
 
 1. Before building the launch options: `CrashGateHook.Resolve(requestedStrategy, platform, apiLevel, explicitMask)`; pass
-   `resolution.EffectiveMask` as the crash-signals option.
-2. Immediately before the native SDK launch: `CrashGateController.Create(resolution.Plan).BeforeLaunch()`.
-3. Immediately after the native launch returned: `controller.AfterLaunch()`.
+   `resolution.EffectiveMask` as the crash-signals option. Resolve takes the snapshot itself (before the mask is final) and
+   widens the mask only if the snapshot covers the gated signals.
+2. Immediately after the native launch returned: `resolution.Controller!.AfterLaunch()` (no separate `BeforeLaunch` call needed).
 
 Until then the gate is inert and the default mask stays ABRT|ILL|TRAP.
 

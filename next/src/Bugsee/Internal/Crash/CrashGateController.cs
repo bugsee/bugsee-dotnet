@@ -48,6 +48,14 @@ internal sealed class CrashGateController
         Outcome = plan.Active ? CrashGateOutcome.NotRun : CrashGateOutcome.NotActive;
     }
 
+    /// <summary>The same controller state (snapshot taken, outcome) for the plan that the final mask produced.</summary>
+    internal CrashGateController WithPlan(CrashGatePlan plan) => new(plan, _native)
+    {
+        _snapshotTaken = _snapshotTaken,
+        _snapshot = _snapshot,
+        Outcome = plan.Active ? Outcome : CrashGateOutcome.NotActive,
+    };
+
     public static CrashGateController Create(CrashGatePlan plan) => new(plan, CrashGateInterop.Instance);
 
     public CrashGateOutcome Outcome { get; private set; }

@@ -47,15 +47,20 @@ called from managed code by P/Invoke (`Internal/Crash/CrashGateInterop.cs`). Rea
 on a Mac host for the child-process harness; managed code decides everything else. The library is shipped per ABI as
 `AndroidNativeLibrary` items (request 1). **If the library is absent** (not packaged, wrong ABI) the P/Invoke throws
 `DllNotFoundException`, the controller catches it and the gate is simply not installed: behaviour is exactly the old one
-(SEGV/BUS stay out of the mask because the mask policy only adds them when the gate reports Active, section 7).
+(SEGV/BUS stay out of the mask because `CrashGateHook.Resolve` takes the snapshot before the mask is final and widens it only
+when the snapshot covers the gated signals; a missing library makes the snapshot throw, so the mask stays ABRT|ILL|TRAP, section 7).
 The managed/Java-visible fallback, with no native code at all, is the mask the SDK already honours
 (`capture.crash-signals`); that is the status quo and is the documented fallback when the gate is Off.
 
 iOS: the iOS native half is deferred. The C core is portable (the SIGFPE codes use the platform's `FPE_INTDIV`/`FPE_INTOVF`,
 which are 1 and 2 on Linux/Android and 7 and 8 on Darwin), but nothing wraps or builds it for iOS: there is no Objective-C glue,
-no build script and no test for it in this tree. `CrashGateInterop` binds `bgcg_*` to `__Internal` on iOS and there is
-no native code behind it yet, so any iOS call would fail to resolve. The planner keeps Apple Off (section 8), so the binding is
-never reached. Deferred reason: Apple needs the exception-port design of section 8 and device evidence first.
+no build script and no test for it in this tree. `CrashGateInterop` used to bind `bgcg_*` to `__Internal` on iOS with no native code behind it yet. Such a P/Invoke is resolved at link time (direct P/Invoke from
+AOT), and `Bugsee.dll` is not trimmed under the default trim mode, so binding `bgcg_*` there would plausibly fail an app's
+native link with undefined symbols, even though the planner keeps Apple Off (section 8) and the call is never reached at runtime.
+Therefore `CrashGateInterop` declares no P/Invoke at all under `#if IOS`: its three methods throw `DllNotFoundException`, which
+the controller reports as `NativeUnavailable`. A guard test fails if a `__Internal` import returns while there is no iOS native
+half. No app link was run to confirm the original link failure; the fix removes the symbols instead. Deferred reason: Apple needs
+the exception-port design of section 8 and device evidence first.
 
 ## 3a. Algorithm (native core, `bgcg_core.c`)
 
@@ -143,17 +148,16 @@ CrashGateResolution resolution = CrashGateHook.Resolve(
 // resolution.EffectiveMask -> pass as capture.crash-signals (policy default unless explicitMask was given)
 // resolution.Plan          -> Active, Reason, GatedSignals, BlockMode (all documented in section 5)
 
-// 2. Immediately BEFORE the native SDK launches:
-CrashGateController controller = CrashGateController.Create(resolution.Plan);     // uses the P/Invoke seam
-controller.BeforeLaunch();           // bgcg_snapshot; never throws
-// 3. Immediately AFTER the native launch call returned:
-controller.AfterLaunch();            // bgcg_install; never throws; controller.Installed tells the result
+// resolution.Controller    -> already holds the snapshot (bgcg_snapshot ran inside Resolve, before the mask was final)
+
+// 2. Immediately AFTER the native launch call returned:
+resolution.Controller!.AfterLaunch();   // a CrashGateController; bgcg_install; never throws; controller.Installed tells the result
 ```
 
 `CrashGateHook.Resolve` reads the runtime, version and architecture itself (`CrashRuntimeDetector`, `Environment.Version`,
-`RuntimeInformation.ProcessArchitecture`); the overload taking explicit values is what the tests use. A controller whose
-`BeforeLaunch` was not called installs nothing. Both calls are synchronous and inline (design rule S3: nothing is posted).
-P2 stays inert until it wires these three lines; the request is in `p7-crashgate-requests.md`.
+`RuntimeInformation.ProcessArchitecture`); the overload taking explicit values is what the tests use. `BeforeLaunch` stays idempotent (the snapshot is taken once), so a launch path that still calls it is harmless. A controller whose
+snapshot was not taken installs nothing. Both calls are synchronous and inline (design rule S3: nothing is posted).
+P2 stays inert until it wires these two calls; the request is in `p7-crashgate-requests.md`.
 
 ## 7. Recommended `CrashSignalMask` default as a function of strategy (pure code: `CrashGateMaskPolicy`)
 
@@ -166,6 +170,15 @@ Active **and** the gate is device verified:
 | not Active (any reason) | any | ABRT\|ILL\|TRAP | ABRT\|ILL\|TRAP\|FPE |
 | Active | no (`CrashGateEvidence.DeviceVerified` is `false`) | ABRT\|ILL\|TRAP | ABRT\|ILL\|TRAP\|FPE |
 | Active | yes | ABRT\|ILL\|TRAP\|SEGV\|BUS\|FPE | ABRT\|ILL\|TRAP\|SEGV\|BUS\|FPE |
+
+The snapshot is taken first (`Resolve` calls `BeforeLaunch`): the mask is widened only when the plan is Active, the gate is
+device verified **and** the snapshot covers a gated signal. A `NativeUnavailable` (library missing) or `NothingToGate` snapshot
+keeps ABRT|ILL|TRAP (plus FPE on arm) even with `DeviceVerified` true.
+
+**The install-after-launch window**: the install must follow the launch (it has to sit in front of the SDK's handlers), so a
+widened mask is already in effect when `AfterLaunch` runs. If `bgcg_install` then throws or returns 0, the SDK runs with SEGV|BUS
+and no gate: caught NullReferenceExceptions become false native crashes. The window is small (snapshot succeeded, install did
+not) and is not closed by this design; it is the install-after-launch window to watch in the device matrix of section 9.
 
 So the shipped default stays what it is until someone flips `CrashGateEvidence.DeviceVerified` after the device matrix in
 section 9 passed. An explicit embedder mask always wins and is validated by `CrashSignalMask.ToOptionValue`; an explicit mask
