@@ -25,4 +25,36 @@ public class CrashGateDocsTests
     {
         Assert.Contains(needle, Doc().Replace("**", ""));
     }
+
+    [Theory]
+    [InlineData("BGSCrashGate")]
+    [InlineData("build-crashgate.sh")]
+    [InlineData("a test keeps both in step")]
+    [InlineData("xcrun clang")]
+    public void TheDocDoesNotClaimIosNativeCodeThatDoesNotExist(string claim)
+    {
+        Assert.False(Directory.Exists(Path.Combine(RepoPaths.NextRoot, "src", "Bugsee.iOS.Bindings", "crashgate")), "the iOS native half exists now: update this test and the doc");
+        Assert.DoesNotContain(claim, Doc().Replace("**", ""));
+    }
+
+    [Theory]
+    [InlineData("iOS native half is deferred")]
+    [InlineData("no native code behind it yet")]
+    [InlineData("Linux x86_64 was not run natively")]
+    [InlineData("scripts/test-crashgate-ndk.sh")]
+    [InlineData("scripts/test-crashgate-linux-docker.sh")]
+    [InlineData("FPE_INTDIV")]
+    public void TheDocRecordsWhatWasRunAndHowToReproduceIt(string needle)
+    {
+        Assert.Contains(needle, Doc().Replace("**", ""));
+    }
+
+    [Fact]
+    public void EveryScriptTheDocNamesExists()
+    {
+        foreach (var name in new[] { "test-crashgate-host.sh", "test-crashgate-linux-docker.sh", "test-crashgate-ndk.sh" })
+        {
+            Assert.True(File.Exists(Path.Combine(RepoPaths.NextRoot, "src", "Bugsee.Android.Bindings", "crashgate", "scripts", name)), name + " is missing");
+        }
+    }
 }
