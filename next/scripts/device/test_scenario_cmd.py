@@ -44,5 +44,15 @@ class SimctlLaunch(unittest.TestCase):
             s.simctl_launch_args("booted", "x", {"scenario": "smoke", "endpoint": "http://192.168.0.2:1"})
 
 
+
+class FacadeScenario(unittest.TestCase):
+    def test_facade_scenario_is_allowed(self):
+        a = s.am_start_args(PKG, {"scenario": "facade", "endpoint": "http://127.0.0.1:8196", "nonce": "abc123"})
+        self.assertIn("facade", a)
+
+    def test_unknown_scenario_still_refused(self):
+        with self.assertRaises(g.GuardError):
+            s.am_start_args(PKG, {"scenario": "facadex", "endpoint": "http://127.0.0.1:8196"})
+
 if __name__ == "__main__":
     unittest.main()
