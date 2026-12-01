@@ -39,6 +39,8 @@ public class DeviceScenarioTests
 
     [DeviceFact] public void Secure_view() => AllPass(UiAssertions.SecureView(Load("secure"), new[] { "SECRET-TEXT-123" }, "secure-entry"));
 
+    [DeviceFact] public void Secure_pixels() => AllPass(UiAssertions.SecurePixelsHidden(Load("secure")));
+
     [DeviceFact] public void View_hierarchy() => AllPass(UiAssertions.ViewHierarchy(Load("vh"), new[] { "SECRET-TEXT-123" }));
 
     [DeviceFact] public void Managed_null_is_not_a_crash() => AllPass(CrashAssertions.ManagedNullIsNotACrash(Load("null"), Load("null-relaunch")));

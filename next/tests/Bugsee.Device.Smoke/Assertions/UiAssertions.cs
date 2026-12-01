@@ -23,6 +23,19 @@ public static class UiAssertions
         return -1;
     }
 
+    /// <summary>Pixel privacy: the secure view's colour is on the device screen (experiment) and in none of the report's screenshot.</summary>
+    public static IReadOnlyList<Check> SecurePixelsHidden(RunEvidence run)
+    {
+        var p = run.SecurePixels;
+        var onScreen = p != null && p.GroundTruth > 1000;
+        var hidden = p != null && p.Report < 20;
+        return new[]
+        {
+            Check.Of("secure.pixels-experiment", onScreen, "ground truth pixels=" + p?.GroundTruth),
+            Check.Of("secure.pixels-hidden", hidden, "report screenshot pixels of the secure colour=" + p?.Report),
+        };
+    }
+
     private static Bundle? WithViewTree(RunEvidence run) => run.Bundles.FirstOrDefault(b => b.Files.Keys.Any(k => k.EndsWith(".viewtree.json", StringComparison.Ordinal)));
 
     /// <summary>The report of a view with a BugseeSecure entry: no secret text in any file of the bundle, no developer identifier of the secure view in the tree.</summary>

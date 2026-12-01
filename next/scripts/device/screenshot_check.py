@@ -57,6 +57,17 @@ def count_color(data, rgb):
     return sum(1 for r in rows for x in range(w) if (r[x * bpp], r[x * bpp + 1], r[x * bpp + 2]) == tuple(rgb))
 
 
+def near_color_count(data, rgb, tol):
+    w, h, bpp, rows = _decode(data)
+    return sum(1 for r in rows for x in range(w)
+               if abs(r[x * bpp] - rgb[0]) <= tol and abs(r[x * bpp + 1] - rgb[1]) <= tol and abs(r[x * bpp + 2] - rgb[2]) <= tol)
+
+
+def secure_pixels(ground_truth_png, report_png, rgb, tol):
+    """How many pixels of the secure view's colour the device screenshot (ground truth) and the report screenshot hold."""
+    return {"ground_truth_pixels": near_color_count(ground_truth_png, rgb, tol), "report_pixels": near_color_count(report_png, rgb, tol)}
+
+
 if __name__ == "__main__":
     d = open(sys.argv[1], "rb").read()
     out = analyze(d)

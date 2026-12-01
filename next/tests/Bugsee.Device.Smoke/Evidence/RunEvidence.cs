@@ -39,8 +39,15 @@ public sealed class Bundle
     public string RequestType => Request is { } r && r.TryGetProperty("type", out var t) ? t.GetString() ?? "" : "";
 }
 
+/// <summary>Pixels of the secure view's colour in the device screenshot (ground truth) and in the screenshot inside the uploaded report.</summary>
+public sealed record SecurePixels(int GroundTruth, int Report);
+
 public sealed class RunEvidence
 {
+    public SecurePixels? SecurePixels { get; private set; }
+
+    public RunEvidence WithSecurePixels(SecurePixels? p) { SecurePixels = p; return this; }
+
     public RunEvidence(IReadOnlyList<AppEvent> events, IReadOnlyList<RecordedRequest> requests, IReadOnlyList<Bundle> bundles, IReadOnlyList<JsonElement> issuePosts, bool processAliveAtEnd)
     {
         Events = events; Requests = requests; Bundles = bundles; IssuePosts = issuePosts; ProcessAliveAtEnd = processAliveAtEnd;
@@ -101,7 +108,14 @@ public sealed class RunEvidence
             var m = JsonDocument.Parse(File.ReadAllBytes(meta)).RootElement;
             alive = m.TryGetProperty("pid", out var pid) && !string.IsNullOrWhiteSpace(pid.GetString());
         }
-        return new RunEvidence(events, requests, bundles, issues, alive) { Nonce = nonce };
+        SecurePixels? pixels = null;
+        var pj = Path.Combine(runDir, "secure-pixels.json");
+        if (File.Exists(pj))
+        {
+            var j = JsonDocument.Parse(File.ReadAllBytes(pj)).RootElement;
+            pixels = new SecurePixels(j.GetProperty("ground_truth_pixels").GetInt32(), j.GetProperty("report_pixels").GetInt32());
+        }
+        return new RunEvidence(events, requests, bundles, issues, alive) { Nonce = nonce }.WithSecurePixels(pixels);
     }
 
     private static IEnumerable<JsonElement> ReadArray(string path) =>
