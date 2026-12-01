@@ -67,6 +67,8 @@ public static class FacadeAssertions
             var net = Events(bundle, ".network.json").Where(e => (Str(e, "url") ?? "").Contains("facade-dead-port")).ToList();
             var befores = net.Where(e => Str(e, "type") == "before").ToList();
             checks.Add(Check.Of("network.dead-port-once", befores.Count == 1, "before events=" + befores.Count + " mechanisms=" + string.Join(",", befores.Select(e => Str(e, "mechanism")))));
+            var harness = Events(bundle, ".network.json").Count(e => (Str(e, "url") ?? "").Contains("/__event"));
+            checks.Add(Check.Of("network.harness-not-captured", harness == 0, "network events for the harness evidence endpoint=" + harness));
             var leaked = net.Count(e => Path(e, "custom", "headers", "Authorization") is { ValueKind: JsonValueKind.String } h && h.GetString() != "<redacted>");
             checks.Add(Check.Of("network.authorization-redacted", leaked == 0, "unredacted Authorization headers=" + leaked));
         }

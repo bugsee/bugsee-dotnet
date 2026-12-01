@@ -19,7 +19,14 @@ public sealed class LaunchConfig
     public string CrashSignals { get; private set; } = "all";
 
     /// <summary>True for a URL under the harness endpoint (the mock ingest). The app's own evidence posts must not appear in what Bugsee captures.</summary>
-    public bool IsHarnessUrl(string? url) => false;
+    public bool IsHarnessUrl(string? url)
+    {
+        if (string.IsNullOrEmpty(url) || !Uri.TryCreate(url, UriKind.Absolute, out var u) || !Uri.TryCreate(Endpoint, UriKind.Absolute, out var e))
+        {
+            return false;
+        }
+        return u.Scheme == e.Scheme && string.Equals(u.Host, e.Host, StringComparison.OrdinalIgnoreCase) && u.Port == e.Port;
+    }
 
     public static LaunchConfig Current { get; set; } = new LaunchConfig();
 
