@@ -292,13 +292,30 @@ BugseePlugin.BugseeVersionInfo
 BugseePlugin.BugseeVersionInfo.NativeSdkBuild.get -> string?
 BugseePlugin.BugseeVersionInfo.NativeSdkVersion.get -> string!
 BugseePlugin.BugseeVersionInfo.WrapperVersion.get -> string!
+BugseePlugin.BugseeViewContentKind
+BugseePlugin.BugseeViewContentKind.Drawing = 4 -> BugseePlugin.BugseeViewContentKind
+BugseePlugin.BugseeViewContentKind.Image = 1 -> BugseePlugin.BugseeViewContentKind
+BugseePlugin.BugseeViewContentKind.Map = 3 -> BugseePlugin.BugseeViewContentKind
+BugseePlugin.BugseeViewContentKind.Media = 5 -> BugseePlugin.BugseeViewContentKind
+BugseePlugin.BugseeViewContentKind.NativeHost = 6 -> BugseePlugin.BugseeViewContentKind
+BugseePlugin.BugseeViewContentKind.None = 0 -> BugseePlugin.BugseeViewContentKind
+BugseePlugin.BugseeViewContentKind.Web = 2 -> BugseePlugin.BugseeViewContentKind
+BugseePlugin.BugseeViewNodeKind
+BugseePlugin.BugseeViewNodeKind.Application = 0 -> BugseePlugin.BugseeViewNodeKind
+BugseePlugin.BugseeViewNodeKind.Composite = 5 -> BugseePlugin.BugseeViewNodeKind
+BugseePlugin.BugseeViewNodeKind.Layout = 3 -> BugseePlugin.BugseeViewNodeKind
+BugseePlugin.BugseeViewNodeKind.Page = 2 -> BugseePlugin.BugseeViewNodeKind
+BugseePlugin.BugseeViewNodeKind.View = 4 -> BugseePlugin.BugseeViewNodeKind
+BugseePlugin.BugseeViewNodeKind.Window = 1 -> BugseePlugin.BugseeViewNodeKind
 BugseePlugin.IBugsee
 BugseePlugin.IBugsee.AddBreadcrumb(BugseePlugin.BugseeBreadcrumb! crumb) -> bool
 BugseePlugin.IBugsee.AddLogEntry(string? tag, string? message, BugseePlugin.BugseeLogLevel level = BugseePlugin.BugseeLogLevel.Debug) -> bool
 BugseePlugin.IBugsee.AddNetworkEvent(BugseePlugin.BugseeNetworkEventInfo? networkEvent) -> bool
 BugseePlugin.IBugsee.AddSecureRect(BugseePlugin.IBugseeSecureRect! rect) -> void
+BugseePlugin.IBugsee.Appearance.get -> BugseePlugin.IBugseeAppearance!
 BugseePlugin.IBugsee.Assert(bool condition, string! description = "", string! location = "") -> void
 BugseePlugin.IBugsee.CaptureConsole(bool enabled) -> void
+BugseePlugin.IBugsee.CaptureViewHierarchy() -> void
 BugseePlugin.IBugsee.ClearAllAttributes() -> bool
 BugseePlugin.IBugsee.ClearAttribute(string! name) -> bool
 BugseePlugin.IBugsee.ClearLogFilter() -> void
@@ -345,13 +362,18 @@ BugseePlugin.IBugsee.RemoveSecureRect(BugseePlugin.IBugseeSecureRect! rect) -> v
 BugseePlugin.IBugsee.Resume() -> void
 BugseePlugin.IBugsee.SetAttachmentsHandler(System.Func<BugseePlugin.IBugseeReport!, System.Collections.Generic.IList<BugseePlugin.IBugseeAttachment!>!>? handler) -> void
 BugseePlugin.IBugsee.SetAttribute(string! name, object! value) -> bool
+BugseePlugin.IBugsee.SetFeedbackGreetingMessage(string? message) -> void
+BugseePlugin.IBugsee.SetKeyboardVisibility(bool isVisible) -> void
 BugseePlugin.IBugsee.SetLifecycleEventHandler(System.Action<BugseePlugin.BugseeLifecycleEventType>? handler) -> void
 BugseePlugin.IBugsee.SetLogFilter(System.Action<BugseePlugin.IBugseeLogEvent!, System.Action<BugseePlugin.IBugseeLogEvent?>!>? handler) -> void
 BugseePlugin.IBugsee.SetLogFilter(System.Func<BugseePlugin.BugseeLogEvent!, BugseePlugin.BugseeLogEvent?>? filter) -> void
 BugseePlugin.IBugsee.SetNetworkEventFilter(System.Action<BugseePlugin.IBugseeNetworkEvent!, System.Action<BugseePlugin.IBugseeNetworkEvent?>!>? handler) -> void
 BugseePlugin.IBugsee.SetNetworkEventFilter(System.Func<BugseePlugin.BugseeNetworkEventInfo!, BugseePlugin.BugseeNetworkEventInfo?>? filter) -> void
+BugseePlugin.IBugsee.SetNewFeedbackMessagesHandler(System.Action<string![]!>? handler) -> void
 BugseePlugin.IBugsee.SetReportHandler(BugseePlugin.IBugseeReportHandler? handler) -> void
 BugseePlugin.IBugsee.SetUserIdentifier(string? id) -> void
+BugseePlugin.IBugsee.SetViewHierarchyProvider(BugseePlugin.IBugseeViewHierarchyProvider? provider) -> void
+BugseePlugin.IBugsee.ShowFeedbackUI() -> void
 BugseePlugin.IBugsee.ShowReport(string? summary = null, string? description = null, BugseePlugin.BugseeSeverityLevel? severity = null, System.Collections.Generic.IReadOnlyList<string!>? labels = null) -> void
 BugseePlugin.IBugsee.StartBlackout() -> void
 BugseePlugin.IBugsee.StartSpan(string! operation, string? description = null) -> BugseePlugin.IBugseeSpan!
@@ -366,6 +388,9 @@ BugseePlugin.IBugsee.Upload(BugseePlugin.IBugseeExtendedReport! report) -> void
 BugseePlugin.IBugsee.Upload(string? summary = null, string? description = null, BugseePlugin.BugseeSeverityLevel? severity = null, System.Collections.Generic.IReadOnlyList<string!>? labels = null) -> void
 BugseePlugin.IBugsee.Version.get -> BugseePlugin.BugseeVersionInfo!
 BugseePlugin.IBugsee.WaitUntilLaunchedAsync(System.TimeSpan? timeout = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
+BugseePlugin.IBugseeAppearance
+BugseePlugin.IBugseeAppearance.Feedback.get -> BugseePlugin.IBugseeFeedbackAppearance!
+BugseePlugin.IBugseeAppearance.Report.get -> BugseePlugin.IBugseeReportAppearance!
 BugseePlugin.IBugseeAttachment
 BugseePlugin.IBugseeAttachment.DataBytes.get -> byte[]?
 BugseePlugin.IBugseeAttachment.DataBytes.set -> void
@@ -392,6 +417,65 @@ BugseePlugin.IBugseeExtendedReport.Severity.get -> BugseePlugin.BugseeSeverityLe
 BugseePlugin.IBugseeExtendedReport.Severity.set -> void
 BugseePlugin.IBugseeExtendedReport.Summary.get -> string?
 BugseePlugin.IBugseeExtendedReport.Summary.set -> void
+BugseePlugin.IBugseeFeedbackAppearance
+BugseePlugin.IBugseeFeedbackAppearance.ActionBarButtonBackgroundClickedColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeFeedbackAppearance.ActionBarButtonBackgroundClickedColor.set -> void
+BugseePlugin.IBugseeFeedbackAppearance.ActionBarColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeFeedbackAppearance.ActionBarColor.set -> void
+BugseePlugin.IBugseeFeedbackAppearance.BackgroundColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeFeedbackAppearance.BackgroundColor.set -> void
+BugseePlugin.IBugseeFeedbackAppearance.BarsColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeFeedbackAppearance.BarsColor.set -> void
+BugseePlugin.IBugseeFeedbackAppearance.BottomDelimiterColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeFeedbackAppearance.BottomDelimiterColor.set -> void
+BugseePlugin.IBugseeFeedbackAppearance.CloseButtonColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeFeedbackAppearance.CloseButtonColor.set -> void
+BugseePlugin.IBugseeFeedbackAppearance.DateTextColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeFeedbackAppearance.DateTextColor.set -> void
+BugseePlugin.IBugseeFeedbackAppearance.EmailBackgroundColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeFeedbackAppearance.EmailBackgroundColor.set -> void
+BugseePlugin.IBugseeFeedbackAppearance.EmailContinueActiveColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeFeedbackAppearance.EmailContinueActiveColor.set -> void
+BugseePlugin.IBugseeFeedbackAppearance.EmailContinueClickedColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeFeedbackAppearance.EmailContinueClickedColor.set -> void
+BugseePlugin.IBugseeFeedbackAppearance.EmailContinueNotActiveColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeFeedbackAppearance.EmailContinueNotActiveColor.set -> void
+BugseePlugin.IBugseeFeedbackAppearance.EmailSkipBackgroundClickedColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeFeedbackAppearance.EmailSkipBackgroundClickedColor.set -> void
+BugseePlugin.IBugseeFeedbackAppearance.EmailSkipColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeFeedbackAppearance.EmailSkipColor.set -> void
+BugseePlugin.IBugseeFeedbackAppearance.EmailSkipTextColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeFeedbackAppearance.EmailSkipTextColor.set -> void
+BugseePlugin.IBugseeFeedbackAppearance.ErrorTextColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeFeedbackAppearance.ErrorTextColor.set -> void
+BugseePlugin.IBugseeFeedbackAppearance.FeedbackVersionChangedTextColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeFeedbackAppearance.FeedbackVersionChangedTextColor.set -> void
+BugseePlugin.IBugseeFeedbackAppearance.IncomingBubbleColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeFeedbackAppearance.IncomingBubbleColor.set -> void
+BugseePlugin.IBugseeFeedbackAppearance.IncomingTextColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeFeedbackAppearance.IncomingTextColor.set -> void
+BugseePlugin.IBugseeFeedbackAppearance.InputBackgroundColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeFeedbackAppearance.InputBackgroundColor.set -> void
+BugseePlugin.IBugseeFeedbackAppearance.InputTextColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeFeedbackAppearance.InputTextColor.set -> void
+BugseePlugin.IBugseeFeedbackAppearance.InputTextHintColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeFeedbackAppearance.InputTextHintColor.set -> void
+BugseePlugin.IBugseeFeedbackAppearance.LoadingBarBackgroundColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeFeedbackAppearance.LoadingBarBackgroundColor.set -> void
+BugseePlugin.IBugseeFeedbackAppearance.LoadingTextColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeFeedbackAppearance.LoadingTextColor.set -> void
+BugseePlugin.IBugseeFeedbackAppearance.NavigationBarColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeFeedbackAppearance.NavigationBarColor.set -> void
+BugseePlugin.IBugseeFeedbackAppearance.OutgoingBubbleColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeFeedbackAppearance.OutgoingBubbleColor.set -> void
+BugseePlugin.IBugseeFeedbackAppearance.OutgoingTextColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeFeedbackAppearance.OutgoingTextColor.set -> void
+BugseePlugin.IBugseeFeedbackAppearance.TitleTextColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeFeedbackAppearance.TitleTextColor.set -> void
+BugseePlugin.IBugseeFeedbackAppearance.VersionChangedBackgroundColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeFeedbackAppearance.VersionChangedBackgroundColor.set -> void
+BugseePlugin.IBugseeFeedbackAppearance.VersionChangedTextColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeFeedbackAppearance.VersionChangedTextColor.set -> void
 BugseePlugin.IBugseeLaunchOptions
 BugseePlugin.IBugseeLaunchOptions.CaptureDeviceAndNetworkNames.get -> bool
 BugseePlugin.IBugseeLaunchOptions.CaptureDeviceAndNetworkNames.set -> void
@@ -471,6 +555,43 @@ BugseePlugin.IBugseeNetworkEvent.Url.set -> void
 BugseePlugin.IBugseeReport
 BugseePlugin.IBugseeReport.Severity.get -> BugseePlugin.BugseeSeverityLevel
 BugseePlugin.IBugseeReport.Type.get -> BugseePlugin.BugseeIssueType
+BugseePlugin.IBugseeReportAppearance
+BugseePlugin.IBugseeReportAppearance.ActionBarButtonBackgroundClickedColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeReportAppearance.ActionBarButtonBackgroundClickedColor.set -> void
+BugseePlugin.IBugseeReportAppearance.ActionBarColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeReportAppearance.ActionBarColor.set -> void
+BugseePlugin.IBugseeReportAppearance.ActionBarTextColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeReportAppearance.ActionBarTextColor.set -> void
+BugseePlugin.IBugseeReportAppearance.BackgroundColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeReportAppearance.BackgroundColor.set -> void
+BugseePlugin.IBugseeReportAppearance.CellBackgroundColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeReportAppearance.CellBackgroundColor.set -> void
+BugseePlugin.IBugseeReportAppearance.CloseButtonColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeReportAppearance.CloseButtonColor.set -> void
+BugseePlugin.IBugseeReportAppearance.DescriptionPlaceholder.get -> string?
+BugseePlugin.IBugseeReportAppearance.DescriptionPlaceholder.set -> void
+BugseePlugin.IBugseeReportAppearance.EditTextBackgroundColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeReportAppearance.EditTextBackgroundColor.set -> void
+BugseePlugin.IBugseeReportAppearance.EmailPlaceholder.get -> string?
+BugseePlugin.IBugseeReportAppearance.EmailPlaceholder.set -> void
+BugseePlugin.IBugseeReportAppearance.HintColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeReportAppearance.HintColor.set -> void
+BugseePlugin.IBugseeReportAppearance.LabelsPlaceholder.get -> string?
+BugseePlugin.IBugseeReportAppearance.LabelsPlaceholder.set -> void
+BugseePlugin.IBugseeReportAppearance.NavigationBarColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeReportAppearance.NavigationBarColor.set -> void
+BugseePlugin.IBugseeReportAppearance.PlaceholderColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeReportAppearance.PlaceholderColor.set -> void
+BugseePlugin.IBugseeReportAppearance.SendButtonColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeReportAppearance.SendButtonColor.set -> void
+BugseePlugin.IBugseeReportAppearance.SeverityLabelActiveColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeReportAppearance.SeverityLabelActiveColor.set -> void
+BugseePlugin.IBugseeReportAppearance.SummaryPlaceholder.get -> string?
+BugseePlugin.IBugseeReportAppearance.SummaryPlaceholder.set -> void
+BugseePlugin.IBugseeReportAppearance.TextColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeReportAppearance.TextColor.set -> void
+BugseePlugin.IBugseeReportAppearance.VersionColor.get -> BugseePlugin.BugseeColor?
+BugseePlugin.IBugseeReportAppearance.VersionColor.set -> void
 BugseePlugin.IBugseeReportHandler
 BugseePlugin.IBugseeReportHandler.OnAfterReportCreatedAsync(BugseePlugin.IBugseeReportProxy! report, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
 BugseePlugin.IBugseeReportHandler.OnBeforeReportCreatedAsync(BugseePlugin.IBugseeReportProxy! report, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
@@ -509,6 +630,26 @@ BugseePlugin.IBugseeSpan.SetName(string! name) -> BugseePlugin.IBugseeSpan!
 BugseePlugin.IBugseeSpan.SetStatus(BugseePlugin.BugseeSpanStatus status) -> BugseePlugin.IBugseeSpan!
 BugseePlugin.IBugseeSpan.StartChild(string! operation, string? description = null) -> BugseePlugin.IBugseeSpan!
 BugseePlugin.IBugseeTransaction
+BugseePlugin.IBugseeViewHierarchyProvider
+BugseePlugin.IBugseeViewHierarchyProvider.Framework.get -> string!
+BugseePlugin.IBugseeViewHierarchyProvider.FrameworkVersion.get -> string?
+BugseePlugin.IBugseeViewHierarchyProvider.GetRoots() -> System.Collections.Generic.IReadOnlyList<BugseePlugin.IBugseeViewNode!>!
+BugseePlugin.IBugseeViewHierarchyProvider.RootTypeName.get -> string!
+BugseePlugin.IBugseeViewNode
+BugseePlugin.IBugseeViewNode.AutomationId.get -> string?
+BugseePlugin.IBugseeViewNode.BaseTypeName.get -> string?
+BugseePlugin.IBugseeViewNode.Children.get -> System.Collections.Generic.IReadOnlyList<BugseePlugin.IBugseeViewNode!>!
+BugseePlugin.IBugseeViewNode.Content.get -> BugseePlugin.BugseeViewContentKind
+BugseePlugin.IBugseeViewNode.InputTransparent.get -> bool
+BugseePlugin.IBugseeViewNode.IsEnabled.get -> bool
+BugseePlugin.IBugseeViewNode.IsSecureBoundary.get -> bool
+BugseePlugin.IBugseeViewNode.IsVisible.get -> bool
+BugseePlugin.IBugseeViewNode.Kind.get -> BugseePlugin.BugseeViewNodeKind
+BugseePlugin.IBugseeViewNode.Opacity.get -> double
+BugseePlugin.IBugseeViewNode.PlatformHandle.get -> object?
+BugseePlugin.IBugseeViewNode.StyleId.get -> string?
+BugseePlugin.IBugseeViewNode.TypeName.get -> string!
+BugseePlugin.IBugseeViewNode.ZIndex.get -> int
 BugseePlugin.IOSLaunchOptions
 BugseePlugin.IOSLaunchOptions.CaptureAVPlayer.get -> bool
 BugseePlugin.IOSLaunchOptions.CaptureAVPlayer.set -> void
@@ -551,8 +692,10 @@ static BugseePlugin.Bugsee.AddBreadcrumb(BugseePlugin.BugseeBreadcrumb! crumb) -
 static BugseePlugin.Bugsee.AddLogEntry(string? tag, string? message, BugseePlugin.BugseeLogLevel level = BugseePlugin.BugseeLogLevel.Debug) -> bool
 static BugseePlugin.Bugsee.AddNetworkEvent(BugseePlugin.BugseeNetworkEventInfo? networkEvent) -> bool
 static BugseePlugin.Bugsee.AddSecureRect(BugseePlugin.IBugseeSecureRect! rect) -> void
+static BugseePlugin.Bugsee.Appearance.get -> BugseePlugin.IBugseeAppearance!
 static BugseePlugin.Bugsee.Assert(bool condition, string! description = "", string! location = "") -> void
 static BugseePlugin.Bugsee.CaptureConsole(bool enabled) -> void
+static BugseePlugin.Bugsee.CaptureViewHierarchy() -> void
 static BugseePlugin.Bugsee.ClearAllAttributes() -> bool
 static BugseePlugin.Bugsee.ClearAttribute(string! name) -> bool
 static BugseePlugin.Bugsee.ClearLogFilter() -> void
@@ -600,13 +743,18 @@ static BugseePlugin.Bugsee.RemoveSecureRect(BugseePlugin.IBugseeSecureRect! rect
 static BugseePlugin.Bugsee.Resume() -> void
 static BugseePlugin.Bugsee.SetAttachmentsHandler(System.Func<BugseePlugin.IBugseeReport!, System.Collections.Generic.IList<BugseePlugin.IBugseeAttachment!>!>? handler) -> void
 static BugseePlugin.Bugsee.SetAttribute(string! name, object! value) -> bool
+static BugseePlugin.Bugsee.SetFeedbackGreetingMessage(string? message) -> void
+static BugseePlugin.Bugsee.SetKeyboardVisibility(bool isVisible) -> void
 static BugseePlugin.Bugsee.SetLifecycleEventHandler(System.Action<BugseePlugin.BugseeLifecycleEventType>? handler) -> void
 static BugseePlugin.Bugsee.SetLogFilter(System.Action<BugseePlugin.IBugseeLogEvent!, System.Action<BugseePlugin.IBugseeLogEvent?>!>? handler) -> void
 static BugseePlugin.Bugsee.SetLogFilter(System.Func<BugseePlugin.BugseeLogEvent!, BugseePlugin.BugseeLogEvent?>? filter) -> void
 static BugseePlugin.Bugsee.SetNetworkEventFilter(System.Action<BugseePlugin.IBugseeNetworkEvent!, System.Action<BugseePlugin.IBugseeNetworkEvent?>!>? handler) -> void
 static BugseePlugin.Bugsee.SetNetworkEventFilter(System.Func<BugseePlugin.BugseeNetworkEventInfo!, BugseePlugin.BugseeNetworkEventInfo?>? filter) -> void
+static BugseePlugin.Bugsee.SetNewFeedbackMessagesHandler(System.Action<string![]!>? handler) -> void
 static BugseePlugin.Bugsee.SetReportHandler(BugseePlugin.IBugseeReportHandler? handler) -> void
 static BugseePlugin.Bugsee.SetUserIdentifier(string? id) -> void
+static BugseePlugin.Bugsee.SetViewHierarchyProvider(BugseePlugin.IBugseeViewHierarchyProvider? provider) -> void
+static BugseePlugin.Bugsee.ShowFeedbackUI() -> void
 static BugseePlugin.Bugsee.ShowReport(string? summary = null, string? description = null, BugseePlugin.BugseeSeverityLevel? severity = null, System.Collections.Generic.IReadOnlyList<string!>? labels = null) -> void
 static BugseePlugin.Bugsee.StartBlackout() -> void
 static BugseePlugin.Bugsee.StartSpan(string! operation, string? description = null) -> BugseePlugin.IBugseeSpan!

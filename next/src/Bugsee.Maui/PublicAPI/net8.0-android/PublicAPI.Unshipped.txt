@@ -1,1 +1,14 @@
 #nullable enable
+BugseePlugin.Maui.BugseeMauiOptions
+BugseePlugin.Maui.BugseeMauiOptions.BugseeMauiOptions() -> void
+BugseePlugin.Maui.BugseeMauiOptions.CaptureManagedViewTree.get -> bool
+BugseePlugin.Maui.BugseeMauiOptions.CaptureManagedViewTree.set -> void
+BugseePlugin.Maui.BugseeMauiOptions.ExtraRoots.get -> System.Collections.Generic.IList<Microsoft.Maui.Controls.Element!>!
+BugseePlugin.Maui.BugseeMauiOptions.IncludeAutomationIds.get -> bool
+BugseePlugin.Maui.BugseeMauiOptions.IncludeAutomationIds.set -> void
+BugseePlugin.Maui.BugseeSecure
+BugseePlugin.Maui.MauiAppBuilderExtensions
+static BugseePlugin.Maui.BugseeSecure.GetIsSecure(Microsoft.Maui.Controls.BindableObject! element) -> bool
+static BugseePlugin.Maui.BugseeSecure.SetIsSecure(Microsoft.Maui.Controls.BindableObject! element, bool value) -> void
+static BugseePlugin.Maui.MauiAppBuilderExtensions.UseBugsee(this Microsoft.Maui.Hosting.MauiAppBuilder! builder, System.Action<BugseePlugin.Maui.BugseeMauiOptions!>? configure = null) -> Microsoft.Maui.Hosting.MauiAppBuilder!
+static readonly BugseePlugin.Maui.BugseeSecure.IsSecureProperty -> Microsoft.Maui.Controls.BindableProperty!

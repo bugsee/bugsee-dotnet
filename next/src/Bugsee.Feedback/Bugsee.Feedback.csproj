@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
-    SHELL created by the foundation gate (G0) so that no later module edits the solution. The owner (P6) adds the feedback bindings references.
+    Created as a shell by the foundation gate (G0); P6 owns it and added the feedback bindings references and the platform files.
     Same TFM matrix and conventions as src/Bugsee. Not packable until its owner decides the packaging.
   -->
   <PropertyGroup>
@@ -20,6 +20,17 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Bugsee\Bugsee.csproj" />
+  </ItemGroup>
+  <!-- The add-on bindings are referenced by their own target only (their types are internal to this assembly: InternalsVisibleTo Bugsee.Feedback). -->
+  <ItemGroup Condition="$(TargetFramework.EndsWith('-android'))">
+    <ProjectReference Include="..\Bugsee.Feedback.Android.Bindings\Bugsee.Feedback.Android.Bindings.csproj" />
+  </ItemGroup>
+  <ItemGroup Condition="$(TargetFramework.EndsWith('-ios'))">
+    <ProjectReference Include="..\Bugsee.Feedback.iOS.Bindings\Bugsee.Feedback.iOS.Bindings.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Remove="Platforms/Android/**" Condition="!$(TargetFramework.EndsWith('-android'))" />
+    <Compile Remove="Platforms/iOS/**" Condition="!$(TargetFramework.EndsWith('-ios'))" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Bugsee.Feedback.Tests" />

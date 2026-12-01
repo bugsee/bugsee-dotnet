@@ -1,0 +1,32 @@
+# iOS SDK 7.1.0 BugseeTheme appearance properties. NOT hand-written: extracted from the shipped header
+# Bugsee.xcframework/ios-arm64/Bugsee.framework/Headers/BugseeTheme.h (version pinned by versions.json).
+# Only writable report* and feedback* properties. Format: "<property> <kind> <applied|deprecated>": deprecated means the header says
+# DEPRECATED_MSG_ATTRIBUTE("Not applied: ..."), i.e. the SDK accepts the value and does not use it.
+
+reportCellBackgroundColor color applied
+reportVersionColor color applied
+reportTextColor color applied
+reportSendButtonColor color deprecated
+reportPlaceholderColor color applied
+reportNavigationBarColor color applied
+reportBackgroundColor color applied
+reportCloseButtonColor color deprecated
+reportSummaryPlaceholder string applied
+reportDescriptionPlaceholder string applied
+reportEmailPlaceholder string applied
+reportLabelsPlaceholder string applied
+feedbackBarsColor color applied
+feedbackBackgroundColor color applied
+feedbackIncomingBubbleColor color applied
+feedbackOutgoingBubbleColor color applied
+feedbackIncomingTextColor color applied
+feedbackOutgoingTextColor color applied
+feedbackTitleTextColor color applied
+feedbackEmailSkipColor color applied
+feedbackEmailBackgroundColor color applied
+feedbackEmailContinueNotActiveColor color applied
+feedbackEmailContinueActiveColor color applied
+feedbackInputBackgroundColor color applied
+feedbackInputTextColor color applied
+feedbackCloseButtonColor color applied
+feedbackNavigationBarColor color applied
