@@ -1,0 +1,9 @@
+// Verbatim excerpt of BGSSpan.h, Bugsee iOS 7.1.0 (Bugsee.xcframework/ios-arm64/Bugsee.framework/Headers/BGSSpan.h).
+typedef NS_ENUM(NSInteger, BGSSpanStatus) {
+    BGSSpanStatusOK = 0,
+    BGSSpanStatusError,
+    BGSSpanStatusTimeout,
+    BGSSpanStatusCancelled,
+    BGSSpanStatusDeadlineExceeded,
+    BGSSpanStatusUnknown,
+} NS_SWIFT_NAME(SpanStatus);

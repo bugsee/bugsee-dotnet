@@ -21,6 +21,12 @@ BugseePlugin.AndroidLaunchOptions.VideoMode.get -> BugseePlugin.BugseeAndroidVid
 BugseePlugin.AndroidLaunchOptions.VideoMode.set -> void
 BugseePlugin.AndroidLaunchOptions.VideoQuality.get -> BugseePlugin.BugseeAndroidVideoQuality
 BugseePlugin.AndroidLaunchOptions.VideoQuality.set -> void
+BugseePlugin.BreadcrumbLevel
+BugseePlugin.BreadcrumbLevel.Debug = 0 -> BugseePlugin.BreadcrumbLevel
+BugseePlugin.BreadcrumbLevel.Error = 3 -> BugseePlugin.BreadcrumbLevel
+BugseePlugin.BreadcrumbLevel.Fatal = 4 -> BugseePlugin.BreadcrumbLevel
+BugseePlugin.BreadcrumbLevel.Info = 1 -> BugseePlugin.BreadcrumbLevel
+BugseePlugin.BreadcrumbLevel.Warning = 2 -> BugseePlugin.BreadcrumbLevel
 BugseePlugin.Bugsee
 BugseePlugin.BugseeAndroidVideoMode
 BugseePlugin.BugseeAndroidVideoMode.None = 0 -> BugseePlugin.BugseeAndroidVideoMode
@@ -31,6 +37,17 @@ BugseePlugin.BugseeAndroidVideoQuality
 BugseePlugin.BugseeAndroidVideoQuality.Default = 0 -> BugseePlugin.BugseeAndroidVideoQuality
 BugseePlugin.BugseeAndroidVideoQuality.High = 2 -> BugseePlugin.BugseeAndroidVideoQuality
 BugseePlugin.BugseeAndroidVideoQuality.Medium = 1 -> BugseePlugin.BugseeAndroidVideoQuality
+BugseePlugin.BugseeBreadcrumb
+BugseePlugin.BugseeBreadcrumb.BugseeBreadcrumb() -> void
+BugseePlugin.BugseeBreadcrumb.BugseeBreadcrumb(string! message, string? category = null, BugseePlugin.BreadcrumbLevel level = BugseePlugin.BreadcrumbLevel.Info, System.Collections.Generic.IDictionary<string!, object?>? data = null) -> void
+BugseePlugin.BugseeBreadcrumb.Category.get -> string?
+BugseePlugin.BugseeBreadcrumb.Category.set -> void
+BugseePlugin.BugseeBreadcrumb.Data.get -> System.Collections.Generic.IDictionary<string!, object?>?
+BugseePlugin.BugseeBreadcrumb.Data.set -> void
+BugseePlugin.BugseeBreadcrumb.Level.get -> BugseePlugin.BreadcrumbLevel
+BugseePlugin.BugseeBreadcrumb.Level.set -> void
+BugseePlugin.BugseeBreadcrumb.Text.get -> string?
+BugseePlugin.BugseeBreadcrumb.Text.set -> void
 BugseePlugin.BugseeColor
 BugseePlugin.BugseeColor.A.get -> byte
 BugseePlugin.BugseeColor.B.get -> byte
@@ -166,12 +183,26 @@ BugseePlugin.BugseeLogLevel.Info = 3 -> BugseePlugin.BugseeLogLevel
 BugseePlugin.BugseeLogLevel.Invalid = 0 -> BugseePlugin.BugseeLogLevel
 BugseePlugin.BugseeLogLevel.Verbose = 5 -> BugseePlugin.BugseeLogLevel
 BugseePlugin.BugseeLogLevel.Warning = 2 -> BugseePlugin.BugseeLogLevel
+BugseePlugin.BugseeSecureRect
+BugseePlugin.BugseeSecureRect.BugseeSecureRect(float x, float y, float width, float height) -> void
+BugseePlugin.BugseeSecureRect.BugseeSecureRect(int x, int y, int width, int height) -> void
+BugseePlugin.BugseeSecureRect.Height.get -> int
+BugseePlugin.BugseeSecureRect.Width.get -> int
+BugseePlugin.BugseeSecureRect.X.get -> int
+BugseePlugin.BugseeSecureRect.Y.get -> int
 BugseePlugin.BugseeSeverityLevel
 BugseePlugin.BugseeSeverityLevel.Blocker = 5 -> BugseePlugin.BugseeSeverityLevel
 BugseePlugin.BugseeSeverityLevel.Critical = 4 -> BugseePlugin.BugseeSeverityLevel
 BugseePlugin.BugseeSeverityLevel.High = 3 -> BugseePlugin.BugseeSeverityLevel
 BugseePlugin.BugseeSeverityLevel.Low = 1 -> BugseePlugin.BugseeSeverityLevel
 BugseePlugin.BugseeSeverityLevel.Medium = 2 -> BugseePlugin.BugseeSeverityLevel
+BugseePlugin.BugseeSpanStatus
+BugseePlugin.BugseeSpanStatus.Cancelled = 3 -> BugseePlugin.BugseeSpanStatus
+BugseePlugin.BugseeSpanStatus.DeadlineExceeded = 4 -> BugseePlugin.BugseeSpanStatus
+BugseePlugin.BugseeSpanStatus.Error = 1 -> BugseePlugin.BugseeSpanStatus
+BugseePlugin.BugseeSpanStatus.Ok = 0 -> BugseePlugin.BugseeSpanStatus
+BugseePlugin.BugseeSpanStatus.Timeout = 2 -> BugseePlugin.BugseeSpanStatus
+BugseePlugin.BugseeSpanStatus.Unknown = 5 -> BugseePlugin.BugseeSpanStatus
 BugseePlugin.BugseeStartupHoldRelease
 BugseePlugin.BugseeStartupHoldRelease.AfterFirstPublish = 0 -> BugseePlugin.BugseeStartupHoldRelease
 BugseePlugin.BugseeStartupHoldRelease.Early = 1 -> BugseePlugin.BugseeStartupHoldRelease
@@ -189,22 +220,50 @@ BugseePlugin.BugseeVersionInfo.NativeSdkBuild.get -> string?
 BugseePlugin.BugseeVersionInfo.NativeSdkVersion.get -> string!
 BugseePlugin.BugseeVersionInfo.WrapperVersion.get -> string!
 BugseePlugin.IBugsee
+BugseePlugin.IBugsee.AddBreadcrumb(BugseePlugin.BugseeBreadcrumb! crumb) -> bool
+BugseePlugin.IBugsee.AddSecureRect(BugseePlugin.IBugseeSecureRect! rect) -> void
+BugseePlugin.IBugsee.ClearAllAttributes() -> bool
+BugseePlugin.IBugsee.ClearAttribute(string! name) -> bool
+BugseePlugin.IBugsee.ClearUserIdentifier() -> void
 BugseePlugin.IBugsee.DeleteCollectedDataOnDevice() -> System.Threading.Tasks.Task<bool>!
 BugseePlugin.IBugsee.DeleteCollectedDataOnDevice(bool includingIntermediate, bool includingBundles = false) -> System.Threading.Tasks.Task<bool>!
+BugseePlugin.IBugsee.Email.get -> string?
+BugseePlugin.IBugsee.Email.set -> void
+BugseePlugin.IBugsee.EndBlackout() -> void
+BugseePlugin.IBugsee.Event(string! name, System.Collections.Generic.IDictionary<string!, object!>? parameters = null) -> bool
+BugseePlugin.IBugsee.GetActiveSpan() -> BugseePlugin.IBugseeSpan?
+BugseePlugin.IBugsee.GetAllAttributes() -> System.Collections.Generic.IReadOnlyDictionary<string!, object!>!
+BugseePlugin.IBugsee.GetAllSecureRects() -> BugseePlugin.IBugseeSecureRect![]!
+BugseePlugin.IBugsee.GetAttribute(string! name) -> object?
+BugseePlugin.IBugsee.GetAttribute<T>(string! name, out T? result) -> bool
 BugseePlugin.IBugsee.GetHostLaunchOptions() -> System.Collections.Generic.IReadOnlyDictionary<string!, object!>!
 BugseePlugin.IBugsee.GetLaunchOptions() -> System.Collections.Generic.IReadOnlyDictionary<string!, object!>!
+BugseePlugin.IBugsee.GetUserIdentifier() -> string?
+BugseePlugin.IBugsee.IsBlackout.get -> bool
 BugseePlugin.IBugsee.IsLaunched.get -> bool
 BugseePlugin.IBugsee.IsSupported.get -> bool
 BugseePlugin.IBugsee.Launch(System.Func<object!>! contextProvider, string! appToken, BugseePlugin.IBugseeLaunchOptions? options = null) -> void
 BugseePlugin.IBugsee.Launch(string! appToken, BugseePlugin.BugseeLaunchOptions? options = null) -> void
 BugseePlugin.IBugsee.LaunchAsync(string! appToken, BugseePlugin.BugseeLaunchOptions? options = null) -> System.Threading.Tasks.Task<BugseePlugin.LaunchResult>!
 BugseePlugin.IBugsee.LifecycleEvent -> System.EventHandler<BugseePlugin.BugseeLifecycleEventArgs!>?
+BugseePlugin.IBugsee.Log(string! message, BugseePlugin.BugseeLogLevel level = BugseePlugin.BugseeLogLevel.Debug) -> void
+BugseePlugin.IBugsee.Notify(string! title, string? body = null, BugseePlugin.BugseeSeverityLevel? severity = null, System.Collections.Generic.IReadOnlyDictionary<string!, string!>? fields = null, bool urgent = false) -> bool
+BugseePlugin.IBugsee.Pause() -> void
 BugseePlugin.IBugsee.Relaunch(BugseePlugin.BugseeLaunchOptions? options) -> void
 BugseePlugin.IBugsee.RelaunchAsync(BugseePlugin.BugseeLaunchOptions? options = null) -> System.Threading.Tasks.Task<BugseePlugin.LaunchResult>!
+BugseePlugin.IBugsee.RemoveAllSecureRects() -> void
+BugseePlugin.IBugsee.RemoveSecureRect(BugseePlugin.IBugseeSecureRect! rect) -> void
+BugseePlugin.IBugsee.Resume() -> void
+BugseePlugin.IBugsee.SetAttribute(string! name, object! value) -> bool
 BugseePlugin.IBugsee.SetLifecycleEventHandler(System.Action<BugseePlugin.BugseeLifecycleEventType>? handler) -> void
+BugseePlugin.IBugsee.SetUserIdentifier(string? id) -> void
+BugseePlugin.IBugsee.StartBlackout() -> void
+BugseePlugin.IBugsee.StartSpan(string! operation, string? description = null) -> BugseePlugin.IBugseeSpan!
+BugseePlugin.IBugsee.StartTransaction(string! name, string! operation, System.Collections.Generic.IReadOnlyDictionary<string!, object!>? attributes = null) -> BugseePlugin.IBugseeTransaction!
 BugseePlugin.IBugsee.Status.get -> BugseePlugin.BugseeStatus
 BugseePlugin.IBugsee.StatusChanged -> System.EventHandler<BugseePlugin.BugseeStatusChangedEventArgs!>?
 BugseePlugin.IBugsee.Stop() -> System.Threading.Tasks.Task!
+BugseePlugin.IBugsee.Trace(string! name, object! value) -> void
 BugseePlugin.IBugsee.Version.get -> BugseePlugin.BugseeVersionInfo!
 BugseePlugin.IBugsee.WaitUntilLaunchedAsync(System.TimeSpan? timeout = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
 BugseePlugin.IBugseeLaunchOptions
@@ -248,6 +307,23 @@ BugseePlugin.IBugseeLaunchOptions.ViewHierarchyEnabled.get -> bool
 BugseePlugin.IBugseeLaunchOptions.ViewHierarchyEnabled.set -> void
 BugseePlugin.IBugseeLaunchOptions.WifiOnlyUpload.get -> bool
 BugseePlugin.IBugseeLaunchOptions.WifiOnlyUpload.set -> void
+BugseePlugin.IBugseeSecureRect
+BugseePlugin.IBugseeSecureRect.Height.get -> int
+BugseePlugin.IBugseeSecureRect.Width.get -> int
+BugseePlugin.IBugseeSecureRect.X.get -> int
+BugseePlugin.IBugseeSecureRect.Y.get -> int
+BugseePlugin.IBugseeSpan
+BugseePlugin.IBugseeSpan.Description.get -> string?
+BugseePlugin.IBugseeSpan.Finish(BugseePlugin.BugseeSpanStatus? status = null) -> void
+BugseePlugin.IBugseeSpan.IsFinished.get -> bool
+BugseePlugin.IBugseeSpan.Name.get -> string?
+BugseePlugin.IBugseeSpan.Operation.get -> string!
+BugseePlugin.IBugseeSpan.SetAttribute(string! key, object! value) -> BugseePlugin.IBugseeSpan!
+BugseePlugin.IBugseeSpan.SetDescription(string? description) -> BugseePlugin.IBugseeSpan!
+BugseePlugin.IBugseeSpan.SetName(string! name) -> BugseePlugin.IBugseeSpan!
+BugseePlugin.IBugseeSpan.SetStatus(BugseePlugin.BugseeSpanStatus status) -> BugseePlugin.IBugseeSpan!
+BugseePlugin.IBugseeSpan.StartChild(string! operation, string? description = null) -> BugseePlugin.IBugseeSpan!
+BugseePlugin.IBugseeTransaction
 BugseePlugin.IOSLaunchOptions
 BugseePlugin.IOSLaunchOptions.CaptureAVPlayer.get -> bool
 BugseePlugin.IOSLaunchOptions.CaptureAVPlayer.set -> void
@@ -272,27 +348,56 @@ BugseePlugin.LaunchResult.Launched = 0 -> BugseePlugin.LaunchResult
 BugseePlugin.LaunchResult.Refused = 5 -> BugseePlugin.LaunchResult
 BugseePlugin.LaunchResult.StopInProgress = 3 -> BugseePlugin.LaunchResult
 BugseePlugin.LaunchResult.Unsupported = 6 -> BugseePlugin.LaunchResult
+BugseePlugin.Platforms.BugseeSecureViews
 override BugseePlugin.BugseeColor.Equals(object? obj) -> bool
 override BugseePlugin.BugseeColor.GetHashCode() -> int
 override BugseePlugin.BugseeColor.ToString() -> string!
 static BugseePlugin.AndroidLaunchOptions.GetDefaultOptions() -> BugseePlugin.BugseeLaunchOptions!
+static BugseePlugin.Bugsee.AddBreadcrumb(BugseePlugin.BugseeBreadcrumb! crumb) -> bool
+static BugseePlugin.Bugsee.AddSecureRect(BugseePlugin.IBugseeSecureRect! rect) -> void
+static BugseePlugin.Bugsee.ClearAllAttributes() -> bool
+static BugseePlugin.Bugsee.ClearAttribute(string! name) -> bool
+static BugseePlugin.Bugsee.ClearUserIdentifier() -> void
 static BugseePlugin.Bugsee.DeleteCollectedDataOnDevice() -> System.Threading.Tasks.Task<bool>!
 static BugseePlugin.Bugsee.DeleteCollectedDataOnDevice(bool includingIntermediate, bool includingBundles = false) -> System.Threading.Tasks.Task<bool>!
+static BugseePlugin.Bugsee.Email.get -> string?
+static BugseePlugin.Bugsee.Email.set -> void
+static BugseePlugin.Bugsee.EndBlackout() -> void
+static BugseePlugin.Bugsee.Event(string! name, System.Collections.Generic.IDictionary<string!, object!>? parameters = null) -> bool
+static BugseePlugin.Bugsee.GetActiveSpan() -> BugseePlugin.IBugseeSpan?
+static BugseePlugin.Bugsee.GetAllAttributes() -> System.Collections.Generic.IReadOnlyDictionary<string!, object!>!
+static BugseePlugin.Bugsee.GetAllSecureRects() -> BugseePlugin.IBugseeSecureRect![]!
+static BugseePlugin.Bugsee.GetAttribute(string! name) -> object?
+static BugseePlugin.Bugsee.GetAttribute<T>(string! name, out T? result) -> bool
 static BugseePlugin.Bugsee.GetHostLaunchOptions() -> System.Collections.Generic.IReadOnlyDictionary<string!, object!>!
 static BugseePlugin.Bugsee.GetInstance() -> BugseePlugin.IBugsee!
 static BugseePlugin.Bugsee.GetLaunchOptions() -> System.Collections.Generic.IReadOnlyDictionary<string!, object!>!
+static BugseePlugin.Bugsee.GetUserIdentifier() -> string?
+static BugseePlugin.Bugsee.IsBlackout.get -> bool
 static BugseePlugin.Bugsee.IsLaunched.get -> bool
 static BugseePlugin.Bugsee.IsSupported.get -> bool
 static BugseePlugin.Bugsee.Launch(System.Func<object!>! contextProvider, string! appToken, BugseePlugin.IBugseeLaunchOptions? options = null) -> void
 static BugseePlugin.Bugsee.Launch(string! appToken, BugseePlugin.BugseeLaunchOptions? options = null) -> void
 static BugseePlugin.Bugsee.LaunchAsync(string! appToken, BugseePlugin.BugseeLaunchOptions? options = null) -> System.Threading.Tasks.Task<BugseePlugin.LaunchResult>!
 static BugseePlugin.Bugsee.LifecycleEvent -> System.EventHandler<BugseePlugin.BugseeLifecycleEventArgs!>?
+static BugseePlugin.Bugsee.Log(string! message, BugseePlugin.BugseeLogLevel level = BugseePlugin.BugseeLogLevel.Debug) -> void
+static BugseePlugin.Bugsee.Notify(string! title, string? body = null, BugseePlugin.BugseeSeverityLevel? severity = null, System.Collections.Generic.IReadOnlyDictionary<string!, string!>? fields = null, bool urgent = false) -> bool
+static BugseePlugin.Bugsee.Pause() -> void
 static BugseePlugin.Bugsee.Relaunch(BugseePlugin.BugseeLaunchOptions? options) -> void
 static BugseePlugin.Bugsee.RelaunchAsync(BugseePlugin.BugseeLaunchOptions? options = null) -> System.Threading.Tasks.Task<BugseePlugin.LaunchResult>!
+static BugseePlugin.Bugsee.RemoveAllSecureRects() -> void
+static BugseePlugin.Bugsee.RemoveSecureRect(BugseePlugin.IBugseeSecureRect! rect) -> void
+static BugseePlugin.Bugsee.Resume() -> void
+static BugseePlugin.Bugsee.SetAttribute(string! name, object! value) -> bool
 static BugseePlugin.Bugsee.SetLifecycleEventHandler(System.Action<BugseePlugin.BugseeLifecycleEventType>? handler) -> void
+static BugseePlugin.Bugsee.SetUserIdentifier(string? id) -> void
+static BugseePlugin.Bugsee.StartBlackout() -> void
+static BugseePlugin.Bugsee.StartSpan(string! operation, string? description = null) -> BugseePlugin.IBugseeSpan!
+static BugseePlugin.Bugsee.StartTransaction(string! name, string! operation, System.Collections.Generic.IReadOnlyDictionary<string!, object!>? attributes = null) -> BugseePlugin.IBugseeTransaction!
 static BugseePlugin.Bugsee.Status.get -> BugseePlugin.BugseeStatus
 static BugseePlugin.Bugsee.StatusChanged -> System.EventHandler<BugseePlugin.BugseeStatusChangedEventArgs!>?
 static BugseePlugin.Bugsee.Stop() -> System.Threading.Tasks.Task!
+static BugseePlugin.Bugsee.Trace(string! name, object! value) -> void
 static BugseePlugin.Bugsee.Version.get -> BugseePlugin.BugseeVersionInfo!
 static BugseePlugin.Bugsee.WaitUntilLaunchedAsync(System.TimeSpan? timeout = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
 static BugseePlugin.BugseeColor.Empty.get -> BugseePlugin.BugseeColor
@@ -301,4 +406,7 @@ static BugseePlugin.BugseeColor.FromArgb(int argb) -> BugseePlugin.BugseeColor
 static BugseePlugin.BugseeColor.operator !=(BugseePlugin.BugseeColor left, BugseePlugin.BugseeColor right) -> bool
 static BugseePlugin.BugseeColor.operator ==(BugseePlugin.BugseeColor left, BugseePlugin.BugseeColor right) -> bool
 static BugseePlugin.IOSLaunchOptions.GetDefaultOptions() -> BugseePlugin.BugseeLaunchOptions!
+static BugseePlugin.Platforms.BugseeSecureViews.AddSecureView(UIKit.UIView! view) -> bool
+static BugseePlugin.Platforms.BugseeSecureViews.AddSecureWebView(WebKit.WKWebView! webView) -> bool
+static BugseePlugin.Platforms.BugseeSecureViews.RemoveSecureView(UIKit.UIView! view) -> bool
 virtual BugseePlugin.BugseeLaunchOptions.Reset() -> void
