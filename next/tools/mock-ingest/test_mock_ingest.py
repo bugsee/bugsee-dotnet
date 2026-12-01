@@ -112,6 +112,7 @@ class Responses(Base):
     def test_issue_post_answers_upload_url_back_to_itself(self):
         s, b, _ = call(self.srv, "POST", "/v2/issues?app_token=t", b"{}")
         self.assertEqual(s, 200)
+        self.assertIs(json.loads(b)["ok"], True)
         res = json.loads(b)["result"]
         self.assertTrue(res["endpoint"].startswith(f"http://127.0.0.1:{self.srv.port}/upload/"))
         self.assertTrue(res["issue_id"] and res["recording_id"])
@@ -121,7 +122,9 @@ class Responses(Base):
         # it retries the session and never posts an issue.
         s, b, _ = call(self.srv, "POST", "/v2/sessions", b"{}")
         self.assertEqual(s, 200)
-        self.assertTrue(json.loads(b)["result"]["access_token"])
+        body = json.loads(b)
+        self.assertIs(body["ok"], True)  # the SDK reads getBoolean("ok") first (javap of communication/d.class)
+        self.assertTrue(body["result"]["access_token"])
 
     def test_upload_answers_503_by_default_and_mode_changes_it(self):
         self.assertEqual(call(self.srv, "PUT", "/upload/1", b"z")[0], 503)
