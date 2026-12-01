@@ -14,7 +14,7 @@ public class ViewHierarchyFacadeTests
     public static TheoryData<object> Platforms => new() { NativePlatform.Android, NativePlatform.Ios };
 
     private static IDisposable Use(object platform, FakeNativeViewHierarchy fake) =>
-        FacadeRuntime.Override(new FacadeRuntime(new FakeNativeCore((NativePlatform)platform)).UseViewHierarchy(fake));
+        FacadeRuntime.Override(new FacadeRuntime(new FakeNativeCore((NativePlatform)platform)).UseViewHierarchy(fake, new FakeClock()));
 
     [Theory]
     [MemberData(nameof(Platforms))]
@@ -112,7 +112,7 @@ public class ViewHierarchyFacadeTests
     {
         using var log = FacadeDiagnostics.Capture();
         var fake = new FakeNativeViewHierarchy();
-        using (FacadeRuntime.Override(new FacadeRuntime(new FakeNativeCore(null)).UseViewHierarchy(fake)))
+        using (FacadeRuntime.Override(new FacadeRuntime(new FakeNativeCore(null)).UseViewHierarchy(fake, new FakeClock())))
         {
             Bugsee.SetViewHierarchyProvider(new FakeProvider(WalkHarness.Window()));
             Bugsee.SetViewHierarchyProvider(null);

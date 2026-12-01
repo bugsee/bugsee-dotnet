@@ -26,7 +26,7 @@ namespace BugseePlugin.Internal.Facade.Core
         internal FacadeRuntime UseViewHierarchy(INativeViewHierarchy fake, IWalkClock? clock = null)
         {
             _viewHierarchy = fake;
-            _viewHierarchyHub = null;
+            _viewHierarchyHub = clock == null ? null : new ViewHierarchyHub(fake, clock);
             return this;
         }
     }

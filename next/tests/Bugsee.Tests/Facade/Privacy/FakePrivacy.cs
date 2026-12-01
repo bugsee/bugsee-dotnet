@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using BugseePlugin.Internal.Facade.Privacy;
 using BugseePlugin.Internal.Privacy;
 using BugseePlugin.Tests.Privacy;
@@ -26,7 +27,11 @@ internal sealed class FakePrivacy : INativePrivacy
 
     public bool Throws { get; set; }
 
-    public int Publishes { get; private set; }
+    private int _publishes;
+    private readonly object _callsGate = new();
+
+    /// <summary>Thread-safe: concurrency tests call the seam from many threads.</summary>
+    public int Publishes => Volatile.Read(ref _publishes);
 
     public bool Blackout { get; set; }
 
@@ -40,7 +45,7 @@ internal sealed class FakePrivacy : INativePrivacy
     {
         get
         {
-            Calls.Add("Registry");
+            Record("Registry");
             Enter();
             return _registry;
         }
@@ -48,6 +53,14 @@ internal sealed class FakePrivacy : INativePrivacy
 
     /// <summary>The rectangles the SDK would currently pull for display 0, in native units.</summary>
     public IReadOnlyList<IntRect> Served => _registry.GetSnapshot(0).Rectangles;
+
+    private void Record(string call)
+    {
+        lock (_callsGate)
+        {
+            Calls.Add(call);
+        }
+    }
 
     private void Enter()
     {
@@ -59,21 +72,21 @@ internal sealed class FakePrivacy : INativePrivacy
 
     public void PublishSecureRectangles()
     {
-        Calls.Add(nameof(PublishSecureRectangles));
+        Record(nameof(PublishSecureRectangles));
         Enter();
-        Publishes++;
+        Interlocked.Increment(ref _publishes);
     }
 
     public void StartBlackout()
     {
-        Calls.Add(nameof(StartBlackout));
+        Record(nameof(StartBlackout));
         Enter();
         Blackout = true;
     }
 
     public void EndBlackout()
     {
-        Calls.Add(nameof(EndBlackout));
+        Record(nameof(EndBlackout));
         Enter();
         Blackout = false;
     }
@@ -82,7 +95,7 @@ internal sealed class FakePrivacy : INativePrivacy
     {
         get
         {
-            Calls.Add(nameof(IsBlackout));
+            Record(nameof(IsBlackout));
             Enter();
             return Blackout;
         }
@@ -90,7 +103,7 @@ internal sealed class FakePrivacy : INativePrivacy
 
     public bool AddSecureView(object view)
     {
-        Calls.Add(nameof(AddSecureView));
+        Record(nameof(AddSecureView));
         Enter();
         Views.Add(view);
         return Answer;
@@ -98,14 +111,14 @@ internal sealed class FakePrivacy : INativePrivacy
 
     public bool RemoveSecureView(object view)
     {
-        Calls.Add(nameof(RemoveSecureView));
+        Record(nameof(RemoveSecureView));
         Enter();
         return Answer && Views.Remove(view);
     }
 
     public bool AddSecureWebView(object webView)
     {
-        Calls.Add(nameof(AddSecureWebView));
+        Record(nameof(AddSecureWebView));
         Enter();
         Views.Add(webView);
         return Answer;
@@ -113,7 +126,7 @@ internal sealed class FakePrivacy : INativePrivacy
 
     public bool AddSecureActivity(Type activityType)
     {
-        Calls.Add(nameof(AddSecureActivity));
+        Record(nameof(AddSecureActivity));
         Enter();
         Views.Add(activityType);
         return Answer;
