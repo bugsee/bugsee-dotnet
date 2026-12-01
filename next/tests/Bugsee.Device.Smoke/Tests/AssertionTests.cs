@@ -156,3 +156,17 @@ public class UiAssertionTests
 
     [Fact] public void Vh_not_maui_fails() => OnlyFails(UiAssertions.ViewHierarchy(Run(bundles: new[] { ViewBundle(GoodTree.Replace("maui", "other")) }), Secrets), "vh.managed-tree");
 }
+
+
+public class SecurePixelAssertionTests
+{
+    private static RunEvidence With(int groundTruth, int report) => Synth.Run().WithSecurePixels(new SecurePixels(groundTruth, report));
+
+    [Fact] public void Hidden_in_report_passes() => Assert.Empty(UiAssertions.SecurePixelsHidden(With(170000, 0)).Failed());
+
+    [Fact] public void Visible_in_report_fails() => Assert.Contains(UiAssertions.SecurePixelsHidden(With(170000, 17000)).Failed(), c => c.Name == "secure.pixels-hidden");
+
+    [Fact] public void Secure_view_not_on_screen_fails_the_experiment() => Assert.Contains(UiAssertions.SecurePixelsHidden(With(0, 0)).Failed(), c => c.Name == "secure.pixels-experiment");
+
+    [Fact] public void Missing_analysis_fails() => Assert.Contains(UiAssertions.SecurePixelsHidden(Synth.Run()).Failed(), c => c.Name == "secure.pixels-experiment");
+}

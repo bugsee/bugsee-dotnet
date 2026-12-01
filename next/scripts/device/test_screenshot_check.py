@@ -56,6 +56,18 @@ class ScreenshotCheck(unittest.TestCase):
         self.assertEqual(sc.count_color(data, (255, 0, 255)), 16)
         self.assertEqual(sc.count_color(data, (0, 0, 0)), 0)
 
+    def test_near_color_counts_within_tolerance(self):
+        data = png(4, 4, b"\xfa\x04\xfb")
+        self.assertEqual(sc.count_color(data, (255, 0, 255)), 0)
+        self.assertEqual(sc.near_color_count(data, (255, 0, 255), 12), 16)
+        self.assertEqual(sc.near_color_count(data, (255, 0, 255), 2), 0)
+
+    def test_pixel_report_json(self):
+        shot = png(4, 4, b"\xff\x00\xff")
+        masked = png(4, 4, b"\x00\x00\x00")
+        r = sc.secure_pixels(shot, masked, (255, 0, 255), 12)
+        self.assertEqual(r, {"ground_truth_pixels": 16, "report_pixels": 0})
+
 
 if __name__ == "__main__":
     unittest.main()
