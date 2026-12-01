@@ -18,8 +18,8 @@ Nothing below was changed by P6; each item is something P6 needs in a file it do
 ## P2 (lifecycle and options: `IosPlatformHost`, `IosAdapterCore`, `AndroidPlatformHost`)
 
 5. **iOS view-hierarchy source slot.** `IosAdapterCore` builds `new IosDataRequestRouter()` (line 53) and `IosPlatformHost` has no counterpart of `AndroidPlatformHost.SetViewHierarchySource`.
-   `IosDataRequestRouter` now takes `Func<IViewHierarchySource?>` (default: none, so existing behavior is unchanged). Please add `IosPlatformHost.SetViewHierarchySource(IViewHierarchySource?)` and pass
-   `() => source` to the router (inline, no timer). The router and the inline iOS slot (`IosViewHierarchySlot`) are in place in the facade; only this host-side call is missing, so until it is made iOS answers nil in production.
+   `IosDataRequestRouter` takes `Func<IViewHierarchySource?>`, and its default source reads `IosViewHierarchySlot`, which the facade fills (`IosViewHierarchy.SetManagedSource`). So the iOS wiring works with `IosAdapterCore` as it is
+   and this request is **no longer needed**. A host-side `IosPlatformHost.SetViewHierarchySource` would only be a tidier form; P2 may decline it.
 6. The Android router needs no change: it already hands the source a reply callback and accepts an inline reply.
 
 ## P1 (bindings)
@@ -39,9 +39,9 @@ Nothing below was changed by P6; each item is something P6 needs in a file it do
 
 ## G0 (ApiSurface guard)
 
-11. `tests/Bugsee.ApiSurface.Tests/ShippedAssemblies.cs` builds a `PathAssemblyResolver` from the framework reference assemblies only. `Bugsee.Maui` references `Microsoft.Maui.Controls`,
+11. **Open.** `tests/Bugsee.ApiSurface.Tests/ShippedAssemblies.cs` builds a `PathAssemblyResolver` from the framework reference assemblies only. `Bugsee.Maui` references `Microsoft.Maui.Controls`,
     so `RealPackagesObeyTheReflectionRules(Bugsee.Maui, *)` and `ThePublicSurfaceIsTheSameOnEveryTargetFrameworkOutsidePlatforms` throw FileNotFoundException. Please add the MAUI
-    package assemblies (NuGet cache `microsoft.maui.*/8.0.100/lib/net8.0`) to the resolver.
+    package assemblies (NuGet cache `microsoft.maui.*/lib/net8.0`; choose the cached version by parsed version, not by folder-name string order, where `8.0.91` would sort above `8.0.100`) to the resolver. P6 does not change this folder.
 
 ## P1 (bindings), addendum
 

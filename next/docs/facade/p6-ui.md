@@ -17,9 +17,9 @@ Evidence tags: **[V]** verified by a test or build in this branch; **[I]** infer
 | H4 | `SetKeyboardVisibility` | `[Obsolete]` no-op, done |
 | I1 | feedback members + `IFeedbackExtension` seam | done; the package side (`Bugsee.Feedback`) is phase (b) |
 | K3 | `BugseeSecure.IsSecure`, `BugseeSecureView` | `BugseeSecure.IsSecure` done (a8d5120), host tested; `BugseeSecureView` deferred (see Deferred) |
-| L1 | `CaptureViewHierarchy()` | done over a seam, native half is phase (b) |
+| L1 | `CaptureViewHierarchy()` | done over a seam; the Android and iOS seam implementations call the bound native members (see Native mapping), not run on a device |
 | L2 | `SetViewHierarchyProvider(...)` | done (public extension point) |
-| L3 | MAUI view tree | the neutral core (collect, probe, assemble, privacy, caps, JSON) is done and fully tested; `MauiTreeReader` is phase (b) |
+| L3 | MAUI view tree | the neutral core (collect, probe, assemble, privacy, caps, JSON) is done and fully tested; the MAUI element reader (`MauiTreeProvider`, `MauiViewNode`, `MauiHandles`) is done (a8d5120), host tested, not run on a device |
 | M1 | `UseBugsee()` | done (a8d5120): installs `MauiTreeProvider` through `SetViewHierarchyProvider`; does not register feedback (see Deferred) |
 
 ## Public API
@@ -41,8 +41,8 @@ and is mirrored on `IBugsee`.
   point types `IBugseeViewHierarchyProvider`, `IBugseeViewNode`, `BugseeViewNodeKind`, `BugseeViewContentKind`. `IBugseeViewNode` is the design's `IUiNode`, made
   public so that a UI-framework package (the MAUI one) installs its tree through the public provider slot and needs no `InternalsVisibleTo` for it.
   **By construction no member can return user-visible text**; the two identifier-like strings are `AutomationId` and `StyleId`.
-- **MAUI package** (`BugseePlugin.Maui`): `BugseeMauiOptions { CaptureManagedViewTree = true, IncludeAutomationIds = true }`. `UseBugsee`, `BugseeSecure`,
-  `UseBugsee`, `BugseeSecure.IsSecure` and the element reader are done; `BugseeSecureView` and a `RegisterRoot` method are deferred (`ExtraRoots` exists).
+- **MAUI package** (`BugseePlugin.Maui`): `BugseeMauiOptions { CaptureManagedViewTree = true, IncludeAutomationIds = true }`. `UseBugsee`, `BugseeSecure`
+  (the `BugseeSecure.IsSecure` attached property; its Get and Set never throw: null or a failed read gives false, a failed write does nothing) and the element reader are done; `BugseeSecureView` and a `RegisterRoot` method are deferred (`ExtraRoots` exists).
 
 ## Where the code lives
 
@@ -87,42 +87,45 @@ Deviations from the design, all deliberate:
 
 ## Native mapping
 
-Phase (b) fills these seams; the left column is what exists now.
+The seam implementations of phase (b), against the P1 rows that were actually used (`p1-bindings.md`, the P6 rows of the Android table and of the iOS table).
+The left column is the internal seam.
 
 | Seam (internal) | Android | iOS |
 |---|---|---|
-| `INativeAppearance` (`SetColor/GetColor/SetString/GetString` by key) | `Bugsee.getAppearance()` then `Appearance.setColor(String, Integer)`, `getColor`, `setString`, `getString`; keys `Report::X` / `Feedback::X` | `BugseeTheme.shared` (`+[Bugsee getAppearance]`), KVC-free property set by the property name in the table (27 writable properties, 2 not applied); setter on the main thread, inline if already there, else a SYNCHRONOUS hop |
-| `INativeViewHierarchy.CaptureNow` | `Bugsee.captureViewHierarchy()` | `+[Bugsee captureViewHierarchy]` |
-| `INativeViewHierarchy.SetManagedSource` | `AndroidPlatformHost.Instance.SetViewHierarchySource` (exists) | `IosViewHierarchySlot.Set`, routed inline from `IosDataRequestRouter` (done here; request 5 to P2 only asks for the host-side wiring) |
-| `IViewHierarchyHost` | `Looper.MyLooper() == Looper.MainLooper`; `Bugsee.isBlackout()` | `NSThread.IsMain`; blackout read not needed (the SDK checks on main before it asks) |
-| `IGeometryProbe` | design 5.2 asks for one batch call; built as one JNI crossing per read, see Deferred | C# over UIKit (design 5.2) |
+| `INativeAppearance` (`SetColor/GetColor/SetString/GetString` by key) | `Bugsee.Appearance` (`getAppearance()`) then `SetColor(string, Integer)`, `GetColor`, `SetString`, `GetString`; keys `Report::X` / `Feedback::X` | `BGSNetBridge.SetAppearanceValue(NSObject?, name)` and `BGSNetBridge.GetAppearanceValue(name)`, by the `BugseeTheme` property name in the table (27 writable properties, 2 not applied); the main-thread hop is inside the glue (`MainSyncTimeoutSeconds`, default 2 s) |
+| `INativeViewHierarchy.CaptureNow` | `Bugsee.CaptureViewHierarchy()` | `BGSNetBridge.CaptureViewHierarchy()` (inline on main, a hop otherwise, inside the glue) |
+| `INativeViewHierarchy.SetManagedSource` | `AndroidPlatformHost.Instance.SetViewHierarchySource` (exists) | `IosViewHierarchySlot.Set`, read inline by the default source of `IosDataRequestRouter` (done) |
+| `IViewHierarchyHost` | `Looper.MyLooper() == Looper.MainLooper`; `Bugsee.IsBlackout` | `NSThread.IsMain`; `IsBlackout()` returns false (an inference, see Unverified) |
+| `IGeometryProbe` | one JNI crossing per read through Mono.Android (the batched Java probe is Deferred) | C# over UIKit (design 5.2) |
 | `ISecureRegions` | `SecureRegionRegistry` snapshots of every display, adapted to `ScreenRect` | same |
-| `IFeedbackExtension` | `Bugsee.ext(Feedback.class)` | `BugseeFeedback` (Swift add-on) |
+| `IFeedbackExtension` (package `Bugsee.Feedback`) | `FeedbackAccess.Show()`, `FeedbackAccess.SetGreeting(string?)`, `FeedbackAccess.SetListener(IFeedbackListener?)` (listener `OnNewMessageSent(string)`, `OnNewMessagesReceived(IList<string>)`) | `BGSNetFeedbackBridge.EnsureRegistered()` (before launch), `IsAvailable()`, `Show()`, `SetGreeting(string?)`, `SetHandlers(received, sent)` (both null removes) |
+| secure view (`BugseeSecureView`, Deferred) | `Bugsee.AddSecureView(Android.Views.View)` / `RemoveSecureView`, bound, not called | `BGSNetBridge.AddSecureView(UIView)` / `RemoveSecureView`, bound, not called |
 
 ## What phase (b) needs from P1 (exact native members)
 
-**Android** (core AAR `com.bugsee:bugsee-android` 7.6.1, package `com.bugsee.library`):
-`Bugsee.captureViewHierarchy()`; `Bugsee.getAppearance()` returning `contracts.appearance.Appearance` with `setColor(String, Integer)`, `getColor(String)`,
-`setString(String, String)`, `getString(String)`; `Bugsee.isBlackout()` (the binding surface lists it as bound; confirm). **Feedback AAR**
-`com.bugsee:bugsee-android-feedback`: `Bugsee.ext(Class)` with `contracts.extensions.Feedback` (`showFeedbackActivity()`, `setDefaultFeedbackGreeting(String)`,
-`setOnNewFeedbackListener(contracts.feedback.FeedbackListener)`), `FeedbackListener` (`onNewMessageSent(String)`, `onNewMessagesReceived(List<FeedbackMessage>)`),
-`FeedbackMessage.getMessage()`. For the probe, a hand-written Java class in `Bugsee.Android.Bindings/Java` (precedent `DotNetWrapper.java`):
-`com.bugsee.dotnet.wrapper.ViewProbe.probe(Object[] handles, int[] outInts, float[] outFloats)` doing, per handle in its own try/catch,
+These are the P1 rows this branch calls (`p1-bindings.md`, P6 rows). All are bound; none of them ran on a device.
+
+**Android** (core AAR `com.bugsee:bugsee-android`, package `com.bugsee.library`): `Bugsee.CaptureViewHierarchy()`; `Bugsee.Appearance` with `SetColor(string, Integer)`,
+`GetColor(string)`, `SetString(string, string)`, `GetString(string)`; `Bugsee.IsBlackout`. **Feedback** (`com.bugsee.dotnet.feedback.FeedbackAccess`, the hand-written helper of the feedback
+binding): `IsAvailable()`, `Show()` (false when absent or failed, never throws), `SetGreeting(string?)`, `SetListener(IFeedbackListener?)`, with
+`IFeedbackListener.OnNewMessageSent(string)` and `OnNewMessagesReceived(IList<string>)`. For the probe, a hand-written Java class in `Bugsee.Android.Bindings/Java` (precedent `DotNetWrapper.java`) is still
+requested and **not** used by this branch (request 12): `com.bugsee.dotnet.wrapper.ViewProbe.probe(Object[] handles, int[] outInts, float[] outFloats)` doing, per handle in its own try/catch,
 `isAttachedToWindow`, `isShown`, `getLocationOnScreen`, `getWidth/getHeight`, `getAlpha`, `ViewGroup.getClipChildren`, password input types of `EditText`
 and `PasswordTransformationMethod` of `TextView`, and the window `FLAG_SECURE` of the root's `WindowManager.LayoutParams` (once per root). Fallback with no
-Java: the same calls from C# through Mono.Android (about 7 JNI crossings per node, not measured).
+Java (what runs now): the same calls from C# through Mono.Android (about 9 JNI crossings per node, not measured).
 
-**iOS** (core xcframework 7.1.0): `+[Bugsee captureViewHierarchy]`, `+[Bugsee getAppearance]` and the writable `BugseeTheme` properties listed in
-`tests/Bugsee.Tests/Facade/Appearance/Fixtures/ios-7.1.0-appearance-properties.txt` (`report*`, `feedback*`; `reportSendButtonColor` and `reportCloseButtonColor` are
-"Not applied" in the header). **Feedback**: the Swift add-on `BugseeFeedback` from `bugsee/feedback-spm` built into our own xcframework against the exact core and bound:
-`+register`, `+shared`, `-showFeedbackUI`, `-setGreeting:`, `-setListener:` (the add-on must be registered BEFORE launch). The probe uses UIKit through
+**iOS** (core xcframework): `BGSNetBridge.CaptureViewHierarchy()`, `BGSNetBridge.SetAppearanceValue(NSObject?, name)` and `BGSNetBridge.GetAppearanceValue(name)` for the writable `BugseeTheme`
+properties listed in `tests/Bugsee.Tests/Facade/Appearance/Fixtures/ios-7.1.0-appearance-properties.txt` (`report*`, `feedback*`; `reportSendButtonColor` and `reportCloseButtonColor` are
+"Not applied" in the header). **Feedback** (`BGSNetFeedbackBridge`, the glue over the Swift add-on `BugseeFeedback` from `bugsee/feedback-spm`): `BGSNetFeedbackBridge.EnsureRegistered()` (BEFORE launch), `BGSNetFeedbackBridge.IsAvailable()`,
+`BGSNetFeedbackBridge.Show()`, `BGSNetFeedbackBridge.SetGreeting(string?)`, `BGSNetFeedbackBridge.SetHandlers(received, sent)`. The probe uses UIKit through
 Microsoft.iOS only (`UIView.Window/Hidden/Alpha/Bounds/ConvertRectToCoordinateSpace`, `UIScreen.FixedCoordinateSpace/CoordinateSpace`,
 `UIWindow.WindowScene.Screen`, `NSProcessInfo.IsiOSApplicationOnMac`, `UITextField.SecureTextEntry`): nothing for P1.
 
 ## Test evidence
 
-Full run on this branch (clean `dotnet build next/Bugsee.Next.sln -c Release`: 0 warnings, 0 errors): `Bugsee.Tests` 1035 passed, `Bugsee.ApiSurface.Tests` 149 passed,
-`Bugsee.Maui.Tests` 37 passed (4 surface cases that failed on MAUI references are fixed in the resolver, see the red/green table). New tests of this module in `Bugsee.Tests`: `IosRouterViewHierarchyTests` 13, `ManagedTreeShapeTests` 21, `ManagedTreePruningTests` 25,
+Full run on this branch (clean `dotnet build next/Bugsee.Next.sln -c Release`: 0 warnings, 0 errors): `Bugsee.Tests` 1108 passed (`-c Release`; counts of earlier commits in this branch differ because tests were added), `Bugsee.Maui.Tests` 40 passed,
+`Bugsee.ApiSurface.Tests` 135 passed, 4 failed: the four cases that need `Microsoft.Maui.Controls` (`RealPackagesObeyTheReflectionRules(Bugsee.Maui, *)` on three target frameworks and
+`ThePublicSurfaceIsTheSameOnEveryTargetFrameworkOutsidePlatforms`) throw FileNotFoundException until G0 resolves request 11 (open). In a Debug run the test host can also overflow its stack in `ManagedTreeCapsTests.AFiftyThousandDeepChainIsCutAtTheDepthCapWithoutAStackOverflow` (see Unverified). New tests of this module in `Bugsee.Tests`: `IosRouterViewHierarchyTests` 13, `ManagedTreeShapeTests` 21, `ManagedTreePruningTests` 25,
 `ManagedTreePrivacyTests` 31, `ManagedTreeCapsTests` 22, `ManagedTreeFaultTests` 48, `ManagedTreeSourceTests` 16, `ViewHierarchyFacadeTests` 11, `AppearanceTableTests` 10,
 `AppearanceFacadeTests` 104, `FeedbackTests` 19.
 
@@ -144,7 +147,6 @@ Red/green history (commit subjects start `red:` / `green:`; each red commit carr
 | host logic of the phase (b) seams (secure regions, probe batch, ARGB, feedback adapter and registrar, iOS router slot) | bfaa171 | 0fdba92 |
 | platform seam sources pinned (Android and iOS, internals grant) | e6c6787 | 7ef9a01 |
 | MAUI element reader (nodes, handles, provider, `UseBugsee`, `BugseeSecure`) | 311bed6 | a8d5120 |
-| surface tests resolve the MAUI references | 57e33d4 | aa1b010 |
 | guarded copy of the native feedback message list | 34c325b | bdf9633 |
 | consumer-compile probes (no red: a build gate; mutation by renaming an interface member breaks the build) | n/a | d4132de |
 
@@ -168,7 +170,9 @@ output), caching the managed source in the hub (every source reads the hub's cur
   `Bugsee.Maui` builds Release with 0 warnings on net8.0, net8.0-android and net8.0-ios, and `Bugsee.Maui.Tests` (37) pass on the host. The MAUI reader (`MauiViewNode`,
   `MauiHandles` safe `PlatformView`/`ContainerView` reads, `MauiTreeProvider`, `UseBugsee`, `BugseeSecure.IsSecure`) is **not verified on a device or emulator**.
   [I]
-- **ApiSurface guard and MAUI references**: fixed in the surface tests' resolver (NuGet cache `microsoft.maui.*/lib/net8.0`; request 11 is therefore closed by this branch, G0 may still prefer its own form).
+- **ApiSurface guard and MAUI references**: request 11 to G0 stays open. `tests/Bugsee.ApiSurface.Tests` belongs to G0, so this branch does not change it; until G0 acts, the four cases named under Test evidence fail.
+- **iOS blackout.** `IosViewHierarchyHost.IsBlackout()` returns false because of the inference that the SDK checks blackout before it asks for the managed tree (design 5.2). That is not verified against the SDK; if it does not, the managed tree could be served during a blackout on iOS. [I, device test]
+- **Debug-build stack overflow.** `AFiftyThousandDeepChainIsCutAtTheDepthCapWithoutAStackOverflow` crashed the test host in a Debug run (stack overflow in `ManagedTreeAssembler.Assemble`, repeated frames); the Release run passes. Not investigated in this change.
 - **Clip rule for scroll views.** The design drops an off-screen `ScrollView`/`ItemsView`/`ListView` subtree; the neutral core uses `Page` or the probe's `ClipsChildren`
   for that. It holds if those controls clip natively. [I, device test]
 - **Feedback registration.** A module initializer in `Bugsee.Feedback` only runs once the assembly is loaded. `BugseeFeedback.Register()` (idempotent) exists, and the public
@@ -189,8 +193,7 @@ Not done in this branch. Each has the reason; none is hidden behind a passing te
   is not written. Reason: it belongs to the bindings module (Java under `Bugsee.Android.Bindings/Java`, compiled by its wrapper AAR target, plus a binding Metadata entry), no request
   item asked for it explicitly until now (request 12 in `p6-ui-requests.md`), and its value is only measurable on a device against the 40 ms budget, which has not been run. The seam
   (`IGeometryProbe`) and the tested batch loop do not change when it lands. Cost of the current version: unmeasured.
-- **`BugseeSecureView`** (K3). Reason: it must publish its rectangle through P3's public secure-view API (`AddSecureView`, request 9), which is not available to this module, and it needs a
-  device to prove the rectangle is blacked out. `BugseeSecure.IsSecure` (which the managed walk honors) is done.
+- **`BugseeSecureView`** (K3). Reason: the native calls are already bound (P1 rows: Android `Bugsee.AddSecureView`/`RemoveSecureView`, iOS `BGSNetBridge.AddSecureView`/`RemoveSecureView`, taking the handler's `PlatformView`), so nothing is missing from P1; what is not written is this module's own part (the MAUI control, its handler hookup and the add-on-attach, remove-on-detach lifecycle), and a device is needed to prove the rectangle is blacked out. `BugseeSecure.IsSecure` (which the managed walk honors) is done.
 - **`RegisterRoot`** (a method form of roots). `BugseeMauiOptions.ExtraRoots` (a list the reader walks next to the window roots) is done. Reason: the list covers the need at configuration time; a runtime `RegisterRoot` is not written and nothing in this branch calls for it.
 - **`BugseeFeedback.Register()` from `UseBugsee()`**. Reason: `Bugsee.Maui` references only the core package (`Bugsee.csproj`), not the optional `Bugsee.Feedback` package, so `UseBugsee` cannot call
   it without making feedback a hard dependency. An app that uses feedback calls `BugseeFeedback.Register()` at startup, before `Bugsee.Launch`.
