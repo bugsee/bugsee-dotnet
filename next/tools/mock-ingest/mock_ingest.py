@@ -188,9 +188,9 @@ class MockIngest:
             with self._lock:
                 self._issues += 1
                 n = self._issues
-            return 200, {"result": {"endpoint": "http://%s/upload/%d" % (host, n), "issue_id": "issue-%d" % n, "recording_id": "rec-%d" % n}}
+            return 200, {"ok": True, "result": {"endpoint": "http://%s/upload/%d" % (host, n), "issue_id": "issue-%d" % n, "recording_id": "rec-%d" % n}}
         if method == "POST" and path.endswith("/v2/sessions"):
-            return 200, {"result": {"access_token": "mock-access-token"}}
+            return 200, {"ok": True, "result": {"access_token": "mock-access-token"}}
         if method in ("PUT", "POST") and path.startswith("/upload/"):
             return self.upload_status, {}
         return 200, {}
