@@ -9,7 +9,7 @@ namespace BugseePlugin.Internal.Crash;
 /// </summary>
 internal static class ForwardFirstPredicate
 {
-    /// <summary>Linux/Android/Darwin <c>si_code</c> of an integer divide by zero (<c>FPE_INTDIV</c>).</summary>
+    /// <summary>Linux/Android <c>si_code</c> of an integer divide by zero (<c>FPE_INTDIV</c>). Darwin uses 7 (and 8 for overflow), so this predicate is Android-only until an Apple value set is added; the native core uses the platform macros.</summary>
     public const int FpeIntDiv = 1;
 
     /// <summary><c>FPE_INTOVF</c>, integer overflow (MinInt / -1).</summary>

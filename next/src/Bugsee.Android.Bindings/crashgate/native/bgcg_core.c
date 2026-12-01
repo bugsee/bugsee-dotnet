@@ -66,8 +66,8 @@ int bgcg_may_recover(int sig, int si_code, unsigned long long fault_addr, unsign
         /* ip == fault address is a call through a null pointer, not a null read */
         return fault_addr < null_limit && fault_addr != ip;
     case BGCG_FPE:
-        /* FPE_INTDIV (1) and FPE_INTOVF (2); arm64 divides by zero without a signal */
-        return is_x86 && (si_code == 1 || si_code == 2);
+        /* The platform's FPE_INTDIV / FPE_INTOVF (Linux and Android 1, 2; Darwin 7, 8); arm64 divides by zero without a signal */
+        return is_x86 && (si_code == FPE_INTDIV || si_code == FPE_INTOVF);
     default:
         return 0; /* SIGABRT, SIGILL, SIGTRAP are never managed exceptions; a combined mask is not one signal */
     }
