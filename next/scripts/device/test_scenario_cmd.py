@@ -65,6 +65,13 @@ class LauncherComponent(unittest.TestCase):
         out = "Activity Resolver Table:\n  Non-Data Actions:\n      android.intent.action.MAIN:\n        7ad732d com.bugsee.sample.maui/crc64abc.MainActivity\n\nReceiver Resolver Table:\n"
         self.assertEqual(s.launcher_component(out, self.PKG_NAME), "com.bugsee.sample.maui/crc64abc.MainActivity")
 
+    def test_dumpsys_with_providers_around_picks_the_main_activity(self):
+        out = ("Registered ContentProviders:\n  com.bugsee.sample.maui/androidx.startup.InitializationProvider:\n"
+               "Activity Resolver Table:\n  Non-Data Actions:\n      android.intent.action.MAIN:\n        7ad732d com.bugsee.sample.maui/crc64abc.MainActivity\n\n"
+               "Receiver Resolver Table:\nProvider Resolver Table:\n  com.bugsee.sample.maui/androidx.startup.InitializationProvider\n"
+               "Key Set Manager:\n  [com.bugsee.sample.maui]\nPackages:\n  Package [com.bugsee.sample.maui] (1):\n    codePath=/data/app/com.bugsee.sample.maui-1\n")
+        self.assertEqual(s.launcher_component(out, self.PKG_NAME), "com.bugsee.sample.maui/crc64abc.MainActivity")
+
     def test_a_shell_error_is_not_a_component(self):
         self.assertIsNone(s.launcher_component("/system/bin/sh: cmd: not found\n", self.PKG_NAME))
 
