@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Text.Json;
 using BugseePlugin.Device.Smoke.Evidence;
 using static BugseePlugin.Device.Smoke.Assertions.SmokeAssertions;
@@ -52,7 +53,7 @@ public static class UiAssertions
     private static Bundle? WithViewTree(RunEvidence run) => run.Bundles.FirstOrDefault(b => b.Files.Keys.Any(k => k.EndsWith(".viewtree.json", StringComparison.Ordinal)));
 
     /// <summary>The report of a view with a BugseeSecure entry: no secret text in any file of the bundle, no developer identifier of the secure view in the tree.</summary>
-    public static IReadOnlyList<Check> SecureView(RunEvidence run, IReadOnlyList<string> secretTexts, string secureAutomationId)
+    public static IReadOnlyList<Check> SecureView(RunEvidence run, IReadOnlyList<string> secretTexts, string secureAutomationId, DevicePlatform platform = DevicePlatform.Android)
     {
         var b = WithViewTree(run);
         var checks = new List<Check> { Check.Of("secure.bundle-present", b != null, b != null ? b.File : "no bundle with a view tree among " + run.Bundles.Count) };
@@ -61,7 +62,11 @@ public static class UiAssertions
         checks.Add(Check.Of("secure.no-secret-text", leaked.Count == 0, leaked.Count == 0 ? "none of " + secretTexts.Count + " secret strings in " + b.Files.Count + " files" : "found: " + string.Join(",", leaked)));
         var tree = b.JsonBySuffix(".viewtree.json");
         var treeText = tree?.GetRawText() ?? "";
-        checks.Add(Check.Of("secure.no-identifier", !treeText.Contains(secureAutomationId), secureAutomationId + (treeText.Contains(secureAutomationId) ? " is in the tree" : " is not in the tree")));
+        // iOS keeps the native node (accessibility id) but flags it bugsee_protected_view; Android drops the identifier from the tree.
+        var present = treeText.Contains(secureAutomationId);
+        var protectedNode = Regex.IsMatch(treeText, Regex.Escape(secureAutomationId) + "\\\\*\",\\\\*\"options\\\\*\":\\{[^{}]*bugsee_protected_view\\\\*\":true");
+        var ok = !present || (platform == DevicePlatform.Ios && protectedNode);
+        checks.Add(Check.Of("secure.no-identifier", ok, secureAutomationId + (!present ? " is not in the tree" : protectedNode ? " is in the tree as a protected node" : " is in the tree")));
         return checks;
     }
 

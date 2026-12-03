@@ -216,7 +216,7 @@ public class IosProfileAssertionTests
         Assert.Contains(SmokeAssertions.Run(Synth.GoodSmoke(bug: Synth.BugBundle(extraOption: ",\"com.bugsee.option.$$TOKEN\":\"x\"")), Synth.Native, DevicePlatform.Ios).Failed(), c => c.Name == "bundle.no-dollar-option-keys");
 
     [Fact] public void The_handled_exception_carrier_is_not_asserted_on_ios_the_simulator_files_none() =>
-        Assert.Empty(SmokeAssertions.Run(Synth.GoodSmoke(error: Synth.ErrorBundle(reasonJson: "{}", handled: false)), Synth.Native, DevicePlatform.Ios).Failed().Where(c => c.Name == "exception.handled-carrier"));
+        Assert.DoesNotContain(SmokeAssertions.Run(Synth.GoodSmoke(error: Synth.ErrorBundle(reasonJson: "{}", handled: false)), Synth.Native, DevicePlatform.Ios), c => c.Name == "exception.handled-carrier");
 
     [Fact] public void Android_profile_still_requires_the_carrier() =>
         Assert.Contains(SmokeAssertions.Run(Synth.GoodSmoke(error: Synth.ErrorBundle(reasonJson: "{}", handled: false)), Synth.Native).Failed(), c => c.Name == "exception.handled-carrier");
