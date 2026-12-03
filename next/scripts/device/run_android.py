@@ -108,7 +108,7 @@ def main(argv):
         time.sleep(a.wait)
         meta["pid"] = adb(a.serial, "shell", "pidof", PACKAGE).strip()
         with open(os.path.join(a.run_dir, "logcat.txt"), "w") as f:
-            f.write(adb(a.serial, "logcat", "-d", "-v", "threadtime", timeout=60))
+            f.write(adb(a.serial, "logcat", "-d", "-v", "threadtime", *(("-t", "8000") if PHYSICAL else ()), timeout=240))  # a real device's buffer is large: the last 8000 lines
         with open(os.path.join(a.run_dir, "screenshot.png"), "wb") as f:
             f.write(adb(a.serial, "exec-out", "screencap", "-p", binary=True))
         for name, path in (("events", "/__events"), ("requests", "/__requests"), ("bundles", "/__bundles")):

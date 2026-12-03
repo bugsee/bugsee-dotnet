@@ -298,10 +298,12 @@ class PhysicalGuard(unittest.TestCase):
     def test_crash_logs_of_the_sample_may_be_listed_and_read(self):
         self.lock(self.IPH)
         self.dc("device", "info", "files", "--device", self.IPH, "--domain-type", "systemCrashLogs")
+        self.dc("device", "info", "files", "--device", self.IPH, "--domain-type", "appDataContainer", "--domain-identifier", g.SAMPLE_BUNDLE_ID, "--subdirectory", "Library")
         self.dc("device", "copy", "from", "--device", self.IPH, "--domain-type", "systemCrashLogs", "--source", "Bugsee.Sample.Maui-2026-12-03-173842.ips", "--destination", "/tmp/x")
         for c in (["device", "copy", "from", "--device", self.IPH, "--domain-type", "systemCrashLogs", "--source", "Other.app-2026.ips", "--destination", "/tmp/x"],
                   ["device", "copy", "from", "--device", self.IPH, "--domain-type", "systemCrashLogs", "--source", "../x", "--destination", "/tmp/x"],
                   ["device", "info", "files", "--device", self.IPH, "--domain-type", "appDataContainer"],
+                  ["device", "info", "files", "--device", self.IPH, "--domain-type", "appDataContainer", "--domain-identifier", "com.other.app"],
                   ["device", "copy", "to", "--device", self.IPH, "--domain-type", "systemCrashLogs", "--source", "Bugsee.Sample.Maui-x.ips", "--destination", "x"]):
             with self.subTest(cmd=c):
                 self.dc_refused(*c)
