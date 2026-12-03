@@ -6,6 +6,7 @@ never an implicit selector (-d, -e, no -s, ANDROID_SERIAL), simctl only for simu
 all-zero placeholder token. Anything else raises GuardError.
 """
 import ipaddress
+import json
 import os
 import re
 from urllib.parse import urlsplit
@@ -117,11 +118,50 @@ def plan_emulator_boot(avd, port, available_avds):
 
 
 # ---------------------------------------------------------------------------------------------------------------------------------------------
-# The two real devices a run may use. ONLY these two ids are allowed; everything else (any other serial or UDID, an unspecified target) is refused
-# because it is not in this one config block. Each use also needs the shared device lock (devlock.sh) to be held by LOCK_OWNER.
-ALLOWED_ANDROID_ID = "<allowed-android-device>"  # Samsung tablet over wireless adb (adb lists it with a trailing dot)
+# The two real devices a run may use. ONLY these two ids are allowed; everything else (any other serial or UDID, an unspecified target) is refused.
+# The ids are NOT in the repo: they come from the environment (BUGSEE_DEVICE_ALLOW_ANDROID, BUGSEE_DEVICE_ALLOW_IOS) or from the gitignored
+# devices.local.json next to this file ({"android": "<adb serial>", "ios": "<udid>"}, see devices.local.example.json). The environment wins.
+# Nothing configured means every real-device call is refused (fail closed). Each use also needs the shared device lock (devlock.sh) held by LOCK_OWNER.
+CONFIG_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "devices.local.json")
+ENV_ALLOW = {"android": "BUGSEE_DEVICE_ALLOW_ANDROID", "ios": "BUGSEE_DEVICE_ALLOW_IOS"}
+
+
+def _configured(platform):
+    v = (os.environ.get(ENV_ALLOW[platform]) or "").strip()
+    if v:
+        return v
+    try:
+        with open(CONFIG_FILE, encoding="utf-8") as f:
+            data = json.load(f)
+    except FileNotFoundError:
+        data = {}
+    except (OSError, ValueError):
+        raise GuardError("refused: %s is unreadable or not JSON" % CONFIG_FILE)
+    if not isinstance(data, dict):
+        raise GuardError("refused: %s must be a JSON object" % CONFIG_FILE)
+    v = data.get(platform)
+    if v is not None and not isinstance(v, str):
+        raise GuardError("refused: %s: %r must be a string" % (CONFIG_FILE, platform))
+    v = (v or "").strip()
+    if not v:
+        raise GuardError("refused: no allowed %s device configured (set %s or create %s)" % (platform, ENV_ALLOW[platform], CONFIG_FILE))
+    return v
+
+
+def allowed_android_id():
+    return _configured("android")
+
+
+def allowed_ios_udid():
+    return _configured("ios")
+
+
+def _android_ids():
+    a = allowed_android_id()  # adb lists a wireless serial with a trailing dot
+    return (a, a + ".")
+
+
 ALLOWED_ANDROID_MODEL = "SM-T725"  # ro.product.model, verified before anything else
-ALLOWED_IOS_UDID = "<allowed-ios-device>"  # iPhone 16 Pro
 LOCK_OWNER = "dotnet-sdk"
 LOCK_DIR = "/Volumes/External2TB/tmp-claude/device-locks"
 SAMPLE_PACKAGE = "com.bugsee.sample.maui"  # the only package a run may install, clear, stop or remove
@@ -177,9 +217,10 @@ def check_physical_adb_args(args, lock_dir=None):
     args = list(args)
     if len(args) < 2 or args[0] != "-s":
         raise GuardError("refused: adb needs '-s <allowed id>' as its first option (no implicit target)")
-    if args[1] not in (ALLOWED_ANDROID_ID, ALLOWED_ANDROID_ID + "."):
+    ids = _android_ids()
+    if args[1] not in ids:
         raise GuardError("refused: %r is not an allowed device id" % (args[1],))
-    check_lock(ALLOWED_ANDROID_ID, lock_dir)
+    check_lock(ids[0], lock_dir)
     if len(args) < 3 or args[2].startswith("-"):
         raise GuardError("refused: adb needs a subcommand right after the serial")
     sub, rest = args[2], args[3:]
@@ -209,7 +250,7 @@ def check_physical_adb_args(args, lock_dir=None):
 
 def require_allowed_android(serial, runner):
     """runner(adb_args) -> stdout. The allowed id must really report the allowed model."""
-    if serial not in (ALLOWED_ANDROID_ID, ALLOWED_ANDROID_ID + "."):
+    if serial not in _android_ids():
         raise GuardError("refused: %r is not the allowed device id" % (serial,))
     model = (runner(["-s", serial, "shell", "getprop", "ro.product.model"]) or "").strip()
     if model != ALLOWED_ANDROID_MODEL:
@@ -226,9 +267,10 @@ def check_devicectl_args(args, lock_dir=None):
     devs = [args[i + 1] for i in range(len(args) - 1) if args[i] == "--device"]
     if len(args) < 3 or args[0] != "device" or len(devs) != 1 or args.count("--device") != 1:
         raise GuardError("refused: devicectl needs 'device <verb> ... --device <allowed udid>' exactly once")
-    if devs[0] != ALLOWED_IOS_UDID:
+    udid = allowed_ios_udid()
+    if devs[0] != udid:
         raise GuardError("refused: %r is not an allowed device id" % (devs[0],))
-    check_lock(ALLOWED_IOS_UDID, lock_dir)
+    check_lock(udid, lock_dir)
     verb = tuple(args[1:3])
     rest = args[3:]
     positional, i = [], 0

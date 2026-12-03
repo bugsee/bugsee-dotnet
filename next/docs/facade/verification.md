@@ -11,6 +11,21 @@ adb only with `-s emulator-NNNN` (even console port 5554..5584) as the first opt
 simctl only for simulator UDIDs or `booted`, non-destructive subcommands (no erase/delete/create). The app only gets a loopback endpoint and the all-zero placeholder token
 (`check_endpoint`, `check_token`; the sample also ignores a non-loopback `--endpoint`). Demonstrated: `adb_safe.py -s PHYSICAL0000TEST shell ls` and `adb_safe.py shell ls` both exit 2 with "refused".
 
+### Allowed real devices: local configuration (no ids in the repo)
+
+Real-device runs (`run_android.py --physical`, `run_ios_device.py`) are possible only for the one Android device and the one iPhone the machine's owner allows.
+Their ids are never committed. Configure them locally, either with environment variables
+
+```
+export BUGSEE_DEVICE_ALLOW_ANDROID='<adb serial, e.g. the adb-...-..._adb-tls-connect._tcp name from adb>'
+export BUGSEE_DEVICE_ALLOW_IOS='<iPhone UDID>'
+```
+
+or with the gitignored file `scripts/device/devices.local.json` (copy `devices.local.example.json`, replace the placeholders; the environment wins over the file).
+With neither set (or a broken file) the guard refuses every real-device call (fail closed). The shared devlock for the device must still be held by `dotnet-sdk`.
+Evidence written by the runners uses the placeholders `<allowed-android-device>` / `<allowed-ios-device>` instead of the id, and `scripts/device/test_repo_scan.py`
+fails if a file under `next/` contains an iPhone UDID, a wireless-adb name or a labelled 40-hex device id.
+
 ## Components
 
 | Path | What | Tests |
@@ -191,7 +206,7 @@ NOT VERIFIED on a device: an HttpClient URL with percent-escapes, userinfo or a 
 Devices (the only two allowed; every call went through `device_guard`, lock `dotnet-sdk` held for the runs; HONOR phone, iPhone XS, iPad and the Unity agent's apps were not touched):
 Samsung SM-T725 (Android 11, arm64-v8a, wireless adb), native SDK 7.6.1 (build 95a968c019); iPhone 16 Pro (iPhone17,1), iOS 27.2.1 (24B156), native SDK 7.1.0, sample signed with the team wildcard development profile, bundle id `com.bugsee.sample.maui` (the sample's own).
 Run directories (scratch): `/Volumes/External2TB/tmp-claude/claude-501/-Volumes-External2TB-Projects-Bugsee-cross-dotnet/419ebe10-23ce-48f0-a598-cb595477306f/scratchpad/dev/android/` (smoke, null) and `/Volumes/External2TB/tmp-claude/claude-501/-Volumes-External2TB-Projects-Bugsee-cross-dotnet/419ebe10-23ce-48f0-a598-cb595477306f/scratchpad/dev/ios/` (smoke, null-default, null, segv-default, segv, abrt, \*-relaunch, secure, vh, facade, crashlogs, build logs). Small durable copies: `docs/facade/evidence/r2-device/`.
-Harness added test-first (red then green commits): the lock-aware allowlist in `device_guard.py` (`check_physical_adb_args`, `check_devicectl_args`, `check_lan_endpoint`, `require_allowed_android`; the two ids and the sample's package are one config block; any other serial, UDID, implicit target, a missing or foreign devlock, `reverse --remove-all`, `logcat -c` and any package other than the sample are refused), the `devicectl` launch builder, the mock's one-private-LAN-address bind (opt-in, never a wildcard) and the sample's private-LAN endpoint.
+Harness added test-first (red then green commits): the lock-aware allowlist in `device_guard.py` (`check_physical_adb_args`, `check_devicectl_args`, `check_lan_endpoint`, `require_allowed_android`; the two ids come from the local configuration above, the sample's package is one constant; any other serial, UDID, implicit target, a missing or foreign devlock, `reverse --remove-all`, `logcat -c` and any package other than the sample are refused), the `devicectl` launch builder, the mock's one-private-LAN-address bind (opt-in, never a wildcard) and the sample's private-LAN endpoint.
 Not test-first (glue): `run_ios_device.py`, the `--physical` branch of `run_android.py`, the sample's iOS scene delegate.
 
 ### What stopped the run short (read this first)

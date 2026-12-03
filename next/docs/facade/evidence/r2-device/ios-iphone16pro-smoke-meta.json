@@ -13,7 +13,7 @@
   "build": "24B156"
  },
  "lock_state": {
-  "deviceIdentifier": "<redacted>",
+  "deviceIdentifier": "<allowed-ios-device>",
   "passcodeRequired": false,
   "unlockedSinceBoot": true
  },

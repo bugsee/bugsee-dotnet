@@ -23,7 +23,8 @@ import device_guard as g
 import scenario_cmd
 
 MOCK = os.path.join(HERE, "..", "..", "tools", "mock-ingest", "mock_ingest.py")
-UDID = g.ALLOWED_IOS_UDID
+UDID = None  # resolved in main() from BUGSEE_DEVICE_ALLOW_IOS / devices.local.json (see device_guard); never written to the repo or the evidence
+PLACEHOLDER = "<allowed-ios-device>"
 BUNDLE = g.SAMPLE_BUNDLE_ID
 
 
@@ -67,7 +68,9 @@ def main(argv):
     ap.add_argument("--nonce", default=str(int(time.time()))[-8:])
     ap.add_argument("--uninstall", action="store_true", help="only uninstall the sample and exit")
     a = ap.parse_args(argv)
+    global UDID
     try:
+        UDID = g.allowed_ios_udid()
         if a.uninstall:
             rc, out = dc("device", "uninstall", "app", "--device", UDID, BUNDLE)
             print(rc, out.strip())
@@ -80,7 +83,7 @@ def main(argv):
         print(e, file=sys.stderr)
         return 2
     os.makedirs(a.run_dir, exist_ok=True)
-    meta = {"udid": UDID, "scenario": a.scenario, "nonce": a.nonce, "started": time.time(), "endpoint": endpoint, "crash_signals": a.crash_signals, "signal": a.signal}
+    meta = {"udid": PLACEHOLDER, "scenario": a.scenario, "nonce": a.nonce, "started": time.time(), "endpoint": endpoint, "crash_signals": a.crash_signals, "signal": a.signal}
     mock = launcher = None
     try:
         rc, info, _ = dc_json("device", "info", "details", "--device", UDID)
@@ -90,6 +93,8 @@ def main(argv):
                               "os": r.get("deviceProperties", {}).get("osVersionNumber"), "build": r.get("deviceProperties", {}).get("osBuildUpdate")}
         _, lock, text = dc_json("device", "info", "lockState", "--device", UDID)
         meta["lock_state"] = lock.get("result") if lock else text.strip()[-300:]
+        if isinstance(meta["lock_state"], dict) and "deviceIdentifier" in meta["lock_state"]:
+            meta["lock_state"]["deviceIdentifier"] = PLACEHOLDER  # a stable hardware id: never kept in the evidence
         env = dict(os.environ, BUGSEE_MOCK_LAN_HOST=a.lan_host)
         mock = subprocess.Popen([sys.executable, MOCK, str(a.port), os.path.join(a.run_dir, "mock")], stdin=subprocess.DEVNULL, env=env,
                                 stdout=open(os.path.join(a.run_dir, "mock.out"), "w"), stderr=subprocess.STDOUT)

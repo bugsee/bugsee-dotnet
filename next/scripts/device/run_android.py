@@ -81,7 +81,7 @@ def main(argv):
                 break
             except Exception:
                 time.sleep(0.2)
-    meta = {"serial": a.serial, "scenario": a.scenario, "nonce": a.nonce, "started": time.time(), "physical": PHYSICAL}
+    meta = {"serial": "<allowed-android-device>" if PHYSICAL else a.serial, "scenario": a.scenario, "nonce": a.nonce, "started": time.time(), "physical": PHYSICAL}
     reversed_port = False
     try:
         if PHYSICAL:
