@@ -15,23 +15,38 @@ import screenshot_check as sc
 MAGENTA, TOL = (255, 0, 255), 12
 
 
+def report_screenshot_entry(names):
+    """(entry name, kind) of the screenshot inside a bundle: Android `*.screenshot.bgsfile` (WebP), iOS `screenshot_0.jpg`; None if absent."""
+    for n in names:
+        if n.endswith("screenshot.bgsfile"):
+            return n, "webp"
+        if n.startswith("screenshot_") and n.endswith(".jpg"):
+            return n, "jpg"
+    return None
+
+
+def to_png(data, kind, tmp):
+    src, dst = os.path.join(tmp, "s." + kind), os.path.join(tmp, "s.png")
+    open(src, "wb").write(data)
+    if kind == "webp":
+        subprocess.run(["dwebp", src, "-o", dst], capture_output=True, check=True)
+    else:
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", src, dst], capture_output=True, check=True)
+    return open(dst, "rb").read()
+
+
 def main(run_dir):
     truth = open(os.path.join(run_dir, "screenshot.png"), "rb").read()
     report_png = None
-    for f in sorted(glob.glob(os.path.join(run_dir, "mock", "bodies", "*PUT*"))):
+    for f in sorted(glob.glob(os.path.join(run_dir, "mock", "bodies", "*PUT*")) + glob.glob(os.path.join(run_dir, "container-bundles", "*.zip"))):
         try:
             z = zipfile.ZipFile(f)
         except zipfile.BadZipFile:
             continue
-        for n in z.namelist():
-            if n.endswith("screenshot.bgsfile"):
-                with tempfile.TemporaryDirectory() as t:
-                    w, p = os.path.join(t, "s.webp"), os.path.join(t, "s.png")
-                    open(w, "wb").write(z.read(n))
-                    subprocess.run(["dwebp", w, "-o", p], capture_output=True, check=True)
-                    report_png = open(p, "rb").read()
-                break
-        if report_png:
+        hit = report_screenshot_entry(z.namelist())
+        if hit:
+            with tempfile.TemporaryDirectory() as t:
+                report_png = to_png(z.read(hit[0]), hit[1], t)
             break
     if report_png is None:
         print("no report screenshot in", run_dir, file=sys.stderr)
