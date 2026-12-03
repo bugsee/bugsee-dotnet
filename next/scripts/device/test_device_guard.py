@@ -165,13 +165,20 @@ class Boot(unittest.TestCase):
 
 class PhysicalGuard(unittest.TestCase):
     """The two real devices the run may use (one config constant each), only while the shared lock is held by dotnet-sdk."""
-    SAM = g.ALLOWED_ANDROID_ID
-    IPH = g.ALLOWED_IOS_UDID
+    SAM = "synthetic-android-0001._adb-tls-connect._tcp"
+    IPH = "SYNTHETIC-IOS-0001"
     OTHER_ANDROID = "OTHERPHONE0000TEST"
-    OTHER_UDID = "<allowed-ios-device>"
+    OTHER_UDID = "SYNTHETIC-IOS-0002"
 
     def setUp(self):
         import tempfile
+        from unittest import mock
+        env = mock.patch.dict(os.environ, {"BUGSEE_DEVICE_ALLOW_ANDROID": self.SAM, "BUGSEE_DEVICE_ALLOW_IOS": self.IPH})
+        env.start()
+        self.addCleanup(env.stop)
+        cfg = mock.patch.object(g, "CONFIG_FILE", "/nonexistent/devices.local.json")
+        cfg.start()
+        self.addCleanup(cfg.stop)
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.locks = self.tmp.name
@@ -189,9 +196,9 @@ class PhysicalGuard(unittest.TestCase):
         with self.assertRaises(g.GuardError):
             g.check_physical_adb_args(list(args), lock_dir=self.locks)
 
-    def test_ids_are_the_two_allowed_ones(self):
-        self.assertEqual(g.ALLOWED_ANDROID_ID, "<allowed-android-device>")
-        self.assertEqual(g.ALLOWED_IOS_UDID, "<allowed-ios-device>")
+    def test_ids_are_the_two_configured_ones(self):
+        self.assertEqual(g.allowed_android_id(), self.SAM)
+        self.assertEqual(g.allowed_ios_udid(), self.IPH)
         self.assertEqual(g.ALLOWED_ANDROID_MODEL, "SM-T725")
         self.assertEqual(g.LOCK_OWNER, "dotnet-sdk")
 
@@ -321,6 +328,82 @@ class PhysicalGuard(unittest.TestCase):
         self.assertNotIn("WOD-LX1", src)
         self.assertNotIn("AMRJ", src)
         self.assertNotIn("000554DC", src)
+
+
+class AllowedConfig(unittest.TestCase):
+    """The allowed ids come from the environment or the untracked devices.local.json; nothing configured means everything is refused."""
+
+    def setUp(self):
+        import tempfile
+        from unittest import mock
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.cfg = os.path.join(self.tmp.name, "devices.local.json")
+        env = {k: v for k, v in os.environ.items() if not k.startswith("BUGSEE_DEVICE_ALLOW_")}
+        p = mock.patch.dict(os.environ, env, clear=True)
+        p.start()
+        self.addCleanup(p.stop)
+        c = mock.patch.object(g, "CONFIG_FILE", self.cfg)
+        c.start()
+        self.addCleanup(c.stop)
+
+    def write(self, text):
+        with open(self.cfg, "w") as f:
+            f.write(text)
+
+    def test_nothing_configured_refuses_everything(self):
+        for fn in (g.allowed_android_id, g.allowed_ios_udid):
+            with self.assertRaises(g.GuardError):
+                fn()
+        with self.assertRaises(g.GuardError):
+            g.check_physical_adb_args(["-s", "anything", "shell", "getprop", "x"], lock_dir=self.tmp.name)
+        with self.assertRaises(g.GuardError):
+            g.check_devicectl_args(["device", "info", "details", "--device", "anything"], lock_dir=self.tmp.name)
+        with self.assertRaises(g.GuardError):
+            g.require_allowed_android("anything", lambda a: "SM-T725")
+
+    def test_empty_values_count_as_unconfigured(self):
+        os.environ["BUGSEE_DEVICE_ALLOW_ANDROID"] = "  "
+        self.write('{"android": "", "ios": null}')
+        for fn in (g.allowed_android_id, g.allowed_ios_udid):
+            with self.assertRaises(g.GuardError):
+                fn()
+
+    def test_environment_variables(self):
+        os.environ["BUGSEE_DEVICE_ALLOW_ANDROID"] = "env-android"
+        os.environ["BUGSEE_DEVICE_ALLOW_IOS"] = "ENV-IOS"
+        self.assertEqual(g.allowed_android_id(), "env-android")
+        self.assertEqual(g.allowed_ios_udid(), "ENV-IOS")
+
+    def test_local_file(self):
+        self.write('{"android": "file-android", "ios": "FILE-IOS"}')
+        self.assertEqual(g.allowed_android_id(), "file-android")
+        self.assertEqual(g.allowed_ios_udid(), "FILE-IOS")
+
+    def test_environment_wins_over_file(self):
+        self.write('{"android": "file-android", "ios": "FILE-IOS"}')
+        os.environ["BUGSEE_DEVICE_ALLOW_IOS"] = "ENV-IOS"
+        self.assertEqual(g.allowed_ios_udid(), "ENV-IOS")
+        self.assertEqual(g.allowed_android_id(), "file-android")
+
+    def test_one_platform_configured_leaves_the_other_closed(self):
+        os.environ["BUGSEE_DEVICE_ALLOW_IOS"] = "ENV-IOS"
+        self.assertEqual(g.allowed_ios_udid(), "ENV-IOS")
+        with self.assertRaises(g.GuardError):
+            g.allowed_android_id()
+
+    def test_broken_file_fails_closed(self):
+        for text in ("not json", "[1]", '{"android": 5}'):
+            self.write(text)
+            with self.subTest(text=text), self.assertRaises(g.GuardError):
+                g.allowed_android_id()
+
+    def test_the_example_file_has_placeholders_only(self):
+        import json
+        ex = os.path.join(os.path.dirname(os.path.abspath(__file__)), "devices.local.example.json")
+        with open(ex) as f:
+            d = json.load(f)
+        self.assertEqual(d, {"android": "<allowed-android-device>", "ios": "<allowed-ios-device>"})
 
 
 if __name__ == "__main__":

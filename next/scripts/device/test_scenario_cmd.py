@@ -56,25 +56,26 @@ class FacadeScenario(unittest.TestCase):
 
 class DevicectlLaunch(unittest.TestCase):
     LAN = "192.168.1.20"
+    UDID = "SYNTHETIC-IOS-0001"
 
     def test_builds_launch_args_with_environment_json(self):
         import json
-        a = s.devicectl_launch_args(g.ALLOWED_IOS_UDID, g.SAMPLE_BUNDLE_ID, {"scenario": "smoke", "endpoint": "http://192.168.1.20:8231", "nonce": "n1", "crash-signals": "default"}, self.LAN)
+        a = s.devicectl_launch_args(self.UDID, g.SAMPLE_BUNDLE_ID, {"scenario": "smoke", "endpoint": "http://192.168.1.20:8231", "nonce": "n1", "crash-signals": "default"}, self.LAN)
         self.assertEqual(a[:3], ["device", "process", "launch"])
         self.assertEqual(a[-1], g.SAMPLE_BUNDLE_ID)
         env = json.loads(a[a.index("--environment-variables") + 1])
         self.assertEqual(env, {"BUGSEE_SCENARIO": "smoke", "BUGSEE_ENDPOINT": "http://192.168.1.20:8231", "BUGSEE_NONCE": "n1", "BUGSEE_CRASH_SIGNALS": "default"})
-        self.assertEqual(a[a.index("--device") + 1], g.ALLOWED_IOS_UDID)
+        self.assertEqual(a[a.index("--device") + 1], self.UDID)
         self.assertIn("--terminate-existing", a)
 
     def test_refuses_other_endpoints_and_keys(self):
         for ep in ("http://192.168.1.21:8231", "https://api.bugsee.com", "http://127.0.0.1:8231"):
             with self.subTest(ep=ep), self.assertRaises(g.GuardError):
-                s.devicectl_launch_args(g.ALLOWED_IOS_UDID, g.SAMPLE_BUNDLE_ID, {"scenario": "smoke", "endpoint": ep}, self.LAN)
+                s.devicectl_launch_args(self.UDID, g.SAMPLE_BUNDLE_ID, {"scenario": "smoke", "endpoint": ep}, self.LAN)
         with self.assertRaises(g.GuardError):
-            s.devicectl_launch_args(g.ALLOWED_IOS_UDID, g.SAMPLE_BUNDLE_ID, {"scenario": "smoke", "token": "x"}, self.LAN)
+            s.devicectl_launch_args(self.UDID, g.SAMPLE_BUNDLE_ID, {"scenario": "smoke", "token": "x"}, self.LAN)
         with self.assertRaises(g.GuardError):
-            s.devicectl_launch_args(g.ALLOWED_IOS_UDID, g.SAMPLE_BUNDLE_ID, {"scenario": "nope"}, self.LAN)
+            s.devicectl_launch_args(self.UDID, g.SAMPLE_BUNDLE_ID, {"scenario": "nope"}, self.LAN)
 
 class LauncherComponent(unittest.TestCase):
     PKG_NAME = "com.bugsee.sample.maui"
