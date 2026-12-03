@@ -85,6 +85,11 @@ class Analysis(unittest.TestCase):
         self.assertEqual(r["masked_frames"], 2)  # the white one is neither: not black, not magenta (pre-mount frame)
         self.assertEqual(r["content_frames"], 3)
         self.assertEqual(r["max_rect_magenta_pixels"], 15)
+        self.assertTrue(r["last_masked"])
+
+    def test_last_masked_is_false_when_the_final_frame_is_not_black(self):
+        fs = [sv.frame_stats(frame(20, 10, WHT, self.RECT, c), 20, 10, self.RECT) for c in (BLK, WHT)]
+        self.assertFalse(sv.summarize(fs)["last_masked"])
 
 
 if __name__ == "__main__":

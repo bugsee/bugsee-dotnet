@@ -170,3 +170,28 @@ public class SecurePixelAssertionTests
 
     [Fact] public void Missing_analysis_fails() => Assert.Contains(UiAssertions.SecurePixelsHidden(Synth.Run()).Failed(), c => c.Name == "secure.pixels-experiment");
 }
+
+
+public class SecureVideoAssertionTests
+{
+    private static RunEvidence With(int truth = 160000, int frames = 5, int leaking = 0, int masked = 5, int content = 5, int maxMagenta = 0, bool lastMasked = true) =>
+        Synth.Run().WithSecureVideo(new SecureVideo(truth, frames, leaking, masked, content, maxMagenta, lastMasked));
+
+    [Fact] public void Masked_video_passes() => Assert.Empty(UiAssertions.SecureVideoHidden(With()).Failed());
+
+    [Fact] public void A_leaking_frame_fails() => Assert.Contains(UiAssertions.SecureVideoHidden(With(leaking: 1, masked: 4, maxMagenta: 9000)).Failed(), c => c.Name == "secure.video-hidden");
+
+    [Fact] public void Secret_colour_pixels_in_a_frame_fail_even_below_the_leak_fraction() => Assert.Contains(UiAssertions.SecureVideoHidden(With(maxMagenta: 500)).Failed(), c => c.Name == "secure.video-hidden");
+
+    [Fact] public void A_rect_that_never_turns_black_fails() => Assert.Contains(UiAssertions.SecureVideoHidden(With(masked: 0, lastMasked: false)).Failed(), c => c.Name == "secure.video-masked");
+
+    [Fact] public void A_rect_not_black_in_the_last_frame_fails() => Assert.Contains(UiAssertions.SecureVideoHidden(With(masked: 3, lastMasked: false)).Failed(), c => c.Name == "secure.video-masked");
+
+    [Fact] public void Too_few_frames_fail_the_experiment() => Assert.Contains(UiAssertions.SecureVideoHidden(With(frames: 2, masked: 2)).Failed(), c => c.Name == "secure.video-experiment");
+
+    [Fact] public void An_all_black_video_fails_the_experiment() => Assert.Contains(UiAssertions.SecureVideoHidden(With(content: 0)).Failed(), c => c.Name == "secure.video-experiment");
+
+    [Fact] public void Secure_view_not_on_the_device_screen_fails_the_experiment() => Assert.Contains(UiAssertions.SecureVideoHidden(With(truth: 0)).Failed(), c => c.Name == "secure.video-experiment");
+
+    [Fact] public void Missing_analysis_fails_the_experiment() => Assert.Contains(UiAssertions.SecureVideoHidden(Synth.Run()).Failed(), c => c.Name == "secure.video-experiment");
+}
