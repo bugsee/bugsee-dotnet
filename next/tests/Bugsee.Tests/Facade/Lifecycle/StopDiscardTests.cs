@@ -43,6 +43,7 @@ public class StopDiscardTests
                 .UseExceptions(Exceptions)
                 .UseReports(Reports)
                 .UsePerformance(Perf);
+            _ = Runtime.CaptureEngine; // production creates it before any submit; it connects the holder to the stop window
             _scope = FacadeRuntime.Override(Runtime);
         }
 
@@ -333,6 +334,27 @@ public class StopDiscardTests
             Assert.Equal(0, s.Holder.BufferedCount(SubmissionKind.Log));
             s.Holder.SetStatus(SdkStatus.Launched);
             Assert.DoesNotContain(s.Channel.Logs5, l => l.Text == "late");
+        }
+    }
+
+    [Fact]
+    public async Task TheGateOpeningRacesSubmitsWithoutLeavingAnythingQueued()
+    {
+        for (var round = 0; round < 200; round++)
+        {
+            var gate = new ProductionGate();
+            var holder = new ChannelHolder(scheduler: new ManualScheduler()); // no channel: everything queues
+            holder.AttachProductionGate(gate);
+            using var barrier = new Barrier(3);
+            var producers = new[] { 0, 1 }.Select(_ => Task.Run(() =>
+            {
+                barrier.SignalAndWait();
+                for (var i = 0; i < 100; i++) holder.Submit(SubmissionKind.Log, c => { });
+            })).ToArray();
+            var opener = Task.Run(() => { barrier.SignalAndWait(); gate.Begin(); });
+            await Task.WhenAll(producers.Append(opener));
+            Assert.Equal(0, holder.BufferedCount(SubmissionKind.Log));
+            Assert.Equal(200, holder.DiscardedAfterStopCount(SubmissionKind.Log));
         }
     }
 }

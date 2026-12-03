@@ -1,5 +1,6 @@
 using System;
 using System.Threading;
+using BugseePlugin.Internal.Lifecycle;
 using BugseePlugin.Internal.Safety;
 
 namespace BugseePlugin.Internal.Facade.Core
@@ -48,6 +49,12 @@ namespace BugseePlugin.Internal.Facade.Core
         public static FacadeRuntime Current => Overridden.Value ?? ProcessWide.Value;
 
         public INativeCore Core { get; }
+
+        /// <summary>
+        /// The "discarding after a user stop" window shared by every area (events, logs, attributes, spans, exceptions,
+        /// reports, the channel queue). The lifecycle controller opens and closes it; producers ask it.
+        /// </summary>
+        public ProductionGate Recording { get; } = new ProductionGate();
 
         /// <summary>The native SDK behind this build, or null on plain net8.0.</summary>
         public NativePlatform? Platform => Core.Platform;

@@ -85,6 +85,10 @@ and the hard rule is "non-exception property not named Message". The public prop
 (per `FacadeRuntime`, so tests that override the runtime do not share state); events, traces, logs, breadcrumbs, notify, native-view calls are dropped (`false`) with the one-per-process
 neutral warning (`FacadeRuntime.NoteDropped`); spans are managed-only objects that record nothing.
 
+## Stop discards
+
+After a user-initiated `Stop` the recording members of this area are discarded in the facade, never sent and never queued for a later launch: `Event`, `Trace`, `Log`, `AddBreadcrumb`, `Notify`, `SetAttribute` (false), `SetUserIdentifier`, `StartTransaction`, `StartSpan` (inert span). `ClearAttribute`, `ClearAllAttributes`, `ClearUserIdentifier` and the reads are NOT discarded (a clear erases, it does not record). Items produced before the first launch are unaffected (still kept). Rules, window and thread-safety: `docs/facade/p2-lifecycle.md`, "Stop discards". "Works before launch" for `SetUserIdentifier` and attributes still holds before the first launch, not after a stop.
+
 ## Native mapping and what phase (b) needs from P1
 
 The seams are `INativeData`, `INativePrivacy`, `INativePerformance` (each file carries a `PHASE (b) SEAM` summary). Phase (b) adds, per platform, one factory file

@@ -49,7 +49,7 @@ namespace BugseePlugin
         /// <param name="tag">A short category; used on Android, dropped on iOS.</param>
         /// <param name="message">The text. Null is refused.</param>
         /// <param name="level">The level; the default is <see cref="BugseeLogLevel.Debug"/>.</param>
-        /// <returns>True when the line was handed over (before launch it is kept and sent after launch); false when it was refused or dropped.</returns>
+        /// <returns>True when the line was handed over (before the first launch it is kept and sent after launch); false when it was refused or dropped, including after a <see cref="Stop"/>.</returns>
         /// <remarks>Without a native SDK: drops the line and returns false. Never throws.</remarks>
         public static bool AddLogEntry(string? tag, string? message, BugseeLogLevel level = BugseeLogLevel.Debug) => Guard.Run(
             () =>

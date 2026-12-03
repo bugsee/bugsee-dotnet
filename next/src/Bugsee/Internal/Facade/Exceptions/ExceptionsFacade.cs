@@ -47,7 +47,7 @@ namespace BugseePlugin.Internal.Facade.Exceptions
         // False (and the one neutral-platform warning) when there is nothing to record into: no native SDK, or not launched.
         private static bool CanRecord(FacadeRuntime runtime, string member)
         {
-            if (!runtime.Exceptions.IsRunning)
+            if (runtime.Recording.Refuse() || !runtime.Exceptions.IsRunning)
             {
                 runtime.NoteDropped(member);
                 return false;

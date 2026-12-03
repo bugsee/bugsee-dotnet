@@ -85,6 +85,10 @@ consumes the credit and is dropped, as is every later stage of that native id. M
 **Excluding your own endpoint.** The SDK captures what any `URLConnection` or `HttpClient` sends, so an app that reports to its own server shows those calls in its bundles. Exclusion is the app's decision: `Bugsee.SetNetworkEventFilter(e => IsMine(e.Url) ? null : e)` drops them (built-in redaction still runs first).
 The device sample does exactly this for the harness mock endpoint (`LaunchConfig.IsHarnessUrl`, tested; assertion `network.harness-not-captured`). There is no automatic exclusion of the Bugsee endpoint option or of any host.
 
+## Stop discards
+
+Lines, network events (including the `HttpClient` handler's), breadcrumbs, console and `Trace` listener captures produced after a user-initiated `Stop` are discarded by `CaptureEngine` and, authoritatively, by `ChannelHolder.Submit` (nothing queued); what the holder still queued when the stop happened is dropped. Before the first launch they are still kept and stamped. Rules: `docs/facade/p2-lifecycle.md`, "Stop discards". The holder statement above ("the holder buffers before launch") is about the pre-launch case only.
+
 ## Console and Trace capture (D7, D8)
 
 * `ConsoleCapture` tees `Out` and `Error` (`IConsoleSurface`, real or fake). Per completed line the order is **channel submit, echo note, write to the original writer**: the note is recorded synchronously before the line can reach

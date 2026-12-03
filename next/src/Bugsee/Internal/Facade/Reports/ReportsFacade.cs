@@ -101,7 +101,7 @@ namespace BugseePlugin.Internal.Facade.Reports
 
         private static bool CanSend(FacadeRuntime runtime, string member)
         {
-            if (!runtime.Reports.IsRunning)
+            if (runtime.Recording.Refuse() || !runtime.Reports.IsRunning)
             {
                 runtime.NoteDropped(member);
                 return false;
