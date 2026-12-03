@@ -42,8 +42,12 @@ COMPONENT = re.compile(r"(?<![\w.])([A-Za-z0-9_.]+)/([A-Za-z0-9_.$]+)(?![\w.$])"
 
 
 def launcher_component(text, package):
-    """package/Activity from `cmd package resolve-activity --brief` (API 24+) or from `dumpsys package` (API 23 has no `cmd`); None if absent."""
-    for line in reversed([l.strip() for l in text.splitlines() if l.strip()]):
+    """package/Activity from `cmd package resolve-activity --brief` (API 24+, the last component line) or from the MAIN entry of
+    `dumpsys package` (API 23 has no `cmd`; the output also names providers and receivers of the package); None if absent."""
+    marker = text.find("android.intent.action.MAIN:")
+    scope = text[marker:] if marker >= 0 else text
+    lines = [l.strip() for l in scope.splitlines() if l.strip()]
+    for line in (lines if marker >= 0 else reversed(lines)):
         for m in COMPONENT.finditer(line):
             if m.group(1) == package:
                 return m.group(1) + "/" + m.group(2)
