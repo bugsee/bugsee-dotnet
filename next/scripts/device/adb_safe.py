@@ -26,7 +26,10 @@ def main(argv):
             for serial, state in g.emulators_in_device_list(out):
                 print(serial, state)
             return 0
-        args = g.check_adb_args(argv)
+        if argv[:1] == ["--physical"]:  # the one allowed Samsung only; needs the devlock held by dotnet-sdk
+            args = g.check_physical_adb_args(argv[1:])
+        else:
+            args = g.check_adb_args(argv)
     except g.GuardError as e:
         print(e, file=sys.stderr)
         return 2
