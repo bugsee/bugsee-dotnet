@@ -44,6 +44,11 @@ def dc_json(*args):
             return rc, None, text
 
 
+def sample_crash_logs():
+    rc, text = dc("device", "info", "files", "--device", UDID, "--domain-type", "systemCrashLogs")
+    return sorted({t for line in text.splitlines() for t in line.split() if t.startswith("Bugsee.Sample.Maui") and t.endswith(".ips")})
+
+
 def get_json(host, port, path):
     with urllib.request.urlopen("http://%s:%d%s" % (host, port, path), timeout=10) as r:
         return json.loads(r.read())
@@ -96,12 +101,21 @@ def main(argv):
                 time.sleep(0.2)
         if a.app:
             meta["install"] = dc("device", "install", "app", "--device", UDID, a.app)[1].strip()[-600:]
+        logs_before = set(sample_crash_logs())
         with open(os.path.join(a.run_dir, "app.stdout"), "w") as out:
             launcher = subprocess.Popen(["xcrun", "devicectl"] + launch, stdout=out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
             t0 = time.time()
             while time.time() - t0 < a.wait and launcher.poll() is None:
                 time.sleep(1)
             meta["launcher_exit"] = launcher.poll()  # None: the app still ran at the end of the wait (devicectl --console is detached below)
+        with open(os.path.join(a.run_dir, "app.stdout")) as f:  # the app echoes every evidence step to the console as well (the mock may be unreachable)
+            lines = [json.loads(l.split("BUGSEE-EVIDENCE ", 1)[1]) for l in f if "BUGSEE-EVIDENCE " in l]
+        with open(os.path.join(a.run_dir, "console-events.json"), "w") as f:
+            json.dump(lines, f, indent=1)
+        new_logs = [n for n in sample_crash_logs() if n not in logs_before]
+        meta["new_crash_logs"] = new_logs
+        for n in new_logs:
+            dc("device", "copy", "from", "--device", UDID, "--domain-type", "systemCrashLogs", "--source", n, "--destination", os.path.join(a.run_dir, "crashlogs", n))
         rc, procs, text = dc_json("device", "info", "processes", "--device", UDID)
         running = [p for p in (procs or {}).get("result", {}).get("runningProcesses", []) if BUNDLE.split(".")[-1] in json.dumps(p) or "Bugsee.Sample" in json.dumps(p)]
         meta["running_after_wait"] = [p.get("executable") for p in running]
