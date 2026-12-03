@@ -1,0 +1,9 @@
+{
+ "video": "report-video.mp4",
+ "video_size": [
+  640,
+  640
+ ],
+ "truth_rect_pixels": 0,
+ "truth_rect": null
+}
