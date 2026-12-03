@@ -16,6 +16,7 @@ internal static class Evidence
         try
         {
             var json = JsonSerializer.Serialize(new { scenario = cfg.Scenario, nonce = cfg.Nonce, step, value, at = DateTimeOffset.UtcNow });
+            Console.WriteLine("BUGSEE-EVIDENCE " + json);  // a physical iPhone may not reach the mock (Local Network permission): devicectl --console keeps this copy
             using var content = new StringContent(json, Encoding.UTF8, "application/json");
             using var r = await Http.PostAsync(cfg.Endpoint.TrimEnd('/') + "/__event", content).ConfigureAwait(false);
         }

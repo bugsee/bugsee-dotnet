@@ -1,0 +1,64 @@
+[
+ {
+  "scenario": "crash-managed-null",
+  "nonce": "96301583",
+  "step": "start",
+  "value": null,
+  "at": "2026-12-03T12:39:48.3083126+00:00"
+ },
+ {
+  "scenario": "crash-managed-null",
+  "nonce": "96301583",
+  "step": "launch-result",
+  "value": "Launched",
+  "at": "2026-12-03T12:39:50.2651369+00:00"
+ },
+ {
+  "scenario": "crash-managed-null",
+  "nonce": "96301583",
+  "step": "launched",
+  "value": true,
+  "at": "2026-12-03T12:39:50.4202759+00:00"
+ },
+ {
+  "scenario": "crash-managed-null",
+  "nonce": "96301583",
+  "step": "version",
+  "value": {
+   "wrapper": "1.0.0",
+   "native": "7.6.1",
+   "build": "95a968c019",
+   "supported": true,
+   "status": "Launched"
+  },
+  "at": "2026-12-03T12:39:50.5120741+00:00"
+ },
+ {
+  "scenario": "crash-managed-null",
+  "nonce": "96301583",
+  "step": "caught-nre",
+  "value": true,
+  "at": "2026-12-03T12:39:50.5838438+00:00"
+ },
+ {
+  "scenario": "crash-managed-null",
+  "nonce": "96301583",
+  "step": "caught-div0",
+  "value": true,
+  "at": "2026-12-03T12:39:50.673625+00:00"
+ },
+ {
+  "scenario": "crash-managed-null",
+  "nonce": "96301583",
+  "step": "survived",
+  "value": true,
+  "at": "2026-12-03T12:39:55.7390516+00:00"
+ },
+ {
+  "scenario": "crash-managed-null",
+  "nonce": "96301583",
+  "step": "done",
+  "value": null,
+  "at": "2026-12-03T12:39:55.8619335+00:00"
+ }
+]

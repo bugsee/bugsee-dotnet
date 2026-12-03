@@ -26,8 +26,12 @@ PACKAGE = "com.bugsee.sample.maui"
 MOCK = os.path.join(HERE, "..", "..", "tools", "mock-ingest", "mock_ingest.py")
 
 
+PHYSICAL = False  # --physical: the one allowed Samsung (guard: exact id, verified model, devlock held by dotnet-sdk)
+
+
 def adb(serial, *args, timeout=120, binary=False):
-    cmd = [adb_safe.adb_path()] + g.check_adb_args(["-s", serial] + list(args))
+    check = g.check_physical_adb_args if PHYSICAL else g.check_adb_args
+    cmd = [adb_safe.adb_path()] + check(["-s", serial] + list(args))
     r = subprocess.run(cmd, env=g.sanitized_env(os.environ), capture_output=True, timeout=timeout, stdin=subprocess.DEVNULL)
     return r.stdout if binary else r.stdout.decode(errors="replace") + r.stderr.decode(errors="replace")
 
@@ -50,10 +54,18 @@ def main(argv):
     ap.add_argument("--signal", default="segv")
     ap.add_argument("--crash-signals", default="all")
     ap.add_argument("--nonce", default=str(int(time.time()))[-8:])
+    ap.add_argument("--physical", action="store_true", help="the allowed real Samsung instead of an emulator (needs the devlock held by dotnet-sdk)")
     a = ap.parse_args(argv)
+    global PHYSICAL
+    PHYSICAL = a.physical
     try:
-        g.check_adb_args(["-s", a.serial, "shell", "true"])
-        g.require_emulator(a.serial, lambda args: subprocess.run([adb_safe.adb_path()] + args, capture_output=True, text=True, env=g.sanitized_env(os.environ), stdin=subprocess.DEVNULL).stdout)
+        run = lambda args: subprocess.run([adb_safe.adb_path()] + args, capture_output=True, text=True, env=g.sanitized_env(os.environ), stdin=subprocess.DEVNULL).stdout
+        if PHYSICAL:
+            g.check_physical_adb_args(["-s", a.serial, "shell", "getprop", "ro.product.model"])
+            g.require_allowed_android(a.serial, run)
+        else:
+            g.check_adb_args(["-s", a.serial, "shell", "true"])
+            g.require_emulator(a.serial, run)
         extras = {"scenario": a.scenario, "endpoint": "http://127.0.0.1:%d" % a.port, "nonce": a.nonce, "signal": a.signal, "crash-signals": a.crash_signals}
     except g.GuardError as e:
         print(e, file=sys.stderr)
@@ -69,16 +81,26 @@ def main(argv):
                 break
             except Exception:
                 time.sleep(0.2)
-    meta = {"serial": a.serial, "scenario": a.scenario, "nonce": a.nonce, "started": time.time(), }
+    meta = {"serial": a.serial, "scenario": a.scenario, "nonce": a.nonce, "started": time.time(), "physical": PHYSICAL}
+    reversed_port = False
     try:
+        if PHYSICAL:
+            meta["model"] = adb(a.serial, "shell", "getprop", "ro.product.model").strip()
+            meta["android"] = adb(a.serial, "shell", "getprop", "ro.build.version.release").strip()
+            existing = adb(a.serial, "reverse", "--list")
+            meta["reverse_before"] = existing
+            if "tcp:%d" % a.port in existing:
+                raise SystemExit("refused: tcp:%d already has a reverse rule (not ours): pick another --port" % a.port)
         print(adb(a.serial, "reverse", "tcp:%d" % a.port, "tcp:%d" % a.port), end="")
+        reversed_port = True
         if a.apk:
             meta["install"] = adb(a.serial, "install", "-r", "-t", a.apk, timeout=300).strip()
         adb(a.serial, "shell", "am", "force-stop", PACKAGE)  # a second `am start` would only bring the old process to the front
         if not a.no_clear:
             adb(a.serial, "shell", "pm", "clear", PACKAGE)
         adb(a.serial, "shell", "pm", "grant", PACKAGE, "android.permission.POST_NOTIFICATIONS")
-        adb(a.serial, "logcat", "-c")
+        if not PHYSICAL:
+            adb(a.serial, "logcat", "-c")  # a real device's shared log buffer is never cleared
         component = adb(a.serial, "shell", "cmd", "package", "resolve-activity", "--brief", "-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER", PACKAGE).strip().splitlines()[-1].strip()
         am = scenario_cmd.am_start_args(component, extras)
         meta["adb_start"] = am
@@ -86,7 +108,7 @@ def main(argv):
         time.sleep(a.wait)
         meta["pid"] = adb(a.serial, "shell", "pidof", PACKAGE).strip()
         with open(os.path.join(a.run_dir, "logcat.txt"), "w") as f:
-            f.write(adb(a.serial, "logcat", "-d", "-v", "threadtime", timeout=60))
+            f.write(adb(a.serial, "logcat", "-d", "-v", "threadtime", *(("-t", "8000") if PHYSICAL else ()), timeout=240))  # a real device's buffer is large: the last 8000 lines
         with open(os.path.join(a.run_dir, "screenshot.png"), "wb") as f:
             f.write(adb(a.serial, "exec-out", "screencap", "-p", binary=True))
         for name, path in (("events", "/__events"), ("requests", "/__requests"), ("bundles", "/__bundles")):
@@ -94,6 +116,8 @@ def main(argv):
                 json.dump(get_json(a.port, path), f, indent=1)
         meta["summary"] = get_json(a.port, "/__summary")
     finally:
+        if reversed_port:
+            meta["reverse_removed"] = adb(a.serial, "reverse", "--remove", "tcp:%d" % a.port).strip()
         meta["ended"] = time.time()
         with open(os.path.join(a.run_dir, "meta.json"), "w") as f:
             json.dump(meta, f, indent=1)

@@ -19,7 +19,10 @@ public class LaunchConfigTests
 
     [Theory]
     [InlineData("https://api.bugsee.com")]
-    [InlineData("http://192.168.1.5:8196")]
+    [InlineData("http://8.8.8.8:8196")]
+    [InlineData("http://192.168.1.5.evil.example:8196")]
+    [InlineData("http://172.32.0.1:8196")]
+    [InlineData("http://0.0.0.0:8196")]
     [InlineData("http://127.0.0.1.evil.example:80")]
     [InlineData("not a url")]
     public void Non_loopback_endpoint_is_ignored_and_flagged(string endpoint)
@@ -33,6 +36,13 @@ public class LaunchConfigTests
     [InlineData("http://10.0.2.2:8196")]
     [InlineData("http://localhost:8196")]
     public void Loopback_aliases_are_accepted(string endpoint) =>
+        Assert.Equal(endpoint, LaunchConfig.FromArgs(new[] { "--endpoint", endpoint }).Endpoint);
+
+    [Theory]
+    [InlineData("http://192.168.1.5:8196")]
+    [InlineData("http://10.20.30.40:8231")]
+    [InlineData("http://172.16.0.9:8231")]
+    public void A_private_lan_ipv4_endpoint_is_accepted_for_the_physical_iphone(string endpoint) =>
         Assert.Equal(endpoint, LaunchConfig.FromArgs(new[] { "--endpoint", endpoint }).Endpoint);
 
     [Fact]
