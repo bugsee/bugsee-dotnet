@@ -100,6 +100,9 @@ def main(argv):
             import shutil
             shutil.copy(stdout_path, os.path.join(a.run_dir, "app.stdout"))
         meta["data_container"] = simctl("get_app_container", a.udid, BUNDLE_ID, "data")[1].strip()
+        # iOS uploads through a background session (the mock never sees the PUT): export the bundles kept in the container as plain zips
+        import container_bundles
+        meta["container_bundles"] = container_bundles.export(container_bundles.bundles_dir(meta["data_container"]), os.path.join(a.run_dir, "container-bundles"))
     finally:
         meta["ended"] = time.time()
         with open(os.path.join(a.run_dir, "meta.json"), "w") as f:

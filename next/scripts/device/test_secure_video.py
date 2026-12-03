@@ -50,6 +50,14 @@ class Mapping(unittest.TestCase):
         self.assertIsNone(sv.mapping_for({"events": []}, 8, 8, 10, 20))
 
 
+class Inset(unittest.TestCase):
+    def test_inset_shrinks_every_side(self):
+        self.assertEqual(sv.inset((10, 10, 50, 30), 2), (12, 12, 48, 28))
+
+    def test_tiny_rect_is_left_alone(self):
+        self.assertEqual(sv.inset((10, 10, 13, 30), 2), (10, 10, 13, 30))
+
+
 class Analysis(unittest.TestCase):
     RECT = (4, 2, 9, 5)
 

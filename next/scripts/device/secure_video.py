@@ -23,6 +23,7 @@ MASKED_FRACTION = 0.95  # rect is masked when at least this much of it is black
 LEAK_FRACTION = 0.05    # rect leaks when at least this much of it is the secret colour
 CONTENT_FRACTION = 0.10  # a frame shows the app when this much of it outside the rect is not black
 MAX_FRAMES = 24
+INSET = 2
 EPS = 1e-6  # float noise must not widen the rect by a pixel
 
 
@@ -73,6 +74,11 @@ def map_rect(rect, m):
     return (int(math.floor(x0 * sx + ox + EPS)), int(math.floor(y0 * sy + oy + EPS)), int(math.ceil(x1 * sx + ox - EPS)), int(math.ceil(y1 * sy + oy - EPS)))
 
 
+def inset(rect, n):
+    x0, y0, x1, y1 = rect
+    return (x0 + n, y0 + n, x1 - n, y1 - n) if x1 - x0 > 2 * n and y1 - y0 > 2 * n else rect
+
+
 def frame_stats(rgb, w, h, rect):
     rx0, ry0, rx1, ry1 = rect
     rx0, ry0, rx1, ry1 = max(rx0, 0), max(ry0, 0), min(rx1, w), min(ry1, h)
@@ -105,7 +111,7 @@ def summarize(stats):
 
 
 def decode_frames(video_path, w, h):
-    out = subprocess.run(["ffmpeg", "-v", "error", "-i", video_path, "-frames:v", "400", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+    out = subprocess.run(["ffmpeg", "-v", "error", "-i", video_path, "-fps_mode", "passthrough", "-frames:v", "400", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
                          capture_output=True, check=True).stdout
     size = w * h * 3
     frames = [out[i:i + size] for i in range(0, len(out) - size + 1, size)]
@@ -154,7 +160,7 @@ def main(run_dir):
     m = mapping_for(aux, vw, vh, sw, sh)
     result = {"video": os.path.basename(vp), "video_size": [vw, vh], "truth_rect_pixels": n, "truth_rect": box}
     if box and m:
-        rect = map_rect(box, m)
+        rect = inset(map_rect(box, m), INSET)  # video compression and rounding blur the edge: measure the core
         result["video_rect"] = rect
         stats = [frame_stats(f, vw, vh, rect) for f in decode_frames(vp, vw, vh)]
         result.update(summarize(stats))
