@@ -74,8 +74,8 @@ internal static class OptionKeys
 
     /// <summary>
     /// Crash signal mask (<see cref="CrashSignals"/>). On Android the key is registered by the NDK module only.
-    /// The default mask for .NET is UNDECIDED (open question for the SDK team): callers must supply it or leave the
-    /// key unset; this library never chooses one.
+    /// The .NET default mask is chosen by the launch translation (CrashSignalMask.DefaultForDotNet,
+    /// docs/facade/crash-mask-decision.md), not by this key table.
     /// </summary>
     public static readonly OptionKey CaptureCrashSignals = new(Prefix + "capture.crash-signals", OptionValueType.Int, OptionPlatforms.Both, AndroidModule.Ndk, false);
     public static readonly OptionKey CaptureCrashHandlerType = IosOnly("capture.crash-handler-type", OptionValueType.Enum);

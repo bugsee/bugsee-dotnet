@@ -15,6 +15,13 @@ managed exception the app handles. One caught NRE becomes one false crash report
 therefore leaves SEGV and BUS out today (`CrashSignalMask.DefaultForDotNet`), which also loses every genuine native
 SEGV/BUS (JNI, P/Invoke, GC or runtime bugs; [R 10.2.5]).
 
+**Evidence from the native SDK sources (`crash-mask-decision.md`).** Both SDKs capture first and chain to the previous handler
+afterwards (Android `bugsee_crash_handler_crashpad.cc:471-495` then `restore_and_reraise`; Crashpad `signals.cc:301-352`; iOS
+`PLCrashSignalHandler.mm:112,214-232`), neither compares PC/SP or knows about Mono/CoreCLR, and the only runtime-aware tool is the
+mask itself (Android `NdkOptions.CrashSignals`, iOS `BGSResolveCrashSignals` for type DOTNET). So SEGV/BUS under the SDK's own
+handler is not safe, and this gate is the only route to reporting them. The default mask is therefore decided (it is no longer
+"pending SDK-team confirmation"), still from source reading only; nothing was verified on a device.
+
 ## 2. What the evidence says, and the decision
 
 | Option | Who | Verdict for Bugsee |

@@ -33,8 +33,9 @@ internal enum CrashSignals
 internal static class CrashSignalMask
 {
     /// <summary>
-    /// The mask the .NET wrapper passes when the embedder does not choose one. PROPOSAL, pending SDK-team
-    /// confirmation. The .NET runtimes (CoreCLR, Mono, NativeAOT) turn hardware faults into managed exceptions
+    /// The mask the .NET wrapper passes when the embedder does not choose one. Decided from the native SDK sources
+    /// (docs/facade/crash-mask-decision.md: neither SDK chains first or detects a runtime-handled fault, so SEGV/BUS cannot be
+    /// reported safely under the SDK handler); NOT verified on a device. The .NET runtimes (CoreCLR, Mono, NativeAOT) turn hardware faults into managed exceptions
     /// with their own signal handlers: SIGSEGV is a <c>NullReferenceException</c>, SIGBUS is the same fault on some
     /// Apple and Android arm64 paths, and on x86/x64 SIGFPE is a <c>DivideByZeroException</c>. A crash reporter that
     /// treats those as native crashes reports every caught exception as a crash (Sentry documents exactly this for

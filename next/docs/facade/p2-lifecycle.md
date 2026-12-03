@@ -59,8 +59,8 @@ nullability of the compiler-generated delegate members) cannot be satisfied by a
 
 ## Crash signals and the reserved crash-handler strategy
 
-* The launch plan always carries a crash mask: the embedder's `BugseeCrashSignals`, else a raw `capture.crash-signals` custom value, else the interim
-  default `ABRT|ILL|TRAP` plus `FPE` except on x86/x64 (`CrashSignalMask.DefaultForDotNet`, unchanged). On Android it is written as the NDK key (dropped and
+* The launch plan always carries a crash mask: the embedder's `BugseeCrashSignals`, else a raw `capture.crash-signals` custom value, else the default
+  (source-evidenced, docs/facade/crash-mask-decision.md; not device verified) `ABRT|ILL|TRAP` plus `FPE` except on x86/x64 (`CrashSignalMask.DefaultForDotNet`, unchanged). On Android it is written as the NDK key (dropped and
   reported when the NDK module is absent); on iOS it travels only in `NativeLaunchRequest.Plan.CrashSignals` for the glue argument, never as a key. An invalid
   mask (unknown bits, `SdkDefault` combined) refuses the launch.
 * Why SEGV and BUS are out of the default (research `crash-competitors.md`, `crash-dotnet-repos.md`): Mono and CoreCLR turn a managed null dereference into

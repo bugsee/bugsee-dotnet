@@ -22,7 +22,7 @@ namespace BugseePlugin.Internal.Adapters.Ios
 
         /// <summary>
         /// Explicit crash signals, or null. This layer applies NO default: the facade passes
-        /// <see cref="CrashSignalMask.DefaultForDotNet()"/> (a proposal pending the SDK team) when the embedder chose nothing.
+        /// <see cref="CrashSignalMask.DefaultForDotNet()"/> (decided from the SDK sources, docs/facade/crash-mask-decision.md; not device verified) when the embedder chose nothing.
         /// </summary>
         public CrashSignals? CrashSignals { get; }
     }
