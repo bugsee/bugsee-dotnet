@@ -205,8 +205,6 @@ public class IosProfileAssertionTests
     private const string ProtectedNode = "\"id\":\"secure-entry\",\"options\":{\"frame\":[16,61,288,34],\"bugsee_protected_view\":true},";
     private const string UnprotectedNode = "\"id\":\"secure-entry\",\"options\":{\"frame\":[16,61,288,34]},";
 
-    private static RunEvidence IosSmoke(Bundle? bug = null) => Synth.GoodSmoke(bug: bug).WithoutErrorBundles();
-
     [Fact] public void The_endpoint_override_option_is_allowed_on_ios_only()
     {
         var run = Synth.GoodSmoke(bug: Synth.BugBundle(extraOption: EndpointOption));
