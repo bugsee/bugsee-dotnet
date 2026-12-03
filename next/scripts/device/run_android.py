@@ -88,7 +88,8 @@ def main(argv):
         meta["adb_start"] = am
         meta["am_start"] = adb(a.serial, *am).strip()
         time.sleep(a.wait)
-        meta["pid"] = adb(a.serial, "shell", "pidof", PACKAGE).strip()
+        pidof = adb(a.serial, "shell", "pidof", PACKAGE)
+        meta["pid"] = " ".join(scenario_cmd.app_pids(pidof, adb(a.serial, "shell", "ps") if len(pidof.split()) > 8 else "", PACKAGE))
         with open(os.path.join(a.run_dir, "logcat.txt"), "w") as f:
             f.write(adb(a.serial, "logcat", "-d", "-v", "threadtime", timeout=60))
         with open(os.path.join(a.run_dir, "screenshot.png"), "wb") as f:

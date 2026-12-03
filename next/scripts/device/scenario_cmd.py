@@ -52,3 +52,18 @@ def launcher_component(text, package):
             if m.group(1) == package:
                 return m.group(1) + "/" + m.group(2)
     return None
+
+
+def app_pids(pidof_out, ps_out, package):
+    """PIDs of the app. `pidof` is trusted when it prints a few numbers or nothing; API 23's prints every process, then `ps` (name in the last column) decides."""
+    toks = pidof_out.split()
+    if not toks:
+        return []
+    if len(toks) <= 8 and all(t.isdigit() for t in toks):
+        return toks
+    pids = []
+    for line in ps_out.splitlines():
+        cols = line.split()
+        if len(cols) >= 2 and cols[-1] == package and cols[1].isdigit():
+            pids.append(cols[1])
+    return pids
