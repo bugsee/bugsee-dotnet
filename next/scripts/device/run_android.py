@@ -79,7 +79,11 @@ def main(argv):
             adb(a.serial, "shell", "pm", "clear", PACKAGE)
         adb(a.serial, "shell", "pm", "grant", PACKAGE, "android.permission.POST_NOTIFICATIONS")
         adb(a.serial, "logcat", "-c")
-        component = adb(a.serial, "shell", "cmd", "package", "resolve-activity", "--brief", "-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER", PACKAGE).strip().splitlines()[-1].strip()
+        out = adb(a.serial, "shell", "cmd", "package", "resolve-activity", "--brief", "-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER", PACKAGE)
+        component = scenario_cmd.launcher_component(out, PACKAGE) or scenario_cmd.launcher_component(adb(a.serial, "shell", "dumpsys", "package", PACKAGE), PACKAGE)
+        if not component:
+            print("no launcher activity found for " + PACKAGE, file=sys.stderr)
+            return 1
         am = scenario_cmd.am_start_args(component, extras)
         meta["adb_start"] = am
         meta["am_start"] = adb(a.serial, *am).strip()
