@@ -49,7 +49,10 @@ def main(argv):
     ap.add_argument("--nonce", default=str(int(time.time()))[-8:])
     a = ap.parse_args(argv)
     os.makedirs(a.run_dir, exist_ok=True)
-    stdout_path = os.path.join(a.run_dir, "app.stdout")
+    import tempfile
+    # simctl cannot open a stdout file on the external volume (launch is denied by SBMainWorkspace): write into a temp dir, copy at the end
+    stdout_tmp = tempfile.mkdtemp(prefix="bugsee-ios-")
+    stdout_path = os.path.join(stdout_tmp, "app.stdout")
     try:
         extras = {"scenario": a.scenario, "endpoint": "http://127.0.0.1:%d" % a.port, "nonce": a.nonce, "signal": a.signal, "crash-signals": a.crash_signals}
         launch = scenario_cmd.simctl_launch_args(a.udid, BUNDLE_ID, extras)
@@ -93,6 +96,9 @@ def main(argv):
             with open(os.path.join(a.run_dir, name + ".json"), "w") as f:
                 json.dump(get_json(a.port, path), f, indent=1)
         meta["summary"] = get_json(a.port, "/__summary")
+        if os.path.exists(stdout_path):
+            import shutil
+            shutil.copy(stdout_path, os.path.join(a.run_dir, "app.stdout"))
         meta["data_container"] = simctl("get_app_container", a.udid, BUNDLE_ID, "data")[1].strip()
     finally:
         meta["ended"] = time.time()
