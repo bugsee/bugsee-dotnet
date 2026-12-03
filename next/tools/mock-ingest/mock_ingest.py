@@ -23,6 +23,7 @@ Control endpoints (never recorded), all on the same loopback port:
 
 Usage: python3 mock_ingest.py PORT RUN_DIR       (env UPLOAD_STATUS=503, ISSUE_OK=1)
 """
+import ipaddress
 import glob
 import hashlib
 import json
@@ -42,14 +43,27 @@ REDACTED = "<redacted>"
 DEFAULT_MAX_BODY = 256 * 1024 * 1024
 
 
+RFC1918 = [ipaddress.ip_network(n) for n in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")]
+
+
+def is_private_lan_host(host):
+    """True only for a literal RFC1918 IPv4 address (no wildcard, no loopback, no name)."""
+    try:
+        ip = ipaddress.IPv4Address(host)
+    except ValueError:
+        return False
+    return any(ip in n for n in RFC1918)
+
+
 def redact_path(path):
     return re.sub(r"/apps/[^/]+", "/apps/<token>", path)
 
 
 class MockIngest:
-    def __init__(self, run_dir, host="127.0.0.1", port=0, upload_status=503, issue_ok=True, max_body=DEFAULT_MAX_BODY):
-        if host not in LOOPBACK:
-            raise ValueError("the mock ingest binds loopback only, got %r" % (host,))
+    def __init__(self, run_dir, host="127.0.0.1", port=0, upload_status=503, issue_ok=True, max_body=DEFAULT_MAX_BODY, allow_lan=False):
+        # loopback only, except for the explicit physical-iPhone opt-in: exactly one private LAN address (never a wildcard) for the duration of the run
+        if host not in LOOPBACK and not (allow_lan and is_private_lan_host(host)):
+            raise ValueError("the mock ingest binds loopback only (or one private LAN address with allow_lan), got %r" % (host,))
         self.run_dir = os.path.abspath(run_dir)
         self.bodies_dir = os.path.join(self.run_dir, "bodies")
         os.makedirs(self.bodies_dir, exist_ok=True)
@@ -304,9 +318,10 @@ def main(argv):
     if len(argv) < 3:
         print(__doc__)
         return 2
-    srv = MockIngest(run_dir=argv[2], port=int(argv[1]), upload_status=int(os.environ.get("UPLOAD_STATUS", "503")),
+    lan = os.environ.get("BUGSEE_MOCK_LAN_HOST")  # physical iPhone runs: the one private address to bind, for this process only
+    srv = MockIngest(run_dir=argv[2], host=lan or "127.0.0.1", allow_lan=bool(lan), port=int(argv[1]), upload_status=int(os.environ.get("UPLOAD_STATUS", "503")),
                      issue_ok=os.environ.get("ISSUE_OK", "1") == "1")
-    print("mock ingest on 127.0.0.1:%d, run dir %s" % (srv.port, srv.run_dir), flush=True)
+    print("mock ingest on %s:%d, run dir %s" % (lan or "127.0.0.1", srv.port, srv.run_dir), flush=True)
     try:
         srv._httpd.serve_forever()
     except KeyboardInterrupt:

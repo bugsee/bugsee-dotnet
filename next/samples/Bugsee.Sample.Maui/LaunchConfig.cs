@@ -13,7 +13,7 @@ public sealed class LaunchConfig
     public string? Scenario { get; private set; }
     public string Endpoint { get; private set; } = "http://127.0.0.1:8196";
     public string Nonce { get; private set; } = Guid.NewGuid().ToString("N").Substring(0, 12);
-    /// <summary>True when a non-loopback --endpoint was given and ignored (the sample never talks to anything but loopback).</summary>
+    /// <summary>True when a non-loopback, non-private-LAN --endpoint was given and ignored (the sample never talks to anything but loopback).</summary>
     public bool EndpointRejected { get; private set; }
     public string Signal { get; private set; } = "segv";
     public string CrashSignals { get; private set; } = "all";
@@ -54,7 +54,15 @@ public sealed class LaunchConfig
     }
 
     private static bool IsLoopback(string url) =>
-        Uri.TryCreate(url, UriKind.Absolute, out var u) && u.Scheme == Uri.UriSchemeHttp && (u.Host is "127.0.0.1" or "localhost" or "[::1]" or "10.0.2.2");
+        Uri.TryCreate(url, UriKind.Absolute, out var u) && u.Scheme == Uri.UriSchemeHttp && (u.Host is "127.0.0.1" or "localhost" or "[::1]" or "10.0.2.2" || IsPrivateLanIPv4(u.Host));
+
+    /// <summary>A literal RFC1918 IPv4 (the physical iPhone reaches the mock on the Mac's LAN address, which the harness binds for the run only).</summary>
+    private static bool IsPrivateLanIPv4(string host)
+    {
+        if (!System.Net.IPAddress.TryParse(host, out var ip) || ip.AddressFamily != System.Net.Sockets.AddressFamily.InterNetwork) { return false; }
+        var b = ip.GetAddressBytes();
+        return b[0] == 10 || (b[0] == 172 && b[1] >= 16 && b[1] <= 31) || (b[0] == 192 && b[1] == 168);
+    }
 
     /// <summary>iOS: the runtime drops launch arguments, so the harness passes BUGSEE_SCENARIO, BUGSEE_ENDPOINT, ... (simctl: SIMCTL_CHILD_ prefix).</summary>
     public static LaunchConfig FromEnvironment() => FromPairs(new[] { "scenario", "endpoint", "nonce", "signal", "crash-signals" }
