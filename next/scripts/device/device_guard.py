@@ -216,7 +216,7 @@ def require_allowed_android(serial, runner):
         raise GuardError("refused: %s reports model %r, expected %s" % (serial, model, ALLOWED_ANDROID_MODEL))
 
 
-_DC_FLAGS_WITH_VALUE = {"--device", "--environment-variables", "--json-output", "--log-output", "--timeout", "--domain-type", "--domain-identifier", "--source", "--destination"}
+_DC_FLAGS_WITH_VALUE = {"--subdirectory", "--device", "--environment-variables", "--json-output", "--log-output", "--timeout", "--domain-type", "--domain-identifier", "--source", "--destination"}
 _DC_FLAGS = {"--terminate-existing", "--console", "--quiet", "--verbose", "--start-stopped"}
 
 
@@ -257,7 +257,8 @@ def check_devicectl_args(args, lock_dir=None):
         src = opts.get("--source", "")
         ok = not positional and re.fullmatch(r"Bugsee\.Sample\.Maui[A-Za-z0-9._-]*\.ips", src) is not None  # only this sample's own crash logs
     elif verb == ("info", "files"):
-        ok = not positional and opts.get("--domain-type") == "systemCrashLogs"
+        dt = opts.get("--domain-type")
+        ok = not positional and (dt == "systemCrashLogs" or (dt == "appDataContainer" and opts.get("--domain-identifier") == SAMPLE_BUNDLE_ID))
     elif verb == ("copy", "from"):
         ok = not positional and opts.get("--domain-identifier") == SAMPLE_BUNDLE_ID
     else:
