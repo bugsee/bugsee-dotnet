@@ -303,7 +303,8 @@ class PhysicalGuard(unittest.TestCase):
                 g.check_lan_endpoint(e, host)
 
     def test_guard_stores_only_the_allowed_ids(self):
-        src = open(g.__file__).read()
+        with open(g.__file__) as f:
+            src = f.read()
         self.assertNotIn("WOD-LX1", src)
         self.assertNotIn("AMRJ", src)
         self.assertNotIn("000554DC", src)

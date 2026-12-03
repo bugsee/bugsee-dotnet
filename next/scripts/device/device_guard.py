@@ -5,6 +5,7 @@ goes through this module: adb only with an explicit emulator serial (-s emulator
 never an implicit selector (-d, -e, no -s, ANDROID_SERIAL), simctl only for simulator UDIDs or 'booted', and the app only with a loopback endpoint and the
 all-zero placeholder token. Anything else raises GuardError.
 """
+import ipaddress
 import os
 import re
 from urllib.parse import urlsplit
@@ -113,3 +114,166 @@ def plan_emulator_boot(avd, port, available_avds):
     if not is_emulator_serial(serial):
         raise GuardError("refused: console port %r is not an even port in 5554..5584" % (port,))
     return {"serial": serial, "args": ["-avd", avd, "-port", str(port), "-no-snapshot-load", "-no-boot-anim", "-netdelay", "none", "-netspeed", "full", "-no-audio"]}
+
+
+# ---------------------------------------------------------------------------------------------------------------------------------------------
+# The two real devices a run may use. ONLY these two ids are allowed; everything else (any other serial or UDID, an unspecified target) is refused
+# because it is not in this one config block. Each use also needs the shared device lock (devlock.sh) to be held by LOCK_OWNER.
+ALLOWED_ANDROID_ID = "<allowed-android-device>"  # Samsung tablet over wireless adb (adb lists it with a trailing dot)
+ALLOWED_ANDROID_MODEL = "SM-T725"  # ro.product.model, verified before anything else
+ALLOWED_IOS_UDID = "<allowed-ios-device>"  # iPhone 16 Pro
+LOCK_OWNER = "dotnet-sdk"
+LOCK_DIR = "/Volumes/External2TB/tmp-claude/device-locks"
+SAMPLE_PACKAGE = "com.bugsee.sample.maui"  # the only package a run may install, clear, stop or remove
+SAMPLE_BUNDLE_ID = "com.bugsee.sample.maui"
+
+
+def lock_info_path(device_id, lock_dir=None):
+    safe = re.sub(r"[^A-Za-z0-9._-]", "_", device_id)
+    return os.path.join(lock_dir or LOCK_DIR, safe + ".lock", "info")
+
+
+def check_lock(device_id, lock_dir=None):
+    """The devlock for device_id must exist and name LOCK_OWNER."""
+    try:
+        with open(lock_info_path(device_id, lock_dir)) as f:
+            lines = f.read().splitlines()
+    except OSError:
+        raise GuardError("refused: no devlock held for %s (acquire it as %s first)" % (device_id, LOCK_OWNER))
+    if ("owner=" + LOCK_OWNER) not in lines:
+        raise GuardError("refused: the devlock for %s is not held by %s" % (device_id, LOCK_OWNER))
+
+
+def _shell_allowed(rest):
+    if not rest:
+        raise GuardError("refused: adb shell needs an allowlisted command")
+    cmd, a = rest[0], rest[1:]
+    ok = False
+    if cmd == "getprop":
+        ok = len(a) == 1
+    elif cmd == "pidof":
+        ok = a == [SAMPLE_PACKAGE]
+    elif cmd == "am" and a[:1] == ["force-stop"]:
+        ok = a[1:] == [SAMPLE_PACKAGE]
+    elif cmd == "am" and a[:1] == ["start"]:
+        comp = [a[i + 1] for i in range(len(a) - 1) if a[i] == "-n"]
+        ok = len(comp) == 1 and comp[0].startswith(SAMPLE_PACKAGE + "/")
+    elif cmd == "pm" and a[:1] == ["clear"]:
+        ok = a[1:] == [SAMPLE_PACKAGE]
+    elif cmd == "pm" and a[:1] == ["grant"]:
+        ok = len(a) == 3 and a[1] == SAMPLE_PACKAGE
+    elif cmd == "cmd" and a[:2] == ["package", "resolve-activity"]:
+        ok = bool(a[2:]) and a[-1] == SAMPLE_PACKAGE
+    elif cmd == "input":
+        ok = a == ["keyevent", "KEYCODE_WAKEUP"]
+    elif cmd == "dumpsys":
+        ok = len(a) == 1 and a[0] in ("window", "power")
+    if not ok:
+        raise GuardError("refused: adb shell %s is not in the allowlist (sample package only)" % " ".join(rest))
+
+
+def check_physical_adb_args(args, lock_dir=None):
+    """Return args unchanged if they target the one allowed Samsung explicitly, hold the devlock, and stay inside the sample's own package."""
+    args = list(args)
+    if len(args) < 2 or args[0] != "-s":
+        raise GuardError("refused: adb needs '-s <allowed id>' as its first option (no implicit target)")
+    if args[1] not in (ALLOWED_ANDROID_ID, ALLOWED_ANDROID_ID + "."):
+        raise GuardError("refused: %r is not an allowed device id" % (args[1],))
+    check_lock(ALLOWED_ANDROID_ID, lock_dir)
+    if len(args) < 3 or args[2].startswith("-"):
+        raise GuardError("refused: adb needs a subcommand right after the serial")
+    sub, rest = args[2], args[3:]
+    if sub == "shell":
+        _shell_allowed(rest)
+    elif sub == "install":
+        if not rest or not set(rest[:-1]) <= {"-r", "-t", "-g"}:
+            raise GuardError("refused: adb install takes only -r -t -g and a path")
+    elif sub == "uninstall":
+        if rest != [SAMPLE_PACKAGE]:
+            raise GuardError("refused: only %s may be uninstalled" % SAMPLE_PACKAGE)
+    elif sub == "logcat":
+        if "-d" not in rest or any(t.startswith("-") and t not in ("-d", "-v", "-T", "-t", "-b") for t in rest):
+            raise GuardError("refused: logcat only as a read-only dump (-d; never -c)")
+    elif sub == "exec-out":
+        if rest != ["screencap", "-p"]:
+            raise GuardError("refused: exec-out only for screencap -p")
+    elif sub == "reverse":
+        port = re.compile(r"^tcp:\d{2,5}$")
+        good = (len(rest) == 2 and all(port.match(t) for t in rest)) or (len(rest) == 2 and rest[0] == "--remove" and port.match(rest[1])) or rest == ["--list"]
+        if not good:
+            raise GuardError("refused: reverse only tcp:PORT tcp:PORT, --remove tcp:PORT or --list (never --remove-all)")
+    else:
+        raise GuardError("refused: adb %s is not allowed on a real device" % sub)
+    return args
+
+
+def require_allowed_android(serial, runner):
+    """runner(adb_args) -> stdout. The allowed id must really report the allowed model."""
+    if serial not in (ALLOWED_ANDROID_ID, ALLOWED_ANDROID_ID + "."):
+        raise GuardError("refused: %r is not the allowed device id" % (serial,))
+    model = (runner(["-s", serial, "shell", "getprop", "ro.product.model"]) or "").strip()
+    if model != ALLOWED_ANDROID_MODEL:
+        raise GuardError("refused: %s reports model %r, expected %s" % (serial, model, ALLOWED_ANDROID_MODEL))
+
+
+_DC_FLAGS_WITH_VALUE = {"--device", "--environment-variables", "--json-output", "--log-output", "--timeout", "--domain-type", "--domain-identifier", "--source", "--destination"}
+_DC_FLAGS = {"--terminate-existing", "--console", "--quiet", "--verbose", "--start-stopped"}
+
+
+def check_devicectl_args(args, lock_dir=None):
+    """Return args unchanged for `devicectl device ...` aimed at exactly the allowed iPhone, with the devlock held, inside the sample's bundle."""
+    args = list(args)
+    devs = [args[i + 1] for i in range(len(args) - 1) if args[i] == "--device"]
+    if len(args) < 3 or args[0] != "device" or len(devs) != 1 or args.count("--device") != 1:
+        raise GuardError("refused: devicectl needs 'device <verb> ... --device <allowed udid>' exactly once")
+    if devs[0] != ALLOWED_IOS_UDID:
+        raise GuardError("refused: %r is not an allowed device id" % (devs[0],))
+    check_lock(ALLOWED_IOS_UDID, lock_dir)
+    verb = tuple(args[1:3])
+    rest = args[3:]
+    positional, i = [], 0
+    while i < len(rest):
+        t = rest[i]
+        if t in _DC_FLAGS_WITH_VALUE:
+            i += 2
+            continue
+        if t in _DC_FLAGS:
+            i += 1
+            continue
+        if t.startswith("-"):
+            raise GuardError("refused: devicectl option %s is not allowed" % t)
+        positional.append(t)
+        i += 1
+    opts = {rest[j]: rest[j + 1] for j in range(len(rest) - 1) if rest[j] in _DC_FLAGS_WITH_VALUE}
+    if verb[0] == "info" and verb[1] in ("details", "processes", "apps", "lockState"):
+        ok = not positional
+    elif verb == ("install", "app"):
+        ok = len(positional) == 1 and positional[0].endswith(".app")
+    elif verb == ("uninstall", "app"):
+        ok = positional == [SAMPLE_BUNDLE_ID]
+    elif verb == ("process", "launch"):
+        ok = positional == [SAMPLE_BUNDLE_ID] and args[-1] == SAMPLE_BUNDLE_ID
+    elif verb == ("copy", "from"):
+        ok = not positional and opts.get("--domain-identifier") == SAMPLE_BUNDLE_ID
+    else:
+        ok = False
+    if not ok:
+        raise GuardError("refused: devicectl %s is not in the allowlist (sample bundle only)" % " ".join(args[:3]))
+    return args
+
+
+def check_lan_endpoint(url, lan_host):
+    """Physical iPhone only: the endpoint is http on exactly the one private IPv4 the mock binds to for the run (nothing else, never a wildcard)."""
+    try:
+        ip = ipaddress.ip_address(lan_host)
+    except ValueError:
+        raise GuardError("refused: %r is not an IP address" % (lan_host,))
+    if ip.version != 4 or not ip.is_private or ip.is_loopback or ip.is_unspecified:
+        raise GuardError("refused: %s is not a private LAN IPv4" % lan_host)
+    try:
+        p = urlsplit(url or "")
+        host = p.hostname
+    except ValueError:
+        raise GuardError("refused: bad endpoint")
+    if p.scheme != "http" or host != lan_host:
+        raise GuardError("refused: endpoint must be http on %s, got %r" % (lan_host, url))
