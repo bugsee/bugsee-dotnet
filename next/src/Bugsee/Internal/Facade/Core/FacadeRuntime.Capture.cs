@@ -38,7 +38,8 @@ namespace BugseePlugin.Internal.Facade.Core
                         _captureClock ?? SystemTimeSource.Instance,
                         _captureScheduler ?? SystemTimeSource.Instance,
                         _captureConsole,
-                        _captureTrace);
+                        _captureTrace,
+                        Recording);
                 }
             }
         }

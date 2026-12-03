@@ -65,7 +65,13 @@ namespace BugseePlugin
         /// Stops Bugsee. Completes when the SDK is stopped, or at once when it is not running. A launch while a stop is in
         /// progress gives <see cref="LaunchResult.StopInProgress"/>.
         /// </summary>
-        /// <remarks>Without a native SDK: completes at once. Never throws; the task never faults.</remarks>
+        /// <remarks>
+        /// Without a native SDK: completes at once. Never throws; the task never faults.
+        /// After a stop that actually stopped a running SDK, everything the app records is discarded until the next launch is accepted:
+        /// events, traces, logs, breadcrumbs, attributes, user identifier, network events, spans, exceptions and reports are not kept
+        /// for a later launch and are not uploaded, and what was still queued at the stop is dropped. Clearing an attribute or the
+        /// user identifier is not discarded. Items produced before the first launch are kept and sent after launch.
+        /// </remarks>
         public static Task Stop()
         {
             Dropped(nameof(Stop));

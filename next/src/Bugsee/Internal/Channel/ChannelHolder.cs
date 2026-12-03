@@ -66,6 +66,8 @@ namespace BugseePlugin.Internal.Channel
         private int _registering;
         private readonly bool[] _backlogInFlight = new bool[KindCount];
         private long _sendFailures;
+        private ProductionGate? _production;
+        private readonly long[] _discardedAfterStop = new long[KindCount];
 
         public ChannelHolder(int maxBufferedPerKind = 1000, IBacklogScheduler? scheduler = null, int sliceSize = 32)
         {
@@ -86,11 +88,45 @@ namespace BugseePlugin.Internal.Channel
         public SdkStatus Status => (SdkStatus)Volatile.Read(ref _status);
 
         /// <summary>
-        /// Items thrown away for this kind: queue overflow (oldest first). Nothing else is dropped: there is one
-        /// policy, items produced while the SDK cannot take them are kept, including those produced after a stop
-        /// (they flush as a burst at the next Launching).
+        /// Items thrown away for this kind: queue overflow (oldest first). Items produced before the first launch are
+        /// kept; items produced after a USER stop are not (see <see cref="DiscardedAfterStopCount"/>).
         /// </summary>
         public long DroppedCount(SubmissionKind kind) => Interlocked.Read(ref _dropped[(int)kind]);
+
+        /// <summary>
+        /// Items discarded because the user stopped the SDK: produced after the stop, or still queued when it happened.
+        /// Counted per kind, never kept.
+        /// </summary>
+        public long DiscardedAfterStopCount(SubmissionKind kind) => Interlocked.Read(ref _discardedAfterStop[(int)kind]);
+
+        /// <summary>
+        /// Connects the holder to the facade's "user stopped" window (<see cref="ProductionGate"/>). While it is open every
+        /// <see cref="Submit"/> is discarded, and when it opens whatever is still queued is dropped: the native stop ends the
+        /// session those items belong to, so they must not reach a later launch. The check and the enqueue happen under the
+        /// holder's lock, and the drop takes the same lock after the flag was published, so a producer racing the stop either
+        /// is dropped here or is cleared by the drop; nothing can slip into the queue afterwards.
+        /// </summary>
+        public void AttachProductionGate(ProductionGate gate)
+        {
+            if (gate == null) throw new ArgumentNullException(nameof(gate));
+            if (ReferenceEquals(Interlocked.Exchange(ref _production, gate), gate)) return;
+            gate.OnBegin(DropQueuedAfterStop);
+            if (gate.IsDiscarding) DropQueuedAfterStop();
+        }
+
+        private void DropQueuedAfterStop()
+        {
+            lock (_gate)
+            {
+                for (var i = 0; i < KindCount; i++)
+                {
+                    var n = _queues[i].Count;
+                    if (n == 0) continue;
+                    _queues[i].Clear();
+                    _discardedAfterStop[i] += n;
+                }
+            }
+        }
 
         /// <summary>Sends that threw. The item is gone; the exception is not kept.</summary>
         public long SendFailureCount => Interlocked.Read(ref _sendFailures);
@@ -158,6 +194,12 @@ namespace BugseePlugin.Internal.Channel
                 var status = (SdkStatus)_status;
                 var queue = _queues[(int)kind];
                 var channel = Volatile.Read(ref _channel);
+                if (Volatile.Read(ref _production)?.IsDiscarding == true)
+                {
+                    // Produced after a user stop: never queued, never sent (see ProductionGate).
+                    _discardedAfterStop[(int)kind]++;
+                    return;
+                }
                 if (queue.Count == 0 && !_backlogInFlight[(int)kind] && channel != null
                     && Volatile.Read(ref _registering) == 0 && Accepts(kind, status, channel))
                 {

@@ -17,6 +17,7 @@ namespace BugseePlugin.Internal.Facade.Data
     {
         public static void SetUserIdentifier(FacadeRuntime rt, string? id)
         {
+            if (rt.Recording.Refuse()) return; // after a user stop nothing is kept for a later launch (ProductionGate)
             var sanitized = SurrogateSanitizer.Sanitize(id);
             rt.Data.SetUserIdentifier(UserIdentifierMapping.ToNative(sanitized));
         }
@@ -28,6 +29,7 @@ namespace BugseePlugin.Internal.Facade.Data
 
         public static bool SetAttribute(FacadeRuntime rt, string? name, object? value)
         {
+            if (rt.Recording.Refuse()) return false;
             var check = AttributeValidator.Validate(name, value);
             if (!check.IsValid)
             {
@@ -84,6 +86,7 @@ namespace BugseePlugin.Internal.Facade.Data
 
         public static bool Event(FacadeRuntime rt, string? name, IDictionary<string, object>? parameters)
         {
+            if (rt.Recording.Refuse()) return false;
             if (string.IsNullOrEmpty(name))
             {
                 return Guard.InvalidArgument("name");
@@ -100,6 +103,7 @@ namespace BugseePlugin.Internal.Facade.Data
 
         public static void Trace(FacadeRuntime rt, string? name, object? value)
         {
+            if (rt.Recording.Refuse()) return;
             if (string.IsNullOrEmpty(name))
             {
                 Guard.InvalidArgument("name");
@@ -117,6 +121,7 @@ namespace BugseePlugin.Internal.Facade.Data
 
         public static void Log(FacadeRuntime rt, string? message, BugseeLogLevel level)
         {
+            if (rt.Recording.Refuse()) return;
             if (message == null)
             {
                 Guard.InvalidArgument("message");
@@ -144,6 +149,7 @@ namespace BugseePlugin.Internal.Facade.Data
 
         public static bool AddBreadcrumb(FacadeRuntime rt, BugseeBreadcrumb? crumb)
         {
+            if (rt.Recording.Refuse()) return false;
             if (crumb == null)
             {
                 return Guard.InvalidArgument("crumb");
@@ -170,6 +176,7 @@ namespace BugseePlugin.Internal.Facade.Data
 
         public static bool Notify(FacadeRuntime rt, string? title, string? body, BugseeSeverityLevel? severity, IReadOnlyDictionary<string, string>? fields, bool urgent)
         {
+            if (rt.Recording.Refuse()) return false;
             if (string.IsNullOrEmpty(title))
             {
                 return Guard.InvalidArgument("title");

@@ -39,7 +39,8 @@ namespace BugseePlugin.Internal.Facade.Core
                         _lifecycleScheduler ?? SystemTimeSource.Instance,
                         _lifecycleProbe ?? SystemRuntimeProbe.Instance,
                         WrapperVersion.Current,
-                        _lifecycleArchitecture ?? RuntimeInformation.ProcessArchitecture);
+                        _lifecycleArchitecture ?? RuntimeInformation.ProcessArchitecture,
+                        Recording);
                 }
             }
         }

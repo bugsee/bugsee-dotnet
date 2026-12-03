@@ -25,6 +25,8 @@ namespace BugseePlugin.Internal.Facade.Performance
                 return NoopSpan.Instance;
             }
 
+            if (rt.Recording.Refuse()) return NoopSpan.Instance; // after a user stop nothing is recorded
+
             var cleanName = SurrogateSanitizer.Sanitize(name)!;
             var cleanOperation = SurrogateSanitizer.Sanitize(operation)!;
             var copy = CopyAttributes(attributes);
@@ -45,6 +47,8 @@ namespace BugseePlugin.Internal.Facade.Performance
                 Guard.InvalidArgument("operation", "StartSpan");
                 return NoopSpan.Instance;
             }
+
+            if (rt.Recording.Refuse()) return NoopSpan.Instance;
 
             var span = SpanContext.Active()?.TryStartChild(operation, description) ?? StartRoot(rt, operation, description);
             SpanContext.Set(span);

@@ -36,6 +36,7 @@ namespace BugseePlugin.Internal.Facade.Lifecycle
         private readonly string _wrapperVersion;
         private readonly Architecture _architecture;
 
+        private readonly ProductionGate _recording;
         private SdkStatus _status;
         private bool _started;
         private bool _ignoreStopping;
@@ -57,8 +58,10 @@ namespace BugseePlugin.Internal.Facade.Lifecycle
             IScheduler scheduler,
             IRuntimeProbe probe,
             string wrapperVersion,
-            Architecture architecture)
+            Architecture architecture,
+            ProductionGate? recording = null)
         {
+            _recording = recording ?? new ProductionGate();
             _native = native;
             _platform = platform;
             _scheduler = scheduler;
@@ -357,6 +360,17 @@ namespace BugseePlugin.Internal.Facade.Lifecycle
                 return Task.FromResult(refused.Value);
             }
 
+            // The launch is accepted: a later launch starts clean. If the native SDK definitively refuses it, a stopped SDK goes back to discarding.
+            var reopenOnRefusal = _recording.IsDiscarding;
+            _recording.End();
+            void ReopenIfStopped()
+            {
+                if (!reopenOnRefusal) return;
+                bool stopped;
+                lock (_gate) { stopped = _status == SdkStatus.Stopped || _status == SdkStatus.NotLaunched; }
+                if (stopped) _recording.Begin();
+            }
+
             var completion = new TaskCompletionSource<LaunchResult>(TaskCreationOptions.RunContinuationsAsynchronously);
             var gate = new DeadlineGate();
             void Finish(LaunchResult result)
@@ -393,6 +407,7 @@ namespace BugseePlugin.Internal.Facade.Lifecycle
             {
                 _native.Launch(new NativeLaunchRequest(token!, plan), accepted =>
                 {
+                    if (!accepted) ReopenIfStopped();
                     if (gate.TryFinish())
                     {
                         Finish(accepted ? ClassifyAccepted() : LaunchResult.Refused);
@@ -416,6 +431,7 @@ namespace BugseePlugin.Internal.Facade.Lifecycle
             catch (Exception ex)
             {
                 FacadeDiagnostics.Warn(SafeError.Describe("The native launch", ex));
+                ReopenIfStopped();
                 if (gate.TryFinish())
                 {
                     Finish(LaunchResult.Refused);
@@ -528,6 +544,8 @@ namespace BugseePlugin.Internal.Facade.Lifecycle
                 }
                 _stopTask = completion.Task;
             }
+            // A user stop of a running or starting SDK: from here nothing the app records is kept (ProductionGate).
+            _recording.Begin();
 
             var gate = new DeadlineGate();
             void Finish(bool settled)

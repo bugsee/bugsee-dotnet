@@ -1,4 +1,5 @@
 using System;
+using BugseePlugin.Internal.Lifecycle;
 using System.Threading;
 using BugseePlugin.Internal.Channel;
 
@@ -20,6 +21,7 @@ namespace BugseePlugin.Internal.Facade.Capture
     {
         private readonly INativeCapture _native;
         private readonly ChannelHolder? _holder;
+        private readonly ProductionGate? _production;
         private readonly LogSubmitter? _logs;
         private readonly NetworkSubmitter? _network;
         private readonly BreadcrumbSubmitter? _crumbs;
@@ -39,8 +41,9 @@ namespace BugseePlugin.Internal.Facade.Capture
         private int _networkInstalled;
         private int _crumbInstalled;
 
-        public CaptureEngine(INativeCapture native, IClock clock, IScheduler scheduler, IConsoleSurface? console = null, ITraceSurface? trace = null)
+        public CaptureEngine(INativeCapture native, IClock clock, IScheduler scheduler, IConsoleSurface? console = null, ITraceSurface? trace = null, ProductionGate? production = null)
         {
+            _production = production;
             Console = new ConsoleCapture(this, console ?? SystemConsoleSurface.Instance);
             Trace = new TraceCapture(trace ?? SystemTraceSurface.Instance);
             _native = native ?? throw new ArgumentNullException(nameof(native));
@@ -53,6 +56,7 @@ namespace BugseePlugin.Internal.Facade.Capture
             _holder = native.Channel;
             if (_holder != null)
             {
+                if (production != null) _holder.AttachProductionGate(production);
                 _logs = new LogSubmitter(_holder, new FilterPipeline<LogEvent>(scheduler), clock);
                 _network = new NetworkSubmitter(_holder, new FilterPipeline<NetworkEventRecord>(scheduler));
                 _crumbs = new BreadcrumbSubmitter(_holder, new FilterPipeline<BreadcrumbRecord>(scheduler), clock: clock);
@@ -76,6 +80,7 @@ namespace BugseePlugin.Internal.Facade.Capture
         public bool AddLog(string? tag, string? text, LogLevel? level, LogSource source)
         {
             if (_logs == null || text == null) return false;
+            if (_production?.Refuse() == true) return false;
             using (SubmitScope.Enter())
             {
                 _logs.Log(tag, text, level, source);
@@ -109,6 +114,7 @@ namespace BugseePlugin.Internal.Facade.Capture
         public bool AddTraceLog(string? tag, string text, LogLevel? level)
         {
             if (_logs == null) return false;
+            if (_production?.Refuse() == true) return false;
             if (tag == null && _native.NativeEchoesTraceToProcessLog)
             {
                 if (Interlocked.Exchange(ref _echoTrace, 1) == 0)
@@ -127,6 +133,7 @@ namespace BugseePlugin.Internal.Facade.Capture
         public bool AddHttpEvent(NetworkEventRecord networkEvent)
         {
             if (_network == null || networkEvent == null) return false;
+            if (_production?.Refuse() == true) return false;
             if (_native.NativeCapturesHttpClientTraffic)
             {
                 _httpEcho.NoteWrapperEvent(networkEvent.Id, networkEvent.Method, networkEvent.Url, string.Equals(networkEvent.Stage, "Before", StringComparison.OrdinalIgnoreCase));
@@ -141,6 +148,7 @@ namespace BugseePlugin.Internal.Facade.Capture
         public bool AddNetworkEvent(NetworkEventRecord networkEvent)
         {
             if (_network == null || networkEvent == null) return false;
+            if (_production?.Refuse() == true) return false;
             _network.Add(networkEvent);
             return true;
         }
@@ -148,6 +156,7 @@ namespace BugseePlugin.Internal.Facade.Capture
         public bool AddBreadcrumb(BreadcrumbRecord breadcrumb)
         {
             if (_crumbs == null || breadcrumb == null) return false;
+            if (_production?.Refuse() == true) return false;
             return _crumbs.Add(breadcrumb) == BreadcrumbSubmitter.BreadcrumbResult.Accepted;
         }
 
