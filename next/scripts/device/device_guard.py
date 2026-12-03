@@ -253,6 +253,11 @@ def check_devicectl_args(args, lock_dir=None):
         ok = positional == [SAMPLE_BUNDLE_ID]
     elif verb == ("process", "launch"):
         ok = positional == [SAMPLE_BUNDLE_ID] and args[-1] == SAMPLE_BUNDLE_ID
+    elif verb == ("copy", "from") and opts.get("--domain-type") == "systemCrashLogs":
+        src = opts.get("--source", "")
+        ok = not positional and re.fullmatch(r"Bugsee\.Sample\.Maui[A-Za-z0-9._-]*\.ips", src) is not None  # only this sample's own crash logs
+    elif verb == ("info", "files"):
+        ok = not positional and opts.get("--domain-type") == "systemCrashLogs"
     elif verb == ("copy", "from"):
         ok = not positional and opts.get("--domain-identifier") == SAMPLE_BUNDLE_ID
     else:
