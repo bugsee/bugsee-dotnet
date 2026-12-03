@@ -59,17 +59,17 @@ class LauncherComponent(unittest.TestCase):
 
     def test_resolve_activity_brief_output(self):
         out = "priority=0 preferredOrder=0 match=0x108000 specificIndex=-1 isDefault=true\ncom.bugsee.sample.maui/crc64abc.MainActivity\n"
-        self.assertEqual(sc.launcher_component(out, self.PKG_NAME), "com.bugsee.sample.maui/crc64abc.MainActivity")
+        self.assertEqual(s.launcher_component(out, self.PKG_NAME), "com.bugsee.sample.maui/crc64abc.MainActivity")
 
     def test_dumpsys_resolver_table_when_cmd_is_missing_api23(self):
         out = "Activity Resolver Table:\n  Non-Data Actions:\n      android.intent.action.MAIN:\n        7ad732d com.bugsee.sample.maui/crc64abc.MainActivity\n\nReceiver Resolver Table:\n"
-        self.assertEqual(sc.launcher_component(out, self.PKG_NAME), "com.bugsee.sample.maui/crc64abc.MainActivity")
+        self.assertEqual(s.launcher_component(out, self.PKG_NAME), "com.bugsee.sample.maui/crc64abc.MainActivity")
 
     def test_a_shell_error_is_not_a_component(self):
-        self.assertIsNone(sc.launcher_component("/system/bin/sh: cmd: not found\n", self.PKG_NAME))
+        self.assertIsNone(s.launcher_component("/system/bin/sh: cmd: not found\n", self.PKG_NAME))
 
     def test_other_package_is_ignored(self):
-        self.assertIsNone(sc.launcher_component("        7ad com.other/crc.MainActivity\n", self.PKG_NAME))
+        self.assertIsNone(s.launcher_component("        7ad com.other/crc.MainActivity\n", self.PKG_NAME))
 
 
 if __name__ == "__main__":
