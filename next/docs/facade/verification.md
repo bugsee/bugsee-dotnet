@@ -19,7 +19,7 @@ simctl only for simulator UDIDs or `booted`, non-destructive subcommands (no era
 | `scripts/device/device_guard.py`, `adb_safe.py`, `simctl_safe.py`, `emulator_boot.py`, `scenario_cmd.py` | guard, wrappers, boot by AVD name, launch command builders | `python3 -m unittest discover -s scripts/device` (34) |
 | `scripts/device/run_android.py`, `run_ios.py` | one scenario on an emulator / simulator, evidence into a run directory | by use (below) |
 | `samples/Bugsee.Sample.Maui` | real MAUI app, `net8.0-android;net8.0-ios`, scenarios `smoke`, `crash-managed-null`, `crash-native` (SIGSEGV via native `memset(8)`, SIGABRT via `abort`), `secure` (BugseeSecure entry), `vh`, `idle` (relaunch: uploads retained bundles) | `LaunchConfig` tested in Device.Smoke |
-| `tests/Bugsee.Device.Smoke` | assertion library over run directories + its unit tests (synthetic evidence, one broken fact per test, mutation-checked) + `[DeviceFact]` tests over real runs | `dotnet test tests/Bugsee.Device.Smoke` (56 pass, 6 skipped) |
+| `tests/Bugsee.Device.Smoke` | assertion library over run directories + its unit tests (synthetic evidence, one broken fact per test, mutation-checked) + `[DeviceFact]` tests over real runs | `dotnet test tests/Bugsee.Device.Smoke` (109 pass, 9 skipped at the R2 pass) |
 
 TDD: red and green are separate commits for the mock ingest, the guard, the CLI wrappers, the scenario builders and the assertion library. Not test-first: `RunEvidence.Load` (loader written with the types, tested afterwards; one mutation check on the crash assertions was run), `run_android.py`, `run_ios.py`, `emulator_boot.py` (glue; their logic lives in the tested guard and builders), the sample app.
 
@@ -225,3 +225,69 @@ Samsung: `BUGSEE_DEVICE_SMOKE=1 BUGSEE_DEVICE_RUNS=\<android dir\> dotnet test t
 - iOS `crash` with the default mask for SIGABRT/ILL/TRAP (only SEGV and the All-mask crashes ran), video pixel privacy, network filter and log filter behaviour on iOS.
 - The sample's Release/AOT build on a device (Debug only), other iOS versions (27.2.1 only), other Android versions (11 only).
 - Leftover: the sample app is still installed on the Samsung (device unreachable). The iPhone has the sample uninstalled.
+
+## R2 verification pass: device matrix, video privacy, iOS bundle contents (2026-12-03)
+
+Evidence is in the repo: `docs/facade/evidence/r2-verify/` (`<api>/device-smoke-summary.txt`, `secure-video.json`, `secure-pixels.json`, `segv-default.txt`, `matrix-*.log`, `device-smoke-*.log`, build logs, one decoded video frame per platform, `ps16k/elf-alignment.txt`, `ps16k/compat-dialog-screenshot.png`, `ios/bundle-files-*.txt`).
+Raw run directories (scratch, may be cleared): `/Volumes/External2TB/tmp-claude/claude-501/-Volumes-External2TB-Projects-Bugsee-cross-dotnet/419ebe10-23ce-48f0-a598-cb595477306f/scratchpad/r2/` (`ps16k`, `372`, `api23`, `api25`, `api29`, `api33`, `ios`).
+Safety: every adb call went through the guard (explicit `-s emulator-NNNN`; the physical phone was never addressed); at most two emulators at a time plus one iOS simulator booted by this pass (iPhone 16 Pro Max, iOS 18.5, UDID A50567A7, never an existing booted one); all emulators and the simulator were shut down at the end. Loopback mock ingest only, no tokens.
+Sample: `net8.0-android` Debug APK and `net8.0-ios` simulator build, both 0 warnings (`build-android.log`, `build-ios.log`). Native SDK 7.6.1 Android, 7.1.0 iOS.
+
+### (a) Android 16 KB page size: VERIFIED to run, with one packaging finding
+
+AVDs `limiter_ps16k` (API 37.0, `google_apis_ps16k`) and `limiter_372` (API 37.2, `google_apis_playstore_ps16k`), both arm64. `getconf PAGE_SIZE` printed 16384 on both (kernel 6.12.x).
+Scenarios smoke, vh, secure, crash-managed-null (+ relaunch), crash-native SIGSEGV and SIGABRT with CrashSignals=All (+ relaunch): the Device.Smoke assertions Smoke, View_hierarchy, Secure_view, Managed_null_is_not_a_crash, Native_segv_is_reported, Native_abort_is_reported PASS on both (6 of 9; the 3 others are Facade, not run, and the two pixel/video tests below).
+So the Bugsee Android SDK 7.6.1, the facade and the .NET 8 sample launch, upload, and capture a real native crash on a 16 KB kernel (`ps16k/device-smoke-summary.txt`, `372/device-smoke-summary.txt`).
+FINDING (not a failure of the run): the system shows "Android App Compatibility: This app isn't 16 KB compatible ... will be run using page size compatible mode" for the sample APK. It lists the Mono runtime libraries of the net8 workload (`libmonosgen-2.0.so`, `libmonodroid.so`, `libSystem.*.so`, `libmono-component-*.so`: ELF LOAD alignment 0x1000, "LOAD segment not aligned") and, with "Unknown error", `libxamarin-app.so`, `libbugsee-native.so`, `libbugsee-crashcp.so`, `libbugsee-crashpad-handler.so`.
+`llvm-readelf` shows the Bugsee libraries themselves have LOAD alignment 0x4000 (16 KB; `ps16k/elf-alignment.txt`), and `zipalign -c -P 16` reports them OK (compressed entries in this Debug APK). So the 4 KB alignment is from the .NET 8 runtime packs (the consumer's runtime, outside this repo); why the system reports "Unknown error" for the Bugsee libraries (and `libxamarin-app.so`, 0x10000) was NOT determined (possibly the compressed entries of a Debug APK; a Release APK with stored, 16 KB-aligned libraries was not built).
+NOT VERIFIED on the 16 KB images: pixel privacy of the screenshot and video. The compatibility dialog (shown at every launch after `pm clear`) covers the secure entry, so the experiment (`secure.pixels-experiment`, `secure.video-experiment`: no magenta pixels on the device screen) fails honestly (`ps16k/secure-pixels.json`: ground truth 0). Also not run on 16 KB: scenario `facade`.
+
+### (b) API levels: VERIFIED for the listed matrix
+
+Same six scenarios per AVD, Device.Smoke over the run directories (`<api>/device-smoke-summary.txt`):
+
+| AVD | API | result |
+|---|---|---|
+| Pixel_3a (earlier pass) | 28 | VERIFIED earlier (see Task P4 section) |
+| Nexus_5X | 23 | 8 of 9 pass (Smoke, View_hierarchy, Secure_view, Secure_pixels, Secure_video, null, SEGV, ABRT); Facade not run |
+| Pixel_XL | 25 | 7 of 9 pass: no video in the bundle (below); Facade not run |
+| Pixel_4 | 29 | 7 of 9 pass: video undecodable (below); Facade not run |
+| Pixel_7_Pro | 33 | 8 of 9 pass (all but Facade, not run) |
+| limiter_ps16k / limiter_372 | 37.0 / 37.2 | see (a) |
+
+Details: API 23 has no `cmd package`, so `run_android.py` could not find the launcher activity and `pidof` printed every process (it made the crash tests report "process alive"); both were harness defects, fixed test-first (`launcher_component`, `app_pids`) and re-run: SEGV and ABRT are reported with exactly one `crash` issue on relaunch.
+Observation, not asserted: the first API 25 secure run bundle holds a screenshot and no video entry although the log shows the H.264 encoder started (`api25/secure`); cause not investigated.
+NOT VERIFIED: Pixel_3a was not re-run; API 21 to 22, 24, 26 to 27, 30 to 32, 34 to 36 images are missing or were not requested (only the AVDs above exist); the `facade` scenario was not run on any AVD here (the earlier pass has it on API 28 and 33).
+
+### (c) Video-frame pixel privacy
+
+New: `scripts/device/secure_video.py` (decodes the video of the uploaded bundle with ffmpeg; the secure entry's rectangle is found as the magenta bounding box of the device screenshot and mapped into video coordinates with the video's aux json: Android `paddingH/paddingV/screenW/screenH`, iOS `frameW/frameH` with the app letterboxed in the simulator screen; the core of the rectangle, 2 px inset, is measured), `UiAssertions.SecureVideoHidden` with `secure.video-experiment` (secure colour on the device screen, at least 3 frames, the app visible in at least one frame), `secure.video-hidden` (no frame has the secret colour in the rectangle) and `secure.video-masked` (rectangle black in the last frame and in at least one frame), and `[DeviceFact] Secure_video`.
+Test-first: Python mapping and frame statistics against synthetic frames (`test_secure_video.py`, red commit before green), the C# assertions against synthetic `SecureVideo` evidence (one broken fact per test), then real runs. Control on real video: the same measurement with a rectangle moved off the secure entry reports 0 of 5 (iOS) and 2 of 16 (API 33, the blank startup frames) black frames, so the check can fail.
+Not test-first: the `inset` helper was written together with its tests.
+- Android API 33 (Pixel_7_Pro): VERIFIED. Truth 170807 magenta pixels on screen; video 640x640, 16 frames, rectangle (185,62,455,88) black in 16 of 16 frames, 0 frames with the secret colour, last frame masked (`api33/secure-video.json`, frame `api33/video-frame.png`).
+- Android API 23 (Nexus_5X): VERIFIED. 20 frames, black in 20 of 20, 0 leaking (`api23/secure-video.json`).
+- iOS 18.5 simulator (iPhone 16 Pro Max): VERIFIED. 5 frames of the `.mov` in the retained bundle, rectangle (18,63,302,94) points black in 5 of 5, 0 leaking; the device screenshot of the same run shows the entry magenta with `SECRET-TEXT-123` (`ios/secure-video.json`, `ios/video-frame-last.png`).
+- Screenshot inside the report (existing measurement, now also for iOS: `secure_pixels.py` reads the jpeg `screenshot_0.jpg`): 0 secret-colour pixels in the report against 94496 (API 23), 170704 (API 25), 99074 (API 29), 170807 (API 33), 153507 (iOS) on screen.
+- Android API 29 (Pixel_4): NOT VERIFIED for video. The mp4 of the bundle does not decode to the real picture: the first I-frame is a flat pink frame, later P-frames paint wrong colours (ffmpeg software and VideoToolbox decoders agree, `ffprobe` shows non-monotonic dts; `api29/video-frame-undecodable.png`). The assertion fails `secure.video-masked` there (3 of 17 black, last frame not). Whether the encoder of this emulator image or the SDK muxing is at fault was not determined; the screenshot in the same report is masked (0 pixels).
+- Android API 25: NOT VERIFIED for video (no video in the bundle). Android 16 KB images: NOT VERIFIED (compat dialog, see (a)).
+- Real phones and the iOS 26 simulator were not used.
+
+### (d) iOS bundle contents: now asserted from the app container
+
+The iOS SDK hands the upload to a background session, so the mock never sees the PUT, but the finished bundle stays at `Library/Caches/com.bugsee.data/capture/bundles/<id>.bundle.zip` of the data container. The earlier statement in this document that the iOS bundle "has no events/traces/view-hierarchy files" was INCOMPLETE (it listed only the entries a plain unzip extracts): the entries are zstd-compressed (zip method 93), which `unzip` and .NET's `ZipArchive` skip silently; the bundle holds `request.json`, `manifest.json`, `*.events.user.json`, `*.events.system.json`, `*.traces.user.json`, `*.traces.system.json`, `*.log.json`, `*.breadcrumbs.json`, `*.viewtree.json`, `*.performance.json`, `*.mov`, `*.video.aux.json`, `screenshot_0.jpg` (`ios/bundle-files-smoke.txt`).
+New: `scripts/device/container_bundles.py` (rewrites the zstd entries as a deflate zip; needs Python 3.14 `zipfile` zstd), `run_ios.py` exports them into `RUN/container-bundles/` after each run (and now uninstalls the app first so an earlier run's bundles are not exported, and writes the app stdout into a temp dir because `simctl launch --stdout=<file on the external volume>` is denied by SBMainWorkspace; that denial made every iOS launch of this pass fail until fixed), `RunEvidence.Load` reads `container-bundles/*.zip` as bundles, and `DevicePlatform.Ios` profiles in `SmokeAssertions.Run` and `UiAssertions.SecureView`.
+Result on the iOS 18.5 simulator (smoke, vh, secure runs; `device-smoke-ios.log`: 23 passed, 0 failed): VERIFIED in the delivered bundle: native version 7.1.0; bug summary, labels, user identifier, attribute; wrapper type `dotnet`; `smoke-event` once, `smoke-trace` (2 entries, value 42), `smoke-log` once, `smoke-breadcrumb` once (this closes the earlier "breadcrumb delivery NOT VERIFIED"); the managed MAUI tree (`framework: maui`, children) in the `.viewtree.json` of the bundle (closes the earlier "NOT VERIFIED that the bug bundle carries it"); no `SECRET-TEXT-123` in any of the 13 files; video and screenshot masking (c).
+iOS differences encoded in the profile, each test-pinned: (1) the native iOS tree keeps the secure entry's accessibility id `secure-entry`, flagged `bugsee_protected_view: true` (Android drops the identifier); the iOS assertion requires the flag. (2) `request.json` carries `com.bugsee.option.$$ENDPOINT` (the endpoint override, loopback here); any other `$$` key still fails. (3) No handled-exception carrier is asserted: the simulator SDK logs "logged exceptions are not filed on the simulator or Mac Catalyst", so there is no error bundle.
+Still NOT VERIFIED on iOS: crash capture (needs a physical iPhone), a handled-exception bundle (same), the iOS 18.4/26.x simulators for this pass, `crash-managed-null`, the facade scenario, HttpClient capture.
+
+### (e) Android default crash mask, SEGV: re-confirmed, still lost while the P7 gate is inert
+
+Scenario crash-native SIGSEGV with the default `CrashSignals` (sample argument `default`), then relaunch, on the 16 KB AVDs `limiter_ps16k` and `limiter_372`, and on API 23, 25, 29 and 33: the process died (`pid=''`, logcat `Fatal signal 11 (SIGSEGV)`), the relaunch made only `POST /v2/sessions` and no `/v2/issues` and no upload (`<api>/segv-default.txt`: `{'POST /v2/sessions': 1}` in both). Unchanged from the earlier pass: no change here, another chain decides the mask. With CrashSignals=All the same SEGV is reported on every AVD above.
+
+### Build and tests at the end of this pass
+
+`dotnet build Bugsee.Next.sln -c Release`: 0 warnings, 0 errors (`build-release.log`). `dotnet test Bugsee.Next.sln -c Release`: Device.Smoke 109 passed 9 skipped (device tests need `BUGSEE_DEVICE_SMOKE=1`), Extensions.Logging 25, Maui 52, ApiSurface 149, iOS bindings 123, Bugsee.Tests 2449, Android bindings 66; Python `scripts/device` 78 tests, `tools/mock-ingest` OK.
+
+### Leftover NOT VERIFIED after this pass
+
+Pixel privacy on the 16 KB images; video privacy on API 25 (no video) and API 29 (undecodable video); 16 KB compatibility of the packaged app (Mono runtime libraries unaligned, Release APK not built, "Unknown error" for the Bugsee libraries unexplained); scenario `facade` on the new AVDs; real native SEGV with the P7 gate active; everything that needs a physical iPhone or Android phone; iOS crash filing.

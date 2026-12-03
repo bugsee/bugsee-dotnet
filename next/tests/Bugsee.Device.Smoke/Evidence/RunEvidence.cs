@@ -42,8 +42,15 @@ public sealed class Bundle
 /// <summary>Pixels of the secure view's colour in the device screenshot (ground truth) and in the screenshot inside the uploaded report.</summary>
 public sealed record SecurePixels(int GroundTruth, int Report);
 
+/// <summary>Frames of the recorded video: pixels of the secure colour on the device screen (truth), sampled frames, frames leaking the colour, frames whose secure rect is black, frames that show the app, the most secret-coloured pixels in any frame, whether the last frame has the rect black.</summary>
+public sealed record SecureVideo(int TruthPixels, int Frames, int LeakingFrames, int MaskedFrames, int ContentFrames, int MaxRectMagentaPixels, bool LastMasked);
+
 public sealed class RunEvidence
 {
+    public SecureVideo? SecureVideo { get; private set; }
+
+    public RunEvidence WithSecureVideo(SecureVideo? v) { SecureVideo = v; return this; }
+
     public SecurePixels? SecurePixels { get; private set; }
 
     public RunEvidence WithSecurePixels(SecurePixels? p) { SecurePixels = p; return this; }
@@ -115,7 +122,29 @@ public sealed class RunEvidence
             var j = JsonDocument.Parse(File.ReadAllBytes(pj)).RootElement;
             pixels = new SecurePixels(j.GetProperty("ground_truth_pixels").GetInt32(), j.GetProperty("report_pixels").GetInt32());
         }
-        return new RunEvidence(events, requests, bundles, issues, alive) { Nonce = nonce }.WithSecurePixels(pixels);
+        // iOS: the bundle never reaches the mock (background session); run_ios.py exports the ones kept in the app container
+        var containerDir = Path.Combine(runDir, "container-bundles");
+        if (Directory.Exists(containerDir))
+        {
+            foreach (var f in Directory.GetFiles(containerDir, "*.zip").OrderBy(f => f, StringComparer.Ordinal))
+            {
+                var b = TryReadBundle(f);
+                if (b != null) { bundles.Add(b); }
+            }
+        }
+        SecureVideo? video = null;
+        var vj = Path.Combine(runDir, "secure-video.json");
+        if (File.Exists(vj))
+        {
+            var j = JsonDocument.Parse(File.ReadAllBytes(vj)).RootElement;
+            if (j.TryGetProperty("frames", out var frames))
+            {
+                int Int(string n) => j.TryGetProperty(n, out var v) ? v.GetInt32() : 0;
+                video = new SecureVideo(Int("truth_rect_pixels"), frames.GetInt32(), Int("leaking_frames"), Int("masked_frames"), Int("content_frames"), Int("max_rect_magenta_pixels"),
+                    j.TryGetProperty("last_masked", out var lm) && lm.ValueKind == JsonValueKind.True);
+            }
+        }
+        return new RunEvidence(events, requests, bundles, issues, alive) { Nonce = nonce }.WithSecurePixels(pixels).WithSecureVideo(video);
     }
 
     private static IEnumerable<JsonElement> ReadArray(string path) =>

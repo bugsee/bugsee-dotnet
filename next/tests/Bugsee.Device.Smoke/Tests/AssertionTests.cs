@@ -170,3 +170,66 @@ public class SecurePixelAssertionTests
 
     [Fact] public void Missing_analysis_fails() => Assert.Contains(UiAssertions.SecurePixelsHidden(Synth.Run()).Failed(), c => c.Name == "secure.pixels-experiment");
 }
+
+
+public class SecureVideoAssertionTests
+{
+    private static RunEvidence With(int truth = 160000, int frames = 5, int leaking = 0, int masked = 5, int content = 5, int maxMagenta = 0, bool lastMasked = true) =>
+        Synth.Run().WithSecureVideo(new SecureVideo(truth, frames, leaking, masked, content, maxMagenta, lastMasked));
+
+    [Fact] public void Masked_video_passes() => Assert.Empty(UiAssertions.SecureVideoHidden(With()).Failed());
+
+    [Fact] public void A_leaking_frame_fails() => Assert.Contains(UiAssertions.SecureVideoHidden(With(leaking: 1, masked: 4, maxMagenta: 9000)).Failed(), c => c.Name == "secure.video-hidden");
+
+    [Fact] public void Secret_colour_pixels_in_a_frame_fail_even_below_the_leak_fraction() => Assert.Contains(UiAssertions.SecureVideoHidden(With(maxMagenta: 500)).Failed(), c => c.Name == "secure.video-hidden");
+
+    [Fact] public void A_rect_that_never_turns_black_fails() => Assert.Contains(UiAssertions.SecureVideoHidden(With(masked: 0, lastMasked: false)).Failed(), c => c.Name == "secure.video-masked");
+
+    [Fact] public void A_rect_not_black_in_the_last_frame_fails() => Assert.Contains(UiAssertions.SecureVideoHidden(With(masked: 3, lastMasked: false)).Failed(), c => c.Name == "secure.video-masked");
+
+    [Fact] public void Too_few_frames_fail_the_experiment() => Assert.Contains(UiAssertions.SecureVideoHidden(With(frames: 2, masked: 2)).Failed(), c => c.Name == "secure.video-experiment");
+
+    [Fact] public void An_all_black_video_fails_the_experiment() => Assert.Contains(UiAssertions.SecureVideoHidden(With(content: 0)).Failed(), c => c.Name == "secure.video-experiment");
+
+    [Fact] public void Secure_view_not_on_the_device_screen_fails_the_experiment() => Assert.Contains(UiAssertions.SecureVideoHidden(With(truth: 0)).Failed(), c => c.Name == "secure.video-experiment");
+
+    [Fact] public void Missing_analysis_fails_the_experiment() => Assert.Contains(UiAssertions.SecureVideoHidden(Synth.Run()).Failed(), c => c.Name == "secure.video-experiment");
+}
+
+
+/// <summary>The iOS profile: the same evidence rules, minus what the iOS SDK legitimately does differently (see docs/facade/verification.md).</summary>
+public class IosProfileAssertionTests
+{
+    private const string EndpointOption = ",\"com.bugsee.option.$$ENDPOINT\":\"http://127.0.0.1:8197\"";
+    private static readonly string[] Secrets = { "SECRET-TEXT-123" };
+    private const string ProtectedNode = "\"id\":\"secure-entry\",\"options\":{\"frame\":[16,61,288,34],\"bugsee_protected_view\":true},";
+    private const string UnprotectedNode = "\"id\":\"secure-entry\",\"options\":{\"frame\":[16,61,288,34]},";
+
+    [Fact] public void The_endpoint_override_option_is_allowed_on_ios_only()
+    {
+        var run = Synth.GoodSmoke(bug: Synth.BugBundle(extraOption: EndpointOption));
+        Assert.Contains(SmokeAssertions.Run(run, Synth.Native).Failed(), c => c.Name == "bundle.no-dollar-option-keys");
+        Assert.DoesNotContain(SmokeAssertions.Run(run, Synth.Native, DevicePlatform.Ios).Failed(), c => c.Name == "bundle.no-dollar-option-keys");
+    }
+
+    [Fact] public void Any_other_dollar_key_still_fails_on_ios() =>
+        Assert.Contains(SmokeAssertions.Run(Synth.GoodSmoke(bug: Synth.BugBundle(extraOption: ",\"com.bugsee.option.$$TOKEN\":\"x\"")), Synth.Native, DevicePlatform.Ios).Failed(), c => c.Name == "bundle.no-dollar-option-keys");
+
+    [Fact] public void The_handled_exception_carrier_is_not_asserted_on_ios_the_simulator_files_none() =>
+        Assert.DoesNotContain(SmokeAssertions.Run(Synth.GoodSmoke(error: Synth.ErrorBundle(reasonJson: "{}", handled: false)), Synth.Native, DevicePlatform.Ios), c => c.Name == "exception.handled-carrier");
+
+    [Fact] public void Android_profile_still_requires_the_carrier() =>
+        Assert.Contains(SmokeAssertions.Run(Synth.GoodSmoke(error: Synth.ErrorBundle(reasonJson: "{}", handled: false)), Synth.Native).Failed(), c => c.Name == "exception.handled-carrier");
+
+    [Fact] public void A_protected_native_node_with_the_identifier_passes_on_ios() =>
+        Assert.Empty(UiAssertions.SecureView(Synth.Run(bundles: new[] { Synth.ViewBundle(Synth.GoodTree.Replace("\"native\"", ProtectedNode + "\"native\"")) }), Secrets, "secure-entry", DevicePlatform.Ios).Failed());
+
+    [Fact] public void An_unprotected_native_node_with_the_identifier_fails_on_ios() =>
+        Assert.Contains(UiAssertions.SecureView(Synth.Run(bundles: new[] { Synth.ViewBundle(Synth.GoodTree.Replace("\"native\"", UnprotectedNode + "\"native\"")) }), Secrets, "secure-entry", DevicePlatform.Ios).Failed(), c => c.Name == "secure.no-identifier");
+
+    [Fact] public void The_same_protected_node_still_fails_on_android() =>
+        Assert.Contains(UiAssertions.SecureView(Synth.Run(bundles: new[] { Synth.ViewBundle(Synth.GoodTree.Replace("\"native\"", ProtectedNode + "\"native\"")) }), Secrets, "secure-entry").Failed(), c => c.Name == "secure.no-identifier");
+
+    [Fact] public void An_ios_tree_without_the_identifier_passes() =>
+        Assert.Empty(UiAssertions.SecureView(Synth.Run(bundles: new[] { Synth.ViewBundle(Synth.GoodTree) }), Secrets, "secure-entry", DevicePlatform.Ios).Failed());
+}

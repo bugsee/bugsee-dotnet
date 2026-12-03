@@ -78,4 +78,39 @@ public class RunEvidenceTests
         try { Assert.Empty(RunEvidence.Load(dir).Events); }
         finally { Directory.Delete(dir, true); }
     }
+
+    [Fact]
+    public void Bundles_exported_from_an_ios_app_container_are_loaded()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "runev-" + System.Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(Path.Combine(dir, "container-bundles"));
+        File.WriteAllBytes(Path.Combine(dir, "container-bundles", "A.bundle.zip"), Zip(("request.json", "{\"type\":\"bug\"}"), ("x.viewtree.json", "{}")));
+        File.WriteAllBytes(Path.Combine(dir, "container-bundles", "B.bundle.zip"), new byte[] { 1, 2 }); // unreadable: skipped
+        try
+        {
+            var r = RunEvidence.Load(dir);
+            Assert.Single(r.Bundles);
+            Assert.Equal("A.bundle.zip", r.Bundles[0].File);
+            Assert.Equal("bug", r.Bundles[0].RequestType);
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [Fact]
+    public void Secure_video_analysis_is_loaded_when_present()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "runev-" + System.Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(Path.Combine(dir, "secure-video.json"), "{\"truth_rect_pixels\":160144,\"frames\":5,\"leaking_frames\":0,\"masked_frames\":4,\"content_frames\":5,\"max_rect_magenta_pixels\":2,\"last_masked\":true,\"per_frame\":[]}");
+        try
+        {
+            var v = RunEvidence.Load(dir).SecureVideo;
+            Assert.NotNull(v);
+            Assert.Equal(new SecureVideo(160144, 5, 0, 4, 5, 2, true), v);
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [Fact]
+    public void No_secure_video_file_means_no_analysis() => Assert.Null(Synth.Run().SecureVideo);
 }

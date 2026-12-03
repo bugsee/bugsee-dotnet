@@ -101,12 +101,17 @@ def main(argv):
         adb(a.serial, "shell", "pm", "grant", PACKAGE, "android.permission.POST_NOTIFICATIONS")
         if not PHYSICAL:
             adb(a.serial, "logcat", "-c")  # a real device's shared log buffer is never cleared
-        component = adb(a.serial, "shell", "cmd", "package", "resolve-activity", "--brief", "-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER", PACKAGE).strip().splitlines()[-1].strip()
+        out = adb(a.serial, "shell", "cmd", "package", "resolve-activity", "--brief", "-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER", PACKAGE)
+        component = scenario_cmd.launcher_component(out, PACKAGE) or scenario_cmd.launcher_component(adb(a.serial, "shell", "dumpsys", "package", PACKAGE), PACKAGE)
+        if not component:
+            print("no launcher activity found for " + PACKAGE, file=sys.stderr)
+            return 1
         am = scenario_cmd.am_start_args(component, extras)
         meta["adb_start"] = am
         meta["am_start"] = adb(a.serial, *am).strip()
         time.sleep(a.wait)
-        meta["pid"] = adb(a.serial, "shell", "pidof", PACKAGE).strip()
+        pidof = adb(a.serial, "shell", "pidof", PACKAGE)
+        meta["pid"] = " ".join(scenario_cmd.app_pids(pidof, adb(a.serial, "shell", "ps") if len(pidof.split()) > 8 else "", PACKAGE))
         with open(os.path.join(a.run_dir, "logcat.txt"), "w") as f:
             f.write(adb(a.serial, "logcat", "-d", "-v", "threadtime", *(("-t", "8000") if PHYSICAL else ()), timeout=240))  # a real device's buffer is large: the last 8000 lines
         with open(os.path.join(a.run_dir, "screenshot.png"), "wb") as f:

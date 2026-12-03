@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Text.Json;
 using BugseePlugin.Device.Smoke.Evidence;
 using static BugseePlugin.Device.Smoke.Assertions.SmokeAssertions;
@@ -36,10 +37,23 @@ public static class UiAssertions
         };
     }
 
+    /// <summary>Pixel privacy in the recorded video: the secure view's colour is on the device screen (experiment), in no sampled frame, and its rectangle is black once the mask is active (last frame).</summary>
+    public static IReadOnlyList<Check> SecureVideoHidden(RunEvidence run)
+    {
+        var v = run.SecureVideo;
+        var experiment = v != null && v.TruthPixels > 1000 && v.Frames >= 3 && v.ContentFrames >= 1;
+        return new[]
+        {
+            Check.Of("secure.video-experiment", experiment, v == null ? "no video analysis" : "device pixels=" + v.TruthPixels + " frames=" + v.Frames + " frames showing the app=" + v.ContentFrames),
+            Check.Of("secure.video-hidden", v != null && v.LeakingFrames == 0 && v.MaxRectMagentaPixels < 20, "leaking frames=" + v?.LeakingFrames + " max secret-colour pixels in the rect=" + v?.MaxRectMagentaPixels),
+            Check.Of("secure.video-masked", v != null && v.MaskedFrames >= 1 && v.LastMasked, "frames with the rect black=" + v?.MaskedFrames + "/" + v?.Frames + " last frame masked=" + v?.LastMasked),
+        };
+    }
+
     private static Bundle? WithViewTree(RunEvidence run) => run.Bundles.FirstOrDefault(b => b.Files.Keys.Any(k => k.EndsWith(".viewtree.json", StringComparison.Ordinal)));
 
     /// <summary>The report of a view with a BugseeSecure entry: no secret text in any file of the bundle, no developer identifier of the secure view in the tree.</summary>
-    public static IReadOnlyList<Check> SecureView(RunEvidence run, IReadOnlyList<string> secretTexts, string secureAutomationId)
+    public static IReadOnlyList<Check> SecureView(RunEvidence run, IReadOnlyList<string> secretTexts, string secureAutomationId, DevicePlatform platform = DevicePlatform.Android)
     {
         var b = WithViewTree(run);
         var checks = new List<Check> { Check.Of("secure.bundle-present", b != null, b != null ? b.File : "no bundle with a view tree among " + run.Bundles.Count) };
@@ -48,7 +62,11 @@ public static class UiAssertions
         checks.Add(Check.Of("secure.no-secret-text", leaked.Count == 0, leaked.Count == 0 ? "none of " + secretTexts.Count + " secret strings in " + b.Files.Count + " files" : "found: " + string.Join(",", leaked)));
         var tree = b.JsonBySuffix(".viewtree.json");
         var treeText = tree?.GetRawText() ?? "";
-        checks.Add(Check.Of("secure.no-identifier", !treeText.Contains(secureAutomationId), secureAutomationId + (treeText.Contains(secureAutomationId) ? " is in the tree" : " is not in the tree")));
+        // iOS keeps the native node (accessibility id) but flags it bugsee_protected_view; Android drops the identifier from the tree.
+        var present = treeText.Contains(secureAutomationId);
+        var protectedNode = Regex.IsMatch(treeText, Regex.Escape(secureAutomationId) + "\\\\*\",\\\\*\"options\\\\*\":\\{[^{}]*bugsee_protected_view\\\\*\":true");
+        var ok = !present || (platform == DevicePlatform.Ios && protectedNode);
+        checks.Add(Check.Of("secure.no-identifier", ok, secureAutomationId + (!present ? " is not in the tree" : protectedNode ? " is in the tree as a protected node" : " is in the tree")));
         return checks;
     }
 

@@ -47,3 +47,33 @@ def devicectl_launch_args(udid, bundle_id, extras, lan_host):
     _validate(extras, lan_host)
     env = {"BUGSEE_" + k.upper().replace("-", "_"): v for k, v in extras.items()}
     return ["device", "process", "launch", "--device", udid, "--terminate-existing", "--console", "--environment-variables", json.dumps(env, sort_keys=False), bundle_id]
+
+COMPONENT = re.compile(r"(?<![\w.])([A-Za-z0-9_.]+)/([A-Za-z0-9_.$]+)(?![\w.$])")
+
+
+def launcher_component(text, package):
+    """package/Activity from `cmd package resolve-activity --brief` (API 24+, the last component line) or from the MAIN entry of
+    `dumpsys package` (API 23 has no `cmd`; the output also names providers and receivers of the package); None if absent."""
+    marker = text.find("android.intent.action.MAIN:")
+    scope = text[marker:] if marker >= 0 else text
+    lines = [l.strip() for l in scope.splitlines() if l.strip()]
+    for line in (lines if marker >= 0 else reversed(lines)):
+        for m in COMPONENT.finditer(line):
+            if m.group(1) == package:
+                return m.group(1) + "/" + m.group(2)
+    return None
+
+
+def app_pids(pidof_out, ps_out, package):
+    """PIDs of the app. `pidof` is trusted when it prints a few numbers or nothing; API 23's prints every process, then `ps` (name in the last column) decides."""
+    toks = pidof_out.split()
+    if not toks:
+        return []
+    if len(toks) <= 8 and all(t.isdigit() for t in toks):
+        return toks
+    pids = []
+    for line in ps_out.splitlines():
+        cols = line.split()
+        if len(cols) >= 2 and cols[-1] == package and cols[1].isdigit():
+            pids.append(cols[1])
+    return pids

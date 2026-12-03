@@ -31,15 +31,19 @@ public class DeviceScenarioTests
         return json.GetProperty(platform).GetProperty("sdk").GetString()!;
     }
 
+    private static DevicePlatform Platform() => (Environment.GetEnvironmentVariable("BUGSEE_DEVICE_PLATFORM") ?? "android") == "ios" ? DevicePlatform.Ios : DevicePlatform.Android;
+
     private static void AllPass(System.Collections.Generic.IReadOnlyList<Check> checks) => Assert.True(checks.Failed().Count == 0, "\n" + checks.Describe());
 
-    [DeviceFact] public void Smoke() => AllPass(SmokeAssertions.Run(Load("smoke"), NativeVersion()));
+    [DeviceFact] public void Smoke() => AllPass(SmokeAssertions.Run(Load("smoke"), NativeVersion(), Platform()));
 
     [DeviceFact] public void Facade() => AllPass(FacadeAssertions.Run(Load("facade")));
 
-    [DeviceFact] public void Secure_view() => AllPass(UiAssertions.SecureView(Load("secure"), new[] { "SECRET-TEXT-123" }, "secure-entry"));
+    [DeviceFact] public void Secure_view() => AllPass(UiAssertions.SecureView(Load("secure"), new[] { "SECRET-TEXT-123" }, "secure-entry", Platform()));
 
     [DeviceFact] public void Secure_pixels() => AllPass(UiAssertions.SecurePixelsHidden(Load("secure")));
+
+    [DeviceFact] public void Secure_video() => AllPass(UiAssertions.SecureVideoHidden(Load("secure")));
 
     [DeviceFact] public void View_hierarchy() => AllPass(UiAssertions.ViewHierarchy(Load("vh"), new[] { "SECRET-TEXT-123" }));
 

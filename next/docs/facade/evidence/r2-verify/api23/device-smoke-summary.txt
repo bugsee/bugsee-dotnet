@@ -1,0 +1,2 @@
+  Failed BugseePlugin.Device.Smoke.Tests.DeviceScenarioTests.Facade [< 1 ms]
+Failed!  - Failed:     1, Passed:     8, Skipped:     0, Total:     9, Duration: 18 ms - Bugsee.Device.Smoke.dll (net8.0)

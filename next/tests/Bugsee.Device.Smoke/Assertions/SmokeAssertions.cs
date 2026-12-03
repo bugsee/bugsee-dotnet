@@ -7,12 +7,17 @@ using BugseePlugin.Device.Smoke.Evidence;
 namespace BugseePlugin.Device.Smoke.Assertions;
 
 /// <summary>What the "smoke" scenario must have produced (facade plan 5.5, items 1 to 6 and 9 as far as the Android emulator shows them).</summary>
+/// <summary>Which platform's evidence rules apply (the iOS SDK differs legitimately in a few documented places).</summary>
+public enum DevicePlatform { Android, Ios }
+
 public static class SmokeAssertions
 {
     private static readonly string[] Steps = { "event", "trace", "log", "breadcrumb", "attribute", "handled-exception", "report-created", "report-uploaded" };
+    /// <summary>The iOS SDK records the endpoint override in request.json (sdk.options); Android does not. Loopback only in these runs.</summary>
+    private const string IosEndpointOption = "com.bugsee.option.$$ENDPOINT";
     private static readonly string[] LoopbackHosts = { "127.0.0.1", "localhost", "10.0.2.2", "[::1]" };
 
-    public static IReadOnlyList<Check> Run(RunEvidence run, string expectedNativeVersion)
+    public static IReadOnlyList<Check> Run(RunEvidence run, string expectedNativeVersion, DevicePlatform platform = DevicePlatform.Android)
     {
         var checks = new List<Check>();
         var nonce = run.Nonce ?? "";
@@ -48,7 +53,7 @@ public static class SmokeAssertions
             var sdk = Path(bug.Request, "environment", "sdk");
             var wrapper = Path(sdk, "wrapper");
             checks.Add(Check.Of("bundle.wrapper-type", Str(wrapper, "type") == "dotnet", "sdk.wrapper=" + wrapper));
-            var dollar = Path(sdk, "options") is { ValueKind: JsonValueKind.Object } opts ? opts.EnumerateObject().Select(p => p.Name).Where(k => k.Contains("$$")).ToList() : new List<string>();
+            var dollar = Path(sdk, "options") is { ValueKind: JsonValueKind.Object } opts ? opts.EnumerateObject().Select(p => p.Name).Where(k => k.Contains("$$") && !(platform == DevicePlatform.Ios && k == IosEndpointOption)).ToList() : new List<string>();
             checks.Add(Check.Of("bundle.no-dollar-option-keys", dollar.Count == 0, dollar.Count == 0 ? "no $$ keys in sdk.options" : "leaked: " + string.Join(",", dollar)));
 
             var userEvents = Events(bug, ".events.user.json").Where(e => Str(e, "name") == "smoke-event" && Str(Path(e, "params"), "nonce") == nonce).Count();
@@ -64,7 +69,8 @@ public static class SmokeAssertions
 
         // 9. handled exception: one error report whose carrier is DotnetManagedException with managed frames
         var error = run.Bundles.FirstOrDefault(b => b.RequestType == "error");
-        checks.Add(CarrierCheck(error, nonce));
+        // iOS: the simulator does not file logged exceptions (SDK log: "logged exceptions are not filed on the simulator or Mac Catalyst"), so no carrier to assert.
+        if (platform == DevicePlatform.Android) { checks.Add(CarrierCheck(error, nonce)); }
         return checks;
     }
 
