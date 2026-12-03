@@ -79,5 +79,30 @@ class LauncherComponent(unittest.TestCase):
         self.assertIsNone(s.launcher_component("        7ad com.other/crc.MainActivity\n", self.PKG_NAME))
 
 
+class AppPids(unittest.TestCase):
+    PKG = "com.bugsee.sample.maui"
+    PS = ("USER     PID   PPID  VSIZE  RSS     WCHAN    PC         NAME\n"
+          "root      1     0     2760   1100  SyS_epoll_ 00000000 S /init\n"
+          "u0_a64    4207  1223  1400000 90000 SyS_epoll_ 00000000 S com.bugsee.sample.maui\n"
+          "u0_a65    4300  1223  1400000 90000 SyS_epoll_ 00000000 S com.other.app\n")
+
+    def test_pidof_output_is_used_when_it_is_sane(self):
+        self.assertEqual(s.app_pids("4207\n", self.PS, self.PKG), ["4207"])
+
+    def test_empty_pidof_means_not_running(self):
+        self.assertEqual(s.app_pids("", self.PS, self.PKG), [])
+
+    def test_api23_pidof_that_lists_every_process_falls_back_to_ps(self):
+        every = " ".join(str(n) for n in range(1, 120)) + "\n"
+        self.assertEqual(s.app_pids(every, self.PS, self.PKG), ["4207"])
+
+    def test_fallback_finds_nothing_when_the_app_is_not_in_ps(self):
+        every = " ".join(str(n) for n in range(1, 120)) + "\n"
+        self.assertEqual(s.app_pids(every, self.PS.replace("com.bugsee.sample.maui", "com.x"), self.PKG), [])
+
+    def test_a_package_that_only_prefixes_another_name_is_not_a_match(self):
+        self.assertEqual(s.app_pids("1 2 3 4 5 6 7 8 9 10\n", "u0_a1 99 1 0 0 x 0 S com.bugsee.sample.maui.extra\n", self.PKG), [])
+
+
 if __name__ == "__main__":
     unittest.main()
