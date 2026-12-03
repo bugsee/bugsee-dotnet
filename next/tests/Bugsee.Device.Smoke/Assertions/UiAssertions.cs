@@ -36,6 +36,19 @@ public static class UiAssertions
         };
     }
 
+    /// <summary>Pixel privacy in the recorded video: the secure view's colour is on the device screen (experiment), in no sampled frame, and its rectangle is black once the mask is active (last frame).</summary>
+    public static IReadOnlyList<Check> SecureVideoHidden(RunEvidence run)
+    {
+        var v = run.SecureVideo;
+        var experiment = v != null && v.TruthPixels > 1000 && v.Frames >= 3 && v.ContentFrames >= 1;
+        return new[]
+        {
+            Check.Of("secure.video-experiment", experiment, v == null ? "no video analysis" : "device pixels=" + v.TruthPixels + " frames=" + v.Frames + " frames showing the app=" + v.ContentFrames),
+            Check.Of("secure.video-hidden", v != null && v.LeakingFrames == 0 && v.MaxRectMagentaPixels < 20, "leaking frames=" + v?.LeakingFrames + " max secret-colour pixels in the rect=" + v?.MaxRectMagentaPixels),
+            Check.Of("secure.video-masked", v != null && v.MaskedFrames >= 1 && v.LastMasked, "frames with the rect black=" + v?.MaskedFrames + "/" + v?.Frames + " last frame masked=" + v?.LastMasked),
+        };
+    }
+
     private static Bundle? WithViewTree(RunEvidence run) => run.Bundles.FirstOrDefault(b => b.Files.Keys.Any(k => k.EndsWith(".viewtree.json", StringComparison.Ordinal)));
 
     /// <summary>The report of a view with a BugseeSecure entry: no secret text in any file of the bundle, no developer identifier of the secure view in the tree.</summary>

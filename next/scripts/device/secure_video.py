@@ -106,7 +106,8 @@ def summarize(stats):
         leaking += s["rect_magenta_pixels"] / area >= LEAK_FRACTION
         masked += s["rect_black_fraction"] >= MASKED_FRACTION
         content += s["outside_non_black_fraction"] >= CONTENT_FRACTION
-    return {"frames": len(stats), "leaking_frames": leaking, "masked_frames": masked, "content_frames": content,
+    last = stats[-1] if stats else None
+    return {"last_masked": bool(last and last["rect_black_fraction"] >= MASKED_FRACTION), "frames": len(stats), "leaking_frames": leaking, "masked_frames": masked, "content_frames": content,
             "max_rect_magenta_pixels": max([s["rect_magenta_pixels"] for s in stats] or [0])}
 
 
