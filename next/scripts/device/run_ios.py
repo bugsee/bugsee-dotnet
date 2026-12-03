@@ -75,9 +75,9 @@ def main(argv):
                 time.sleep(0.2)
         if a.app:
             meta["codesign"] = subprocess.run(["codesign", "--force", "--sign", "-", "--timestamp=none", a.app], capture_output=True, text=True).stderr.strip()
+            if not a.no_uninstall:
+                meta["uninstall"] = simctl("uninstall", a.udid, BUNDLE_ID)  # a fresh data container: no bundles or crash reports of an earlier run
             meta["install"] = simctl("install", a.udid, a.app)
-        if not a.no_uninstall and a.app is None:
-            pass
         env = dict(os.environ)
         for k, v in extras.items():
             env["SIMCTL_CHILD_BUGSEE_" + k.upper().replace("-", "_")] = v  # the iOS runtime drops launch arguments

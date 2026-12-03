@@ -195,3 +195,43 @@ public class SecureVideoAssertionTests
 
     [Fact] public void Missing_analysis_fails_the_experiment() => Assert.Contains(UiAssertions.SecureVideoHidden(Synth.Run()).Failed(), c => c.Name == "secure.video-experiment");
 }
+
+
+/// <summary>The iOS profile: the same evidence rules, minus what the iOS SDK legitimately does differently (see docs/facade/verification.md).</summary>
+public class IosProfileAssertionTests
+{
+    private const string EndpointOption = ",\"com.bugsee.option.$$ENDPOINT\":\"http://127.0.0.1:8197\"";
+    private static readonly string[] Secrets = { "SECRET-TEXT-123" };
+    private const string ProtectedNode = "\"id\":\"secure-entry\",\"options\":{\"frame\":[16,61,288,34],\"bugsee_protected_view\":true},";
+    private const string UnprotectedNode = "\"id\":\"secure-entry\",\"options\":{\"frame\":[16,61,288,34]},";
+
+    private static RunEvidence IosSmoke(Bundle? bug = null) => Synth.GoodSmoke(bug: bug).WithoutErrorBundles();
+
+    [Fact] public void The_endpoint_override_option_is_allowed_on_ios_only()
+    {
+        var run = Synth.GoodSmoke(bug: Synth.BugBundle(extraOption: EndpointOption));
+        Assert.Contains(SmokeAssertions.Run(run, Synth.Native).Failed(), c => c.Name == "bundle.no-dollar-option-keys");
+        Assert.DoesNotContain(SmokeAssertions.Run(run, Synth.Native, DevicePlatform.Ios).Failed(), c => c.Name == "bundle.no-dollar-option-keys");
+    }
+
+    [Fact] public void Any_other_dollar_key_still_fails_on_ios() =>
+        Assert.Contains(SmokeAssertions.Run(Synth.GoodSmoke(bug: Synth.BugBundle(extraOption: ",\"com.bugsee.option.$$TOKEN\":\"x\"")), Synth.Native, DevicePlatform.Ios).Failed(), c => c.Name == "bundle.no-dollar-option-keys");
+
+    [Fact] public void The_handled_exception_carrier_is_not_asserted_on_ios_the_simulator_files_none() =>
+        Assert.Empty(SmokeAssertions.Run(Synth.GoodSmoke(error: Synth.ErrorBundle(reasonJson: "{}", handled: false)), Synth.Native, DevicePlatform.Ios).Failed().Where(c => c.Name == "exception.handled-carrier"));
+
+    [Fact] public void Android_profile_still_requires_the_carrier() =>
+        Assert.Contains(SmokeAssertions.Run(Synth.GoodSmoke(error: Synth.ErrorBundle(reasonJson: "{}", handled: false)), Synth.Native).Failed(), c => c.Name == "exception.handled-carrier");
+
+    [Fact] public void A_protected_native_node_with_the_identifier_passes_on_ios() =>
+        Assert.Empty(UiAssertions.SecureView(Synth.Run(bundles: new[] { Synth.ViewBundle(Synth.GoodTree.Replace("\"native\"", ProtectedNode + "\"native\"")) }), Secrets, "secure-entry", DevicePlatform.Ios).Failed());
+
+    [Fact] public void An_unprotected_native_node_with_the_identifier_fails_on_ios() =>
+        Assert.Contains(UiAssertions.SecureView(Synth.Run(bundles: new[] { Synth.ViewBundle(Synth.GoodTree.Replace("\"native\"", UnprotectedNode + "\"native\"")) }), Secrets, "secure-entry", DevicePlatform.Ios).Failed(), c => c.Name == "secure.no-identifier");
+
+    [Fact] public void The_same_protected_node_still_fails_on_android() =>
+        Assert.Contains(UiAssertions.SecureView(Synth.Run(bundles: new[] { Synth.ViewBundle(Synth.GoodTree.Replace("\"native\"", ProtectedNode + "\"native\"")) }), Secrets, "secure-entry").Failed(), c => c.Name == "secure.no-identifier");
+
+    [Fact] public void An_ios_tree_without_the_identifier_passes() =>
+        Assert.Empty(UiAssertions.SecureView(Synth.Run(bundles: new[] { Synth.ViewBundle(Synth.GoodTree) }), Secrets, "secure-entry", DevicePlatform.Ios).Failed());
+}
