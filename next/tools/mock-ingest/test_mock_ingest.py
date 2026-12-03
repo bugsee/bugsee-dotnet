@@ -173,6 +173,22 @@ class Safety(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     mock_ingest.MockIngest(run_dir=d, host=host)
 
+    def test_lan_bind_needs_the_explicit_opt_in_and_one_private_address(self):
+        # physical iPhone runs: the mock binds one private LAN address for the run, never a wildcard, never a public or named host
+        with tempfile.TemporaryDirectory() as d:
+            for host in ("0.0.0.0", "8.8.8.8", "", "::", "example.com", "169.254.0.0", "192.168.1.5"):
+                with self.subTest(host=host), self.assertRaises(ValueError):
+                    mock_ingest.MockIngest(run_dir=d, host=host, allow_lan=host == "0.0.0.0" or host == "8.8.8.8" or host == "example.com" or host == "" or host == "::")
+            with self.assertRaises(ValueError):
+                mock_ingest.MockIngest(run_dir=d, host="192.168.1.5")
+
+    def test_lan_bind_accepts_a_private_address_of_this_machine(self):
+        with tempfile.TemporaryDirectory() as d:
+            assert mock_ingest.is_private_lan_host("10.1.2.3") and mock_ingest.is_private_lan_host("192.168.0.9") and mock_ingest.is_private_lan_host("172.16.5.5")
+            self.assertFalse(mock_ingest.is_private_lan_host("127.0.0.1"))
+            self.assertFalse(mock_ingest.is_private_lan_host("0.0.0.0"))
+            self.assertFalse(mock_ingest.is_private_lan_host("172.32.0.1"))
+
     def test_oversized_body_is_413(self):
         with tempfile.TemporaryDirectory() as d:
             s = mock_ingest.MockIngest(run_dir=d, max_body=10)
