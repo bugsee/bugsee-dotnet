@@ -163,5 +163,151 @@ class Boot(unittest.TestCase):
             g.plan_emulator_boot("Pixel_7_Pro; rm", 5556, ["Pixel_7_Pro; rm"])
 
 
+class PhysicalGuard(unittest.TestCase):
+    """The two real devices the run may use (one config constant each), only while the shared lock is held by dotnet-sdk."""
+    SAM = g.ALLOWED_ANDROID_ID
+    IPH = g.ALLOWED_IOS_UDID
+    OTHER_ANDROID = "OTHERPHONE0000TEST"
+    OTHER_UDID = "<allowed-ios-device>"
+
+    def setUp(self):
+        import tempfile
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.locks = self.tmp.name
+
+    def lock(self, device_id, owner="dotnet-sdk"):
+        d = os.path.join(self.locks, "".join(c if c.isalnum() or c in "._-" else "_" for c in device_id) + ".lock")
+        os.makedirs(d, exist_ok=True)
+        with open(os.path.join(d, "info"), "w") as f:
+            f.write("owner=%s\npurpose=t\nsince=now\n" % owner)
+
+    def adb(self, *args):
+        return g.check_physical_adb_args(list(args), lock_dir=self.locks)
+
+    def adb_refused(self, *args):
+        with self.assertRaises(g.GuardError):
+            g.check_physical_adb_args(list(args), lock_dir=self.locks)
+
+    def test_ids_are_the_two_allowed_ones(self):
+        self.assertEqual(g.ALLOWED_ANDROID_ID, "<allowed-android-device>")
+        self.assertEqual(g.ALLOWED_IOS_UDID, "<allowed-ios-device>")
+        self.assertEqual(g.ALLOWED_ANDROID_MODEL, "SM-T725")
+        self.assertEqual(g.LOCK_OWNER, "dotnet-sdk")
+
+    def test_allowed_serial_needs_the_lock(self):
+        self.adb_refused("-s", self.SAM, "shell", "getprop", "ro.product.model")
+        self.lock(self.SAM)
+        self.assertEqual(self.adb("-s", self.SAM, "shell", "getprop", "ro.product.model")[:2], ["-s", self.SAM])
+
+    def test_adb_lists_the_serial_with_a_trailing_dot(self):
+        self.lock(self.SAM)
+        self.adb("-s", self.SAM + ".", "shell", "pidof", g.SAMPLE_PACKAGE)
+
+    def test_lock_of_another_owner_is_refused(self):
+        self.lock(self.SAM, owner="someone-else")
+        self.adb_refused("-s", self.SAM, "shell", "getprop", "x")
+
+    def test_other_serials_are_refused_even_with_a_lock(self):
+        self.lock(self.OTHER_ANDROID)
+        self.lock("emulator-5554")
+        self.adb_refused("-s", self.OTHER_ANDROID, "shell", "getprop", "x")
+        self.adb_refused("-s", "emulator-5554", "shell", "getprop", "x")
+        self.adb_refused("-s", "192.168.1.5:5555", "shell", "getprop", "x")
+
+    def test_unspecified_targets_refused(self):
+        self.lock(self.SAM)
+        self.adb_refused("shell", "getprop")
+        self.adb_refused("-d", "shell", "ls")
+        self.adb_refused("-e", "shell", "ls")
+        self.adb_refused("-s", self.SAM, "-s", self.OTHER_ANDROID, "shell", "getprop")
+        self.adb_refused()
+
+    def test_dangerous_subcommands_refused(self):
+        self.lock(self.SAM)
+        for c in (["kill-server"], ["root"], ["unroot"], ["reboot"], ["remount"], ["disconnect"], ["connect", "x"], ["tcpip", "5555"], ["usb"],
+                  ["sideload", "a.zip"], ["emu", "kill"], ["reverse", "--remove-all"], ["forward", "--remove-all"], ["shell", "reboot"], ["shell", "su", "-c", "id"],
+                  ["shell", "rm", "-rf", "/sdcard"], ["shell", "pm", "clear", "com.other.app"], ["shell", "pm", "uninstall", "com.other.app"],
+                  ["uninstall", "com.other.app"], ["shell", "am", "force-stop", "com.other.app"], ["shell", "settings", "put", "global", "x", "1"],
+                  ["shell", "svc", "wifi", "disable"], ["shell", "setprop", "a", "b"], ["logcat", "-c"], ["shell", "logcat", "-c"], ["shell", "pm", "clear"]):
+            with self.subTest(cmd=c):
+                self.adb_refused("-s", self.SAM, *c)
+
+    def test_the_sample_workflow_is_allowed(self):
+        self.lock(self.SAM)
+        for c in (["shell", "getprop", "ro.product.model"], ["install", "-r", "-t", "a.apk"], ["uninstall", g.SAMPLE_PACKAGE],
+                  ["shell", "pm", "clear", g.SAMPLE_PACKAGE], ["shell", "pm", "grant", g.SAMPLE_PACKAGE, "android.permission.POST_NOTIFICATIONS"],
+                  ["shell", "am", "force-stop", g.SAMPLE_PACKAGE], ["shell", "am", "start", "-W", "-n", g.SAMPLE_PACKAGE + "/.MainActivity", "--es", "scenario", "smoke"],
+                  ["shell", "pidof", g.SAMPLE_PACKAGE], ["shell", "cmd", "package", "resolve-activity", "--brief", g.SAMPLE_PACKAGE],
+                  ["logcat", "-d", "-v", "threadtime"], ["exec-out", "screencap", "-p"], ["reverse", "tcp:8231", "tcp:8231"], ["reverse", "--remove", "tcp:8231"],
+                  ["shell", "input", "keyevent", "KEYCODE_WAKEUP"], ["shell", "dumpsys", "window"]):
+            with self.subTest(cmd=c):
+                self.adb("-s", self.SAM, *c)
+
+    def test_model_must_be_the_verified_one(self):
+        g.require_allowed_android(self.SAM, lambda args: "SM-T725\n")
+        with self.assertRaises(g.GuardError):
+            g.require_allowed_android(self.SAM, lambda args: "WOD-LX1\n")
+        with self.assertRaises(g.GuardError):
+            g.require_allowed_android(self.SAM, lambda args: "")
+        with self.assertRaises(g.GuardError):
+            g.require_allowed_android(self.OTHER_ANDROID, lambda args: "SM-T725\n")
+
+    def test_the_model_check_itself_needs_no_lock_but_asks_the_right_device(self):
+        calls = []
+        g.require_allowed_android(self.SAM, lambda args: calls.append(args) or "SM-T725")
+        self.assertEqual(calls[0], ["-s", self.SAM, "shell", "getprop", "ro.product.model"])
+
+    def dc(self, *args):
+        return g.check_devicectl_args(list(args), lock_dir=self.locks)
+
+    def dc_refused(self, *args):
+        with self.assertRaises(g.GuardError):
+            g.check_devicectl_args(list(args), lock_dir=self.locks)
+
+    def test_devicectl_needs_the_exact_udid_and_the_lock(self):
+        self.dc_refused("device", "info", "details", "--device", self.IPH)
+        self.lock(self.IPH)
+        self.dc("device", "info", "details", "--device", self.IPH)
+        self.dc_refused("device", "info", "details", "--device", self.OTHER_UDID)
+        self.dc_refused("device", "info", "details")
+        self.dc_refused("device", "info", "details", "--device", "iPhone")
+        self.dc_refused("device", "info", "details", "--device", self.IPH, "--device", self.OTHER_UDID)
+        self.dc_refused("list", "devices")
+
+    def test_devicectl_other_owner_refused(self):
+        self.lock(self.IPH, owner="vh-fair-walk")
+        self.dc_refused("device", "info", "details", "--device", self.IPH)
+
+    def test_devicectl_workflow_and_limits(self):
+        self.lock(self.IPH)
+        bid = g.SAMPLE_BUNDLE_ID
+        self.dc("device", "install", "app", "--device", self.IPH, "/a/Sample.app")
+        self.dc("device", "uninstall", "app", "--device", self.IPH, bid)
+        self.dc("device", "process", "launch", "--device", self.IPH, "--terminate-existing", "--console", "--environment-variables", "{}", bid)
+        self.dc("device", "info", "processes", "--device", self.IPH)
+        self.dc("device", "copy", "from", "--device", self.IPH, "--domain-type", "appDataContainer", "--domain-identifier", bid, "--source", "Library", "--destination", "/tmp/x")
+        for c in (["device", "uninstall", "app", "--device", self.IPH, "com.other.app"], ["device", "reboot", "--device", self.IPH],
+                  ["device", "process", "launch", "--device", self.IPH, "com.other.app"], ["device", "process", "terminate", "--device", self.IPH, "--pid", "1"],
+                  ["device", "erase", "--device", self.IPH], ["manage", "pair", "--device", self.IPH], ["device", "uninstall", "app", "--device", self.IPH],
+                  ["device", "copy", "to", "--device", self.IPH, "--domain-type", "appDataContainer", "--domain-identifier", "com.other.app", "--source", "a", "--destination", "b"],
+                  ["device", "copy", "from", "--device", self.IPH, "--domain-type", "appDataContainer", "--domain-identifier", "com.other.app", "--source", "Library", "--destination", "/tmp/x"]):
+            with self.subTest(cmd=c):
+                self.dc_refused(*c)
+
+    def test_lan_endpoint_only_for_the_one_given_private_host(self):
+        g.check_lan_endpoint("http://192.168.1.20:8231", "192.168.1.20")
+        for e, host in (("http://192.168.1.21:8231", "192.168.1.20"), ("https://192.168.1.20:8231", "192.168.1.20"), ("http://8.8.8.8:80", "8.8.8.8"),
+                        ("http://example.com", "192.168.1.20"), ("http://192.168.1.20.evil.com", "192.168.1.20"), ("http://0.0.0.0:80", "0.0.0.0")):
+            with self.subTest(e=e), self.assertRaises(g.GuardError):
+                g.check_lan_endpoint(e, host)
+
+    def test_guard_stores_only_the_allowed_ids(self):
+        src = open(g.__file__).read()
+        self.assertNotIn("WOD-LX1", src)
+        self.assertNotIn("AMRJ", src)
+        self.assertNotIn("000554DC", src)
+
+
 if __name__ == "__main__":
     unittest.main()
