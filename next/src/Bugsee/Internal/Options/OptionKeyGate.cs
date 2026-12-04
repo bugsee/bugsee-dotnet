@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
-using Bugsee.Internal.Safety;
+using BugseePlugin.Internal.Safety;
 
-namespace Bugsee.Internal.Options;
+namespace BugseePlugin.Internal.Options;
 
 /// <summary>Result of gating a launch option set for one platform.</summary>
 internal sealed class GatedOptions

@@ -1,0 +1,13 @@
+{
+  "_comment": "Pin of the Bugsee Feedback add-on SOURCE this binding builds. Mirror of next/versions.json ios.feedbackSdk / ios.feedbackSource (guarded by tests/Bugsee.iOS.Bindings.Tests FeedbackBindingTests). The add-on is a Swift source package: fetch-feedback.sh downloads the archive of tagCommit and verifies tarballSha256 before unpacking; build-feedback.sh builds it, with our glue, into native/BugseeFeedbackNet.xcframework against the core Bugsee.xcframework of ../Bugsee.iOS.Bindings. packageSwiftBlob is the git blob id of Package.swift at the tag (tests/Bugsee.iOS.Bindings.Tests/Fixtures/feedback-Package.swift.7.1.0 is the verbatim file).",
+  "feedbackSdk": "7.1.0",
+  "coreSdkVersion": "7.1.0",
+  "repository": "https://github.com/bugsee/feedback-spm",
+  "tag": "7.1.0",
+  "tagCommit": "879875ed3b02e6e20f03cb1336868472ea3cbe95",
+  "tarballUrl": "https://github.com/bugsee/feedback-spm/archive/879875ed3b02e6e20f03cb1336868472ea3cbe95.tar.gz",
+  "tarballSha256": "de453cfa130493958af67873d5b2b1a70b962fce29de63ec0d4a55d33f4cb820",
+  "packageSwiftBlob": "2559e0fc284098d62fbe04ec1e08b932537a470e",
+  "swiftModule": "BugseeFeedback",
+  "framework": "BugseeFeedbackNet"
+}

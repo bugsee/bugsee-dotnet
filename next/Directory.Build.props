@@ -8,4 +8,9 @@
     <Copyright>Copyright (c) Bugsee, Inc</Copyright>
     <Authors>Bugsee Inc</Authors>
   </PropertyGroup>
+  <!-- The Android resource designer is a public class named Resource in the project's root namespace. No package ships
+       Android resources of its own, and a public BugseePlugin.Resource would clash with the app's own Resource class. -->
+  <PropertyGroup Condition="$(TargetFramework.EndsWith('-android'))">
+    <AndroidGenerateResourceDesigner>false</AndroidGenerateResourceDesigner>
+  </PropertyGroup>
 </Project>

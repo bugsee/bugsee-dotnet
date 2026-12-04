@@ -6,7 +6,7 @@ using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Xunit;
 
-namespace Bugsee.Tests;
+namespace BugseePlugin.Tests;
 
 /// <summary>Workbook 1.1: one pin file, and a test that fails when a copy drifts.</summary>
 public class VersionPinsTests

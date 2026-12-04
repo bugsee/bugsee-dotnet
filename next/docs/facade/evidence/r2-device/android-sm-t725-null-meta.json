@@ -1,0 +1,47 @@
+{
+ "serial": "<allowed-android-device>",
+ "scenario": "crash-managed-null",
+ "nonce": "96301583",
+ "started": 1796301583.577518,
+ "physical": true,
+ "model": "SM-T725",
+ "android": "11",
+ "reverse_before": "\n",
+ "adb_start": [
+  "shell",
+  "am",
+  "start",
+  "-W",
+  "-a",
+  "android.intent.action.MAIN",
+  "-c",
+  "android.intent.category.LAUNCHER",
+  "-n",
+  "com.bugsee.sample.maui/crc64c24b7414b1304e56.MainActivity",
+  "--es",
+  "scenario",
+  "crash-managed-null",
+  "--es",
+  "endpoint",
+  "http://127.0.0.1:8231",
+  "--es",
+  "nonce",
+  "96301583",
+  "--es",
+  "signal",
+  "segv",
+  "--es",
+  "crash-signals",
+  "all"
+ ],
+ "am_start": "Starting: Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] cmp=com.bugsee.sample.maui/crc64c24b7414b1304e56.MainActivity (has extras) }\nStatus: ok\nLaunchState: COLD\nActivity: com.bugsee.sample.maui/crc64c24b7414b1304e56.MainActivity\nTotalTime: 5369\nWaitTime: 5375\nComplete",
+ "pid": "17829",
+ "summary": {
+  "total": 1,
+  "by_route": {
+   "POST /v2/sessions": 1
+  }
+ },
+ "reverse_removed": "",
+ "ended": 1796301623.009564
+}

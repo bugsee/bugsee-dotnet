@@ -1,0 +1,9 @@
+  Failed BugseePlugin.Device.Smoke.Tests.DeviceScenarioTests.Facade [< 1 ms]
+  Failed BugseePlugin.Device.Smoke.Tests.DeviceScenarioTests.Secure_pixels [1 ms]
+FAIL secure.pixels-experiment: ground truth pixels=0
+PASS secure.pixels-hidden: report screenshot pixels of the secure colour=0
+  Failed BugseePlugin.Device.Smoke.Tests.DeviceScenarioTests.Secure_video [< 1 ms]
+FAIL secure.video-experiment: no video analysis
+FAIL secure.video-hidden: leaking frames= max secret-colour pixels in the rect=
+FAIL secure.video-masked: frames with the rect black=/ last frame masked=
+Failed!  - Failed:     3, Passed:     6, Skipped:     0, Total:     9, Duration: 24 ms - Bugsee.Device.Smoke.dll (net8.0)

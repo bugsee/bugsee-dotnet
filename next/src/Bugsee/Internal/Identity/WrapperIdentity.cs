@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Bugsee.Internal.Identity
+namespace BugseePlugin.Internal.Identity
 {
     /// <summary>
     /// The identity the wrapper tells the SDK (workbook Part 3): type, version, build, context.

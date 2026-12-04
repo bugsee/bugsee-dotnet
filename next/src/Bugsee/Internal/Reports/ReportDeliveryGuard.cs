@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Bugsee.Internal.Reports;
+namespace BugseePlugin.Internal.Reports;
 
 internal enum DeliveryOutcome
 {

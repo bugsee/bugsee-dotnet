@@ -1,11 +1,11 @@
 using System;
-using Bugsee.Internal.Adapters.Ios;
-using Bugsee.Internal.Privacy;
+using BugseePlugin.Internal.Adapters.Ios;
+using BugseePlugin.Internal.Privacy;
 using CoreFoundation;
 using Foundation;
 using UIKit;
 
-namespace Bugsee.Platforms.Ios
+namespace BugseePlugin.Platforms.Ios
 {
     /// <summary>Main-thread access that never blocks: <see cref="Post"/> is an asynchronous dispatch.</summary>
     internal sealed class UiKitMainThread : IIosMainThread

@@ -1,0 +1,46 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Created as a shell by the foundation gate (G0); P6 owns it and added the feedback bindings references and the platform files.
+    Same TFM matrix and conventions as src/Bugsee. Not packable until its owner decides the packaging.
+  -->
+  <PropertyGroup>
+    <TargetFrameworks>net8.0;net8.0-android;net8.0-ios</TargetFrameworks>
+    <RootNamespace>BugseePlugin</RootNamespace>
+    <AssemblyName>Bugsee.Feedback</AssemblyName>
+    <PackageId>Bugsee.Feedback</PackageId>
+    <IsPackable>false</IsPackable>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);1591</NoWarn>
+  </PropertyGroup>
+  <PropertyGroup Condition="$(TargetFramework.EndsWith('-android'))">
+    <SupportedOSPlatformVersion>$(BugseeAndroidMinSdkVersion).0</SupportedOSPlatformVersion>
+  </PropertyGroup>
+  <PropertyGroup Condition="$(TargetFramework.EndsWith('-ios'))">
+    <SupportedOSPlatformVersion>$(BugseeIosDeploymentTarget)</SupportedOSPlatformVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Bugsee\Bugsee.csproj" />
+  </ItemGroup>
+  <!-- The add-on bindings are referenced by their own target only (their types are internal to this assembly: InternalsVisibleTo Bugsee.Feedback). -->
+  <ItemGroup Condition="$(TargetFramework.EndsWith('-android'))">
+    <ProjectReference Include="..\Bugsee.Feedback.Android.Bindings\Bugsee.Feedback.Android.Bindings.csproj" />
+  </ItemGroup>
+  <ItemGroup Condition="$(TargetFramework.EndsWith('-ios'))">
+    <ProjectReference Include="..\Bugsee.Feedback.iOS.Bindings\Bugsee.Feedback.iOS.Bindings.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Remove="Platforms/Android/**" Condition="!$(TargetFramework.EndsWith('-android'))" />
+    <Compile Remove="Platforms/iOS/**" Condition="!$(TargetFramework.EndsWith('-ios'))" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Bugsee.Feedback.Tests" />
+  </ItemGroup>
+
+  <!-- Public API declaration (facade plan 4.1): an undeclared public member is RS0016, a removed one RS0017; warnings are errors.
+       One pair of files per target framework: edit PublicAPI/<tfm>/PublicAPI.Unshipped.txt (keep it sorted; the analyzer code fix adds lines). -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" Version="3.3.4" PrivateAssets="all" />
+    <AdditionalFiles Include="PublicAPI/$(TargetFramework)/PublicAPI.Shipped.txt" />
+    <AdditionalFiles Include="PublicAPI/$(TargetFramework)/PublicAPI.Unshipped.txt" />
+  </ItemGroup>
+</Project>

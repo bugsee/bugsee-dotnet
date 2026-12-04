@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Xunit;
 
-namespace Bugsee.Android.Bindings.Tests;
+namespace BugseePlugin.Bindings.Android.Tests;
 
 /// <summary>
 /// What is bound is exactly what docs/binding-surface.md lists. The bound surface is read from the generator's trimmed

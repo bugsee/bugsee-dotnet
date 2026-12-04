@@ -1,7 +1,7 @@
 using System;
 using System.IO;
 
-namespace Bugsee.Tests;
+namespace BugseePlugin.Tests;
 
 internal static class RepoPaths
 {

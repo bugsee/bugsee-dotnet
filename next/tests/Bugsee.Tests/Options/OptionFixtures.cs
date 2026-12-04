@@ -3,9 +3,9 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
-using Bugsee.Internal.Options;
+using BugseePlugin.Internal.Options;
 
-namespace Bugsee.Tests.Options;
+namespace BugseePlugin.Tests.Options;
 
 /// <summary>
 /// The pinned option surfaces, extracted from the SDK sources (see the headers of the fixture files):

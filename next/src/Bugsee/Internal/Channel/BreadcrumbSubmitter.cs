@@ -1,7 +1,7 @@
 using System;
 using System.Threading;
 
-namespace Bugsee.Internal.Channel
+namespace BugseePlugin.Internal.Channel
 {
     /// <summary>Whether the SDK-side breadcrumb filters run on a submitted breadcrumb.</summary>
     internal enum BreadcrumbSdkFiltering

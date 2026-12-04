@@ -1,7 +1,7 @@
 using System;
 using System.Threading;
 
-namespace Bugsee.Internal.Channel
+namespace BugseePlugin.Internal.Channel
 {
     /// <summary>
     /// Bookkeeping for the other direction: the SDK asks the wrapper's installed filter about a line, network

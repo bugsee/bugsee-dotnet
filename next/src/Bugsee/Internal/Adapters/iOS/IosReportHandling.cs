@@ -1,10 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Threading;
-using Bugsee.Internal.Reports;
-using Bugsee.Internal.Safety;
+using BugseePlugin.Internal.Reports;
+using BugseePlugin.Internal.Safety;
 
-namespace Bugsee.Internal.Adapters.Ios
+namespace BugseePlugin.Internal.Adapters.Ios
 {
     /// <summary>
     /// What the customer-facing layer plugs in (the facade phase): one hook for both report callbacks. The hook MUST call

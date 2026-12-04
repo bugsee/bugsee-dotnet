@@ -1,10 +1,10 @@
 using System;
 using System.Linq;
-using Bugsee.Internal.Reports;
-using Bugsee.Internal.Safety;
+using BugseePlugin.Internal.Reports;
+using BugseePlugin.Internal.Safety;
 using Xunit;
 
-namespace Bugsee.Tests.Reports;
+namespace BugseePlugin.Tests.Reports;
 
 public class ReportHandlerPolicyTests
 {
@@ -79,9 +79,10 @@ public class ReportHandlerPolicyTests
     [InlineData(NativePlatform.Android, ReportPath.Recovered)]
     [InlineData(NativePlatform.Ios, ReportPath.Live)]
     [InlineData(NativePlatform.Ios, ReportPath.Recovered)]
-    public void NeverRoundTripWhenTheProcessIsTerminatingWhateverTheRowSays(NativePlatform platform, ReportPath path)
+    public void NeverRoundTripWhenTheProcessIsTerminatingWhateverTheRowSays(object platform, object path)
     {
-        Assert.False(ReportHandlerPolicy.ShouldRoundTripToManaged(platform, path, isTerminating: true));
+        // object parameters: the enums are internal, a public test method cannot name them.
+        Assert.False(ReportHandlerPolicy.ShouldRoundTripToManaged((NativePlatform)platform, (ReportPath)path, isTerminating: true));
     }
 
     [Fact]

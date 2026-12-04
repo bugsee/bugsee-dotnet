@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Text;
-using Bugsee.Internal.Channel;
+using BugseePlugin.Internal.Channel;
 
-namespace Bugsee.Internal.Adapters.Ios
+namespace BugseePlugin.Internal.Adapters.Ios
 {
     /// <summary>
     /// The SDK's <c>bugseeNetworkEventType</c> strings (BugseeConstants.m: BugseeNetworkEventBegin "before",

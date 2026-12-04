@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace Bugsee.Internal.Privacy;
+namespace BugseePlugin.Internal.Privacy;
 
 /// <summary>
 /// One registry, keyed by owner id AND surface AND display (workbook 6.5.1, 6.8.1), that serves the per-display union

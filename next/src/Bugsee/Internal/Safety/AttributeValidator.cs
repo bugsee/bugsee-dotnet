@@ -2,7 +2,7 @@ using System;
 using System.Globalization;
 using System.Numerics;
 
-namespace Bugsee.Internal.Safety;
+namespace BugseePlugin.Internal.Safety;
 
 internal enum AttributeRejection
 {

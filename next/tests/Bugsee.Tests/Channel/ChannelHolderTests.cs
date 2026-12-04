@@ -3,11 +3,11 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Bugsee.Internal.Channel;
-using Bugsee.Internal.Lifecycle;
+using BugseePlugin.Internal.Channel;
+using BugseePlugin.Internal.Lifecycle;
 using Xunit;
 
-namespace Bugsee.Tests.Channel;
+namespace BugseePlugin.Tests.Channel;
 
 public class ChannelHolderTests
 {

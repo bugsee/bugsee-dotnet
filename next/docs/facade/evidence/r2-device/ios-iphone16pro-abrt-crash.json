@@ -1,0 +1,11 @@
+{
+ "incident_id": "BDAFBE02-5365-45B4-AE36-3BF8C2ECBD1B",
+ "time": 1796302770000,
+ "process_name": "Bugsee.Sample.Ma",
+ "signal": {
+  "name": "SIGABRT",
+  "addr": 10078884348,
+  "code": "#0"
+ },
+ "source_sdk": "ios"
+}

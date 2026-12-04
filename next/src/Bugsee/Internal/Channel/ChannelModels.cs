@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 
-namespace Bugsee.Internal.Channel
+namespace BugseePlugin.Internal.Channel
 {
     /// <summary>
     /// Log source as the managed layer can express it: exactly the five sources the SDK accepts on
@@ -122,7 +122,10 @@ namespace Bugsee.Internal.Channel
             string? statusText,
             IReadOnlyDictionary<string, string>? headers,
             string? body,
-            long size)
+            long size,
+            string? shortError = null,
+            string? noBodyReason = null,
+            long timestampMillis = 0)
         {
             Id = id;
             Method = method;
@@ -133,6 +136,9 @@ namespace Bugsee.Internal.Channel
             Headers = headers;
             Body = body;
             Size = size;
+            ShortError = shortError;
+            NoBodyReason = noBodyReason;
+            TimestampMillis = timestampMillis;
         }
 
         public string Id { get; }
@@ -144,5 +150,14 @@ namespace Bugsee.Internal.Channel
         public IReadOnlyDictionary<string, string>? Headers { get; }
         public string? Body { get; }
         public long Size { get; }
+
+        /// <summary>Short error text of a failed exchange (the SDK's own field), or null.</summary>
+        public string? ShortError { get; }
+
+        /// <summary>Why the body is absent, as a NAME the adapter maps (see <c>CaptureConversions</c>), or null.</summary>
+        public string? NoBodyReason { get; }
+
+        /// <summary>SDK-clock milliseconds, or 0 for "let the SDK stamp it".</summary>
+        public long TimestampMillis { get; }
     }
 }

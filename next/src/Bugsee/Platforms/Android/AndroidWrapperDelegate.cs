@@ -1,10 +1,10 @@
 using System;
-using Bugsee.Internal.Adapters.Droid;
+using BugseePlugin.Internal.Adapters.Droid;
 using Com.Bugsee.Dotnet.Wrapper;
 using Com.Bugsee.Library.Contracts.Common;
 using Com.Bugsee.Library.Contracts.Reporting;
 
-namespace Bugsee.Platforms.Droid;
+namespace BugseePlugin.Platforms.Droid;
 
 /// <summary>
 /// THIN: the <c>WrapperDelegate</c> the Java adapter calls. It converts the Java arguments and forwards to

@@ -1,8 +1,8 @@
 using System;
 using System.Runtime.InteropServices;
-using Bugsee.Internal.Safety;
+using BugseePlugin.Internal.Safety;
 
-namespace Bugsee.Internal.Options;
+namespace BugseePlugin.Internal.Options;
 
 /// <summary>
 /// Bit values of the <c>capture.crash-signals</c> option (iOS <c>BugseeCrashSignals</c>, Android NDK
@@ -11,7 +11,7 @@ namespace Bugsee.Internal.Options;
 ///
 /// <see cref="Default"/> is the SDK's own "let the SDK choose" sentinel (valid only ALONE: iOS "this bit is only
 /// honoured on its own"), not a .NET choice. The .NET choice is <see cref="CrashSignalMask.DefaultForDotNet()"/>,
-/// a tested helper that the launch-options assembly in the facade phase will apply; nothing applies it yet.
+/// a tested helper that the facade launch-options translation (LaunchOptionsTranslator) applies when the embedder chose nothing.
 /// Not public API; the facade will hide it.
 /// </summary>
 [Flags]
@@ -33,8 +33,9 @@ internal enum CrashSignals
 internal static class CrashSignalMask
 {
     /// <summary>
-    /// The mask the .NET wrapper passes when the embedder does not choose one. PROPOSAL, pending SDK-team
-    /// confirmation. The .NET runtimes (CoreCLR, Mono, NativeAOT) turn hardware faults into managed exceptions
+    /// The mask the .NET wrapper passes when the embedder does not choose one. Decided from the native SDK sources
+    /// (docs/facade/crash-mask-decision.md: neither SDK chains first or detects a runtime-handled fault, so SEGV/BUS cannot be
+    /// reported safely under the SDK handler); NOT verified on a device. The .NET runtimes (CoreCLR, Mono, NativeAOT) turn hardware faults into managed exceptions
     /// with their own signal handlers: SIGSEGV is a <c>NullReferenceException</c>, SIGBUS is the same fault on some
     /// Apple and Android arm64 paths, and on x86/x64 SIGFPE is a <c>DivideByZeroException</c>. A crash reporter that
     /// treats those as native crashes reports every caught exception as a crash (Sentry documents exactly this for

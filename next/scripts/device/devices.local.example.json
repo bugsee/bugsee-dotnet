@@ -1,0 +1,4 @@
+{
+  "android": "<allowed-android-device>",
+  "ios": "<allowed-ios-device>"
+}

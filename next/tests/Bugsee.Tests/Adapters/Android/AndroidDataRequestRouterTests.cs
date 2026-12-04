@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
-using Bugsee.Internal.Adapters.Droid;
+using BugseePlugin.Internal.Adapters.Droid;
 using Xunit;
 
-namespace Bugsee.Tests.Adapters.Android;
+namespace BugseePlugin.Tests.Adapters.Android;
 
 public class AndroidDataRequestRouterTests
 {

@@ -1,10 +1,10 @@
 using System;
 using System.Collections.Generic;
-using Bugsee.Internal.Adapters.Ios;
-using Bugsee.iOS.Bindings;
+using BugseePlugin.Internal.Adapters.Ios;
+using BugseePlugin.Bindings.iOS;
 using Foundation;
 
-namespace Bugsee.Platforms.Ios
+namespace BugseePlugin.Platforms.Ios
 {
     /// <summary><see cref="IIosBridgeNative"/> over the glue's <c>BGSNetBridge</c> statics. Conversions only; the main-thread hops are inside the glue.</summary>
     internal sealed class BindingBridgeNative : IIosBridgeNative
@@ -58,7 +58,7 @@ namespace Bugsee.Platforms.Ios
                 array = new string[labels.Count];
                 for (var i = 0; i < array.Length; i++) array[i] = labels[i];
             }
-            BGSNetBridge.ShowReportDialog(summary, description, (BugseeSeverityLevel)(ulong)severity, array);
+            BGSNetBridge.ShowReportDialog(summary, description, (Bindings.iOS.BugseeSeverityLevel)(ulong)severity, array);
         }
 
         public void DeleteCollectedData(bool includingIntermediate, bool includingBundles, Action<bool>? completion)

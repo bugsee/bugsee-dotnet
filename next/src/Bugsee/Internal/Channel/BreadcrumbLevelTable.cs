@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Bugsee.Internal.Channel
+namespace BugseePlugin.Internal.Channel
 {
     /// <summary>
     /// Breadcrumb level mapping by NAME (workbook 5.3.5). The two SDKs number their levels in opposite

@@ -8,7 +8,7 @@
   <PropertyGroup>
     <TargetFramework>net8.0-android</TargetFramework>
     <SupportedOSPlatformVersion>$(BugseeAndroidMinSdkVersion).0</SupportedOSPlatformVersion>
-    <RootNamespace>Bugsee.Android.Bindings</RootNamespace>
+    <RootNamespace>BugseePlugin.Bindings.Android</RootNamespace>
     <AssemblyName>Bugsee.Android.Bindings</AssemblyName>
     <IsPackable>false</IsPackable>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>

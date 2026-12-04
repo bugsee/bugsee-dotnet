@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Text;
-using Bugsee.Internal.Channel;
+using BugseePlugin.Internal.Channel;
 
-namespace Bugsee.Internal.Adapters.Droid;
+namespace BugseePlugin.Internal.Adapters.Droid;
 
 /// <summary>
 /// Pure translation of the managed records into what the native factory takes, with every by-name mapping in one place.

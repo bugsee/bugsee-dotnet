@@ -45,7 +45,7 @@ using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 
-namespace Bugsee.Tests.Safety;
+namespace BugseePlugin.Tests.Safety;
 
 internal sealed record ScanFinding(string File, int Line, string Rule, string Snippet);
 

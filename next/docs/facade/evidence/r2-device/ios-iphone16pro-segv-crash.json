@@ -1,0 +1,11 @@
+{
+ "incident_id": "F6AE9454-2A66-453D-8915-41C9D82A8929",
+ "time": 1796302708000,
+ "process_name": "Bugsee.Sample.Ma",
+ "signal": {
+  "name": "SIGSEGV",
+  "addr": 8,
+  "code": "SEGV_MAPERR"
+ },
+ "source_sdk": "ios"
+}

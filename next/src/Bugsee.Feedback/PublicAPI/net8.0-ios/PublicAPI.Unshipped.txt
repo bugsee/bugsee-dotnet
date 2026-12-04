@@ -1,0 +1,4 @@
+#nullable enable
+BugseePlugin.BugseeFeedback
+static BugseePlugin.BugseeFeedback.MessageSent -> System.Action<string!>?
+static BugseePlugin.BugseeFeedback.Register() -> bool

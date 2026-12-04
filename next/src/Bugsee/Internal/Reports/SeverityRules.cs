@@ -1,7 +1,7 @@
 using System;
-using Bugsee.Internal.Safety;
+using BugseePlugin.Internal.Safety;
 
-namespace Bugsee.Internal.Reports;
+namespace BugseePlugin.Internal.Reports;
 
 /// <summary>
 /// Report severity value rules (workbook 8.4.1, 8.4.2, 8.5). Severity crosses as the native VALUE 1..5, never an

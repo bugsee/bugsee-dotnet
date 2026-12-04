@@ -2,7 +2,7 @@
   <PropertyGroup>
     <!-- Floor is net8.0 (decision 2026-11-30). No Xamarin, no netstandard. -->
     <TargetFrameworks>net8.0;net8.0-android;net8.0-ios</TargetFrameworks>
-    <RootNamespace>Bugsee</RootNamespace>
+    <RootNamespace>BugseePlugin</RootNamespace>
     <AssemblyName>Bugsee</AssemblyName>
     <PackageId>Bugsee</PackageId>
     <IsPackable>false</IsPackable>
@@ -33,5 +33,13 @@
   <!-- The one place internals are shared. The platform bindings expose their own surface; they do not need Bugsee internals. -->
   <ItemGroup>
     <InternalsVisibleTo Include="Bugsee.Tests" />
+  </ItemGroup>
+
+  <!-- Public API declaration (facade plan 4.1): an undeclared public member is RS0016, a removed one RS0017; warnings are errors.
+       One pair of files per target framework: edit PublicAPI/<tfm>/PublicAPI.Unshipped.txt (keep it sorted; the analyzer code fix adds lines). -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" Version="3.3.4" PrivateAssets="all" />
+    <AdditionalFiles Include="PublicAPI/$(TargetFramework)/PublicAPI.Shipped.txt" />
+    <AdditionalFiles Include="PublicAPI/$(TargetFramework)/PublicAPI.Unshipped.txt" />
   </ItemGroup>
 </Project>

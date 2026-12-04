@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    SHELL created by the foundation gate (G0) so that no later module edits the solution. The owner (P4) adds the logger provider and AddBugsee.
+    Same TFM matrix and conventions as src/Bugsee. Not packable until its owner decides the packaging.
+  -->
+  <PropertyGroup>
+    <TargetFrameworks>net8.0</TargetFrameworks>
+    <RootNamespace>BugseePlugin.Extensions.Logging</RootNamespace>
+    <AssemblyName>Bugsee.Extensions.Logging</AssemblyName>
+    <PackageId>Bugsee.Extensions.Logging</PackageId>
+    <IsPackable>false</IsPackable>
+    <!-- The API-surface tests load the built dll with MetadataLoadContext from its output folder and need its dependencies there. -->
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);1591</NoWarn>
+  </PropertyGroup>
+  <PropertyGroup Condition="$(TargetFramework.EndsWith('-android'))">
+    <SupportedOSPlatformVersion>$(BugseeAndroidMinSdkVersion).0</SupportedOSPlatformVersion>
+  </PropertyGroup>
+  <PropertyGroup Condition="$(TargetFramework.EndsWith('-ios'))">
+    <SupportedOSPlatformVersion>$(BugseeIosDeploymentTarget)</SupportedOSPlatformVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Bugsee\Bugsee.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Bugsee.Extensions.Logging.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="8.0.2" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="8.0.2" />
+  </ItemGroup>
+
+  <!-- Public API declaration (facade plan 4.1): an undeclared public member is RS0016, a removed one RS0017; warnings are errors.
+       One pair of files per target framework: edit PublicAPI/<tfm>/PublicAPI.Unshipped.txt (keep it sorted; the analyzer code fix adds lines). -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" Version="3.3.4" PrivateAssets="all" />
+    <AdditionalFiles Include="PublicAPI/$(TargetFramework)/PublicAPI.Shipped.txt" />
+    <AdditionalFiles Include="PublicAPI/$(TargetFramework)/PublicAPI.Unshipped.txt" />
+  </ItemGroup>
+</Project>

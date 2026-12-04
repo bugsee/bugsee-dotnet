@@ -3,7 +3,7 @@ using System.IO;
 using System.Linq;
 using Xunit;
 
-namespace Bugsee.Android.Bindings.Tests;
+namespace BugseePlugin.Bindings.Android.Tests;
 
 /// <summary>
 /// The managed status seeder maps BugseeStatus constant NAMES. They are pinned here against the real pinned SDK AAR and

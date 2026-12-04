@@ -1,11 +1,11 @@
 using System;
-using Bugsee.Internal.Adapters.Ios;
-using Bugsee.Internal.Channel;
-using Bugsee.iOS.Bindings;
+using BugseePlugin.Internal.Adapters.Ios;
+using BugseePlugin.Internal.Channel;
+using BugseePlugin.Bindings.iOS;
 using Foundation;
 using ObjCRuntime;
 
-namespace Bugsee.Platforms.Ios
+namespace BugseePlugin.Platforms.Ios
 {
     /// <summary>
     /// <see cref="IIosChannelNative"/> over the SDK's <c>BGSWrapperChannel</c>. Only conversions: names to the binding's
@@ -30,7 +30,7 @@ namespace Bugsee.Platforms.Ios
         public bool SupportsCurrentTimeMillis => _channel.RespondsToSelector(new Selector(CurrentTimeMillisSelector));
         public bool SupportsBreadcrumbFlag => _channel.RespondsToSelector(new Selector(BreadcrumbFlagSelector));
 
-        public void Log(string? tag, string message, Bugsee.Internal.Channel.LogLevel level, Bugsee.Internal.Channel.LogSource source, long timestampMillis)
+        public void Log(string? tag, string message, BugseePlugin.Internal.Channel.LogLevel level, BugseePlugin.Internal.Channel.LogSource source, long timestampMillis)
             => _channel.Log(tag, message, Map(level), Map(source), timestampMillis);
 
         public long CurrentTimeMillis() => _channel.CurrentTimeMillis();
@@ -57,7 +57,7 @@ namespace Bugsee.Platforms.Ios
         {
             var factory = BugseeNative.GetExchangeFactory();
             var data = b.Data == null ? null : NativeConversions.ToDictionary(b.Data);
-            BGSBreadcrumb crumb;
+            IBGSBreadcrumb crumb;
             if (b.UseSdkStamp)
             {
                 // No usable stamp: let the SDK stamp it (createBreadcrumb), then fill the fields.
@@ -65,7 +65,7 @@ namespace Bugsee.Platforms.Ios
                 crumb.Category = b.Category ?? string.Empty;
                 crumb.Level = b.Level;
                 // KVC, not a property named Message: the raw-message scanner bans that member name, and this is breadcrumb text.
-                crumb.SetValueForKey(new NSString(b.Text ?? string.Empty), new NSString("message"));
+                ((NSObject)crumb).SetValueForKey(new NSString(b.Text ?? string.Empty), new NSString("message"));
                 crumb.Type = b.Type ?? string.Empty;
                 if (data != null) crumb.Data = data;
             }
@@ -83,27 +83,27 @@ namespace Bugsee.Platforms.Ios
         }
 
         // By NAME, so a renamed or removed member is a compile error; the values are the binding's, checked against the headers.
-        private static BugseeLogLevel Map(Bugsee.Internal.Channel.LogLevel level)
+        private static Bindings.iOS.BugseeLogLevel Map(BugseePlugin.Internal.Channel.LogLevel level)
         {
             switch (level)
             {
-                case Bugsee.Internal.Channel.LogLevel.Error: return BugseeLogLevel.Error;
-                case Bugsee.Internal.Channel.LogLevel.Warning: return BugseeLogLevel.Warning;
-                case Bugsee.Internal.Channel.LogLevel.Info: return BugseeLogLevel.Info;
-                case Bugsee.Internal.Channel.LogLevel.Debug: return BugseeLogLevel.Debug;
-                case Bugsee.Internal.Channel.LogLevel.Verbose: return BugseeLogLevel.Verbose;
-                default: return BugseeLogLevel.Info;
+                case BugseePlugin.Internal.Channel.LogLevel.Error: return Bindings.iOS.BugseeLogLevel.Error;
+                case BugseePlugin.Internal.Channel.LogLevel.Warning: return Bindings.iOS.BugseeLogLevel.Warning;
+                case BugseePlugin.Internal.Channel.LogLevel.Info: return Bindings.iOS.BugseeLogLevel.Info;
+                case BugseePlugin.Internal.Channel.LogLevel.Debug: return Bindings.iOS.BugseeLogLevel.Debug;
+                case BugseePlugin.Internal.Channel.LogLevel.Verbose: return Bindings.iOS.BugseeLogLevel.Verbose;
+                default: return Bindings.iOS.BugseeLogLevel.Info;
             }
         }
 
-        private static BGSLogEventSource Map(Bugsee.Internal.Channel.LogSource source)
+        private static BGSLogEventSource Map(BugseePlugin.Internal.Channel.LogSource source)
         {
             switch (source)
             {
-                case Bugsee.Internal.Channel.LogSource.StdOut: return BGSLogEventSource.StdOut;
-                case Bugsee.Internal.Channel.LogSource.StdErr: return BGSLogEventSource.StdErr;
-                case Bugsee.Internal.Channel.LogSource.WebView: return BGSLogEventSource.WebView;
-                case Bugsee.Internal.Channel.LogSource.Unknown: return BGSLogEventSource.Unknown;
+                case BugseePlugin.Internal.Channel.LogSource.StdOut: return BGSLogEventSource.StdOut;
+                case BugseePlugin.Internal.Channel.LogSource.StdErr: return BGSLogEventSource.StdErr;
+                case BugseePlugin.Internal.Channel.LogSource.WebView: return BGSLogEventSource.WebView;
+                case BugseePlugin.Internal.Channel.LogSource.Unknown: return BGSLogEventSource.Unknown;
                 default: return BGSLogEventSource.Custom;
             }
         }

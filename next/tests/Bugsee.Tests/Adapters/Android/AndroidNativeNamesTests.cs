@@ -1,11 +1,11 @@
 using System;
 using System.Linq;
-using Bugsee.Internal.Adapters.Droid;
-using Bugsee.Internal.Channel;
-using Bugsee.Internal.Reports;
+using BugseePlugin.Internal.Adapters.Droid;
+using BugseePlugin.Internal.Channel;
+using BugseePlugin.Internal.Reports;
 using Xunit;
 
-namespace Bugsee.Tests.Adapters.Android;
+namespace BugseePlugin.Tests.Adapters.Android;
 
 /// <summary>Every name and constant the adapter relies on is checked against a fixture extracted from the pinned SDK source.</summary>
 public class AndroidNativeNamesTests

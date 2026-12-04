@@ -1,11 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using Bugsee.Internal.Adapters.Ios;
-using Bugsee.Internal.Reports;
+using BugseePlugin.Internal.Adapters.Ios;
+using BugseePlugin.Internal.Reports;
 using Xunit;
 
-namespace Bugsee.Tests.Adapters.Ios;
+namespace BugseePlugin.Tests.Adapters.Ios;
 
 public class IosReportAndDataTests
 {
@@ -135,7 +135,7 @@ public class IosReportAndDataTests
     {
         foreach (var path in new[] { ReportPath.Live, ReportPath.Recovered, ReportPath.EarlyCrashRecovery, ReportPath.DyingProcess })
         {
-            Assert.False(ReportHandlerPolicy.ShouldRoundTripToManaged(Bugsee.Internal.Safety.NativePlatform.Ios, path, true));
+            Assert.False(ReportHandlerPolicy.ShouldRoundTripToManaged(BugseePlugin.Internal.Safety.NativePlatform.Ios, path, true));
         }
     }
 

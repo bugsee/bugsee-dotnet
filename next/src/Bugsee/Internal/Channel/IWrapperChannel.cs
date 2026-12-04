@@ -1,6 +1,6 @@
 using System;
 
-namespace Bugsee.Internal.Channel
+namespace BugseePlugin.Internal.Channel
 {
     internal enum ChannelPlatform
     {

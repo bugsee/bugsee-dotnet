@@ -1,6 +1,6 @@
 using System.Text;
 
-namespace Bugsee.Internal.Safety;
+namespace BugseePlugin.Internal.Safety;
 
 /// <summary>
 /// Replaces lone UTF-16 surrogates with U+FFFD (workbook 1.5.3). iOS <c>NSJSONSerialization</c> rejects a whole

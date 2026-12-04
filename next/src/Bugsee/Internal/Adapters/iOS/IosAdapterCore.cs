@@ -1,12 +1,12 @@
 using System;
 using System.Collections.Generic;
-using Bugsee.Internal.Channel;
-using Bugsee.Internal.Identity;
-using Bugsee.Internal.Lifecycle;
-using Bugsee.Internal.Privacy;
-using Bugsee.Internal.Reports;
+using BugseePlugin.Internal.Channel;
+using BugseePlugin.Internal.Identity;
+using BugseePlugin.Internal.Lifecycle;
+using BugseePlugin.Internal.Privacy;
+using BugseePlugin.Internal.Reports;
 
-namespace Bugsee.Internal.Adapters.Ios
+namespace BugseePlugin.Internal.Adapters.Ios
 {
     /// <summary>
     /// The platform-neutral heart of the iOS adapter: wires the glue (through <see cref="IIosBridgeNative"/>) to the managed
@@ -120,6 +120,30 @@ namespace Bugsee.Internal.Adapters.Ios
                 Identity.Replace(next);
                 _bridge.RefineIdentity(next.Build, next.Context);
                 return next;
+            }
+        }
+
+        /// <summary>
+        /// The glue's delete (it hops to main inside). The completion runs once at most and never throws into the SDK thread; a native
+        /// throw is reported as <c>false</c> and nothing about it is kept.
+        /// </summary>
+        public void DeleteCollectedData(bool includingIntermediate, bool includingBundles, Action<bool>? completed)
+        {
+            var done = 0;
+            void Complete(bool ok)
+            {
+                if (System.Threading.Interlocked.Exchange(ref done, 1) != 0) return;
+                try { completed?.Invoke(ok); }
+                catch (Exception) { }
+            }
+
+            try
+            {
+                _bridge.DeleteCollectedData(includingIntermediate, includingBundles, Complete);
+            }
+            catch (Exception)
+            {
+                Complete(false);
             }
         }
 

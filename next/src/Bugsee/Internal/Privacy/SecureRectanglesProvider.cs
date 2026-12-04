@@ -1,6 +1,6 @@
 using System;
 
-namespace Bugsee.Internal.Privacy;
+namespace BugseePlugin.Internal.Privacy;
 
 /// <summary>
 /// What a platform wrapper calls from <c>getSecureRectangles(display)</c> (Android) / <c>secureRectanglesForDisplay:</c>

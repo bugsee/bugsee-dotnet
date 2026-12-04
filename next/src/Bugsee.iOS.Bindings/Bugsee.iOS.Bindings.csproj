@@ -9,7 +9,7 @@
     <TargetFramework>net8.0-ios</TargetFramework>
     <SupportedOSPlatformVersion>$(BugseeIosDeploymentTarget)</SupportedOSPlatformVersion>
     <AssemblyName>Bugsee.iOS.Bindings</AssemblyName>
-    <RootNamespace>Bugsee.iOS.Bindings</RootNamespace>
+    <RootNamespace>BugseePlugin.Bindings.iOS</RootNamespace>
     <IsBindingProject>true</IsBindingProject>
     <IsPackable>false</IsPackable>
     <!-- The Bugsee assembly (customer API) is the only consumer; every binding type is internal. -->

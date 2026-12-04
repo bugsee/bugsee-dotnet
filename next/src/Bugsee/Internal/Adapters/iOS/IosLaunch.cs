@@ -1,11 +1,11 @@
 using System;
 using System.Collections.Generic;
-using Bugsee.Internal.Channel;
-using Bugsee.Internal.Lifecycle;
-using Bugsee.Internal.Options;
-using Bugsee.Internal.Safety;
+using BugseePlugin.Internal.Channel;
+using BugseePlugin.Internal.Lifecycle;
+using BugseePlugin.Internal.Options;
+using BugseePlugin.Internal.Safety;
 
-namespace Bugsee.Internal.Adapters.Ios
+namespace BugseePlugin.Internal.Adapters.Ios
 {
     /// <summary>What the facade hands the iOS launch (options already in the shared key vocabulary).</summary>
     internal sealed class IosLaunchRequest
@@ -22,7 +22,7 @@ namespace Bugsee.Internal.Adapters.Ios
 
         /// <summary>
         /// Explicit crash signals, or null. This layer applies NO default: the facade passes
-        /// <see cref="CrashSignalMask.DefaultForDotNet()"/> (a proposal pending the SDK team) when the embedder chose nothing.
+        /// <see cref="CrashSignalMask.DefaultForDotNet()"/> (decided from the SDK sources, docs/facade/crash-mask-decision.md; not device verified) when the embedder chose nothing.
         /// </summary>
         public CrashSignals? CrashSignals { get; }
     }

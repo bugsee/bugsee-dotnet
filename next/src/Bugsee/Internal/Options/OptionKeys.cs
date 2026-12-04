@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace Bugsee.Internal.Options;
+namespace BugseePlugin.Internal.Options;
 
 /// <summary>
 /// Typed constants for the <c>com.bugsee.option.*</c> keys the new SDK wrapper needs (workbook 9.1), plus the two
@@ -63,11 +63,19 @@ internal static class OptionKeys
     public static readonly OptionKey CaptureVideoFrameRate = Shared("capture.video.frame-rate", OptionValueType.Enum);
     public static readonly OptionKey CaptureAvPlayer = IosOnly("capture.avplayer", OptionValueType.Boolean);
     public static readonly OptionKey CaptureDeviceNetworkNames = IosOnly("capture.device-network-names", OptionValueType.Boolean);
+    public static readonly OptionKey CaptureDiskSpace = IosOnly("capture.disk-space", OptionValueType.Boolean);
+    public static readonly OptionKey CaptureBluetoothStatus = IosOnly("capture.bluetooth-status", OptionValueType.Boolean);
+    public static readonly OptionKey CaptureLogsOsLog = IosOnly("capture.logs.oslog", OptionValueType.Boolean);
+
+    // ---- performance ----
+    public static readonly OptionKey PerformanceEnabled = Shared("performance.enabled", OptionValueType.Boolean);
+    /// <summary>0 to 1.</summary>
+    public static readonly OptionKey PerformanceSampleRate = Shared("performance.sample-rate", OptionValueType.Float);
 
     /// <summary>
     /// Crash signal mask (<see cref="CrashSignals"/>). On Android the key is registered by the NDK module only.
-    /// The default mask for .NET is UNDECIDED (open question for the SDK team): callers must supply it or leave the
-    /// key unset; this library never chooses one.
+    /// The .NET default mask is chosen by the launch translation (CrashSignalMask.DefaultForDotNet,
+    /// docs/facade/crash-mask-decision.md), not by this key table.
     /// </summary>
     public static readonly OptionKey CaptureCrashSignals = new(Prefix + "capture.crash-signals", OptionValueType.Int, OptionPlatforms.Both, AndroidModule.Ndk, false);
     public static readonly OptionKey CaptureCrashHandlerType = IosOnly("capture.crash-handler-type", OptionValueType.Enum);

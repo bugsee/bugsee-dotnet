@@ -1,12 +1,12 @@
 using System;
 using System.Collections.Generic;
-using Bugsee.Internal.Channel;
-using Bugsee.Internal.Lifecycle;
-using Bugsee.Internal.Privacy;
+using BugseePlugin.Internal.Channel;
+using BugseePlugin.Internal.Lifecycle;
+using BugseePlugin.Internal.Privacy;
 
 // The namespace segment is "Droid" on purpose: a namespace named Android under Bugsee.* would shadow the global
 // Android.* namespace for every platform file that lives beside it.
-namespace Bugsee.Internal.Adapters.Droid;
+namespace BugseePlugin.Internal.Adapters.Droid;
 
 /// <summary>A method as the probe sees it: the Java name and its parameter count.</summary>
 internal readonly record struct AndroidMethodSignature(string Name, int ParameterCount);

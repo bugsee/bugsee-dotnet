@@ -7,7 +7,7 @@ using System.Text.Json;
 using System.Xml.Linq;
 using Xunit;
 
-namespace Bugsee.Android.Bindings.Tests;
+namespace BugseePlugin.Bindings.Android.Tests;
 
 /// <summary>Workbook 1.1.4 (no local repository, no snapshot), 1.2.2 (NDK artefact declared), 1.1 (one pin).</summary>
 public class MavenPinTests

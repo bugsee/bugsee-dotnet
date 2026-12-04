@@ -1,10 +1,10 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using Bugsee.Internal.Identity;
+using BugseePlugin.Internal.Identity;
 using Xunit;
 
-namespace Bugsee.Tests.Identity;
+namespace BugseePlugin.Tests.Identity;
 
 public class WrapperIdentityTests
 {
@@ -24,8 +24,8 @@ public class WrapperIdentityTests
     {
         // iOS compares wrapper_info.type with isEqualToString:@"DOTNET" (case sensitive); lowercase would silently
         // lose the SDK's .NET crash handling. The two spellings are deliberately different constants.
-        Assert.Equal("DOTNET", Bugsee.Internal.Options.OptionKeys.WrapperInfoTypeDotNet);
-        Assert.NotEqual(WrapperIdentity.TypeString, Bugsee.Internal.Options.OptionKeys.WrapperInfoTypeDotNet);
+        Assert.Equal("DOTNET", BugseePlugin.Internal.Options.OptionKeys.WrapperInfoTypeDotNet);
+        Assert.NotEqual(WrapperIdentity.TypeString, BugseePlugin.Internal.Options.OptionKeys.WrapperInfoTypeDotNet);
     }
 
     [Theory]

@@ -5,7 +5,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
-namespace Bugsee.iOS.Bindings.Tests;
+namespace BugseePlugin.Bindings.iOS.Tests;
 
 internal sealed record ApiMember(string Selector, bool IsStatic, bool IsProperty, bool HasSetter);
 
@@ -35,6 +35,8 @@ internal static class ApiModel
                 var attrStart = LastIndexOfAny(text, m.Index, ';', '}', '{') + 1;
                 var attrs = text.Substring(attrStart, m.Index - attrStart);
                 var body = BraceBody(text, m.Index + m.Length);
+                // Forward declaration of a bgen-generated I<Protocol> (no attributes, empty body): not a bound type.
+                if (string.IsNullOrWhiteSpace(attrs) && string.IsNullOrWhiteSpace(body) && Regex.IsMatch(name, @"^I[A-Z]")) continue;
                 var objc = Regex.Match(attrs, "Name\\s*=\\s*\"(\\w+)\"");
                 result.Add(new ApiType(
                     name,
