@@ -182,12 +182,33 @@ class PhysicalGuard(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.locks = self.tmp.name
+        self.build_root = os.path.join(self.tmp.name, "sample")
+        br = mock.patch.object(g, "SAMPLE_BUILD_ROOT", self.build_root)
+        br.start()
+        self.addCleanup(br.stop)
 
     def lock(self, device_id, owner="dotnet-sdk"):
         d = os.path.join(self.locks, "".join(c if c.isalnum() or c in "._-" else "_" for c in device_id) + ".lock")
         os.makedirs(d, exist_ok=True)
         with open(os.path.join(d, "info"), "w") as f:
             f.write("owner=%s\npurpose=t\nsince=now\n" % owner)
+
+    def apk(self, name="com.bugsee.sample.maui-Signed.apk", package=None, where=None):
+        """A synthetic APK under the (patched) sample build output; its manifest names `package` (UTF-16LE, as in a compiled APK)."""
+        import zipfile
+        d = where or os.path.join(self.build_root, "bin", "Release", "net8.0-android")
+        os.makedirs(d, exist_ok=True)
+        path = os.path.join(d, name)
+        with zipfile.ZipFile(path, "w") as z:
+            z.writestr("AndroidManifest.xml", (package or g.SAMPLE_PACKAGE).encode("utf-16-le"))
+        return path
+
+    def app_bundle(self, bundle_id=None, name="Bugsee.Sample.Maui.app"):
+        d = os.path.join(self.build_root, "bin", "Release", "net8.0-ios", "ios-arm64", name)
+        os.makedirs(d, exist_ok=True)
+        with open(os.path.join(d, "Info.plist"), "w") as f:
+            f.write("<plist><key>CFBundleIdentifier</key><string>%s</string></plist>" % (bundle_id or g.SAMPLE_BUNDLE_ID))
+        return d
 
     def adb(self, *args):
         return g.check_physical_adb_args(list(args), lock_dir=self.locks)
@@ -242,7 +263,7 @@ class PhysicalGuard(unittest.TestCase):
 
     def test_the_sample_workflow_is_allowed(self):
         self.lock(self.SAM)
-        for c in (["shell", "getprop", "ro.product.model"], ["install", "-r", "-t", "a.apk"], ["uninstall", g.SAMPLE_PACKAGE],
+        for c in (["shell", "getprop", "ro.product.model"], ["install", "-r", "-t", self.apk()], ["uninstall", g.SAMPLE_PACKAGE],
                   ["shell", "pm", "clear", g.SAMPLE_PACKAGE], ["shell", "pm", "grant", g.SAMPLE_PACKAGE, "android.permission.POST_NOTIFICATIONS"],
                   ["shell", "am", "force-stop", g.SAMPLE_PACKAGE], ["shell", "am", "start", "-W", "-n", g.SAMPLE_PACKAGE + "/.MainActivity", "--es", "scenario", "smoke"],
                   ["shell", "pidof", g.SAMPLE_PACKAGE], ["shell", "cmd", "package", "resolve-activity", "--brief", g.SAMPLE_PACKAGE],
@@ -250,6 +271,170 @@ class PhysicalGuard(unittest.TestCase):
                   ["shell", "input", "keyevent", "KEYCODE_WAKEUP"], ["shell", "dumpsys", "window"]):
             with self.subTest(cmd=c):
                 self.adb("-s", self.SAM, *c)
+
+    # ---- review round 3: the device shell parses what adb joins, so every token must be inert and the values pinned ----
+    META = list(";&|`$()<>\n\r\t \"'\\*?~#{}[]!") + ["a;b", "a&&b", "a|b", "a`b`", "$(b)", "a\nb", "a b", ">x", "<x", "", "a\"b", "a'b"]
+
+    def test_shell_metacharacters_in_any_token_are_refused(self):
+        P = g.SAMPLE_PACKAGE
+        for bad in ("ro.x; pm uninstall com.other", "ro.product.model;reboot", "x&&reboot", "x|cat", "x`id`", "$(id)", "x\nreboot", "x>y", "x<y", "x y"):
+            for c in (["shell", "getprop", bad], ["shell", "pidof", bad], ["shell", "am", "force-stop", bad], ["shell", "pm", "clear", bad],
+                      ["shell", "am", "start", "-n", P + "/.A" + bad], ["shell", "cmd", "package", "resolve-activity", bad, P],
+                      ["shell", "pm", "grant", P, "android.permission." + bad], ["logcat", "-d", "-b", bad], ["logcat", "-d", "-v", bad],
+                      ["logcat", "-d", "-t", bad], ["logcat", "-d", "-T", bad], ["shell", "dumpsys", bad], ["exec-out", bad, "-p"], ["reverse", "tcp:1" + bad, "tcp:2"]):
+                with self.subTest(bad=bad, cmd=c):
+                    self.lock(self.SAM)
+                    self.adb_refused("-s", self.SAM, *c)
+
+    def test_the_reviewed_bypasses_are_refused(self):
+        self.lock(self.SAM)
+        P = g.SAMPLE_PACKAGE
+        for c in (["shell", "getprop", "ro.x; pm uninstall com.other"], ["shell", "am", "start", "-n", P + "/.A", ";", "reboot"],
+                  ["shell", "am", "start", "-n", P + "/.A ; reboot"], ["shell", "cmd", "package", "resolve-activity", "x;reboot;", P],
+                  ["logcat", "-d", "-b", "main;reboot"], ["install", "-r", "/tmp/other.apk"]):
+            with self.subTest(cmd=c):
+                self.adb_refused("-s", self.SAM, *c)
+
+    def test_no_shell_wrappers_or_chaining(self):
+        self.lock(self.SAM)
+        P = g.SAMPLE_PACKAGE
+        for c in (["shell", "sh", "-c", "reboot"], ["shell", "sh", "-c", "pidof " + P], ["shell", "su", "0", "id"], ["shell", "run-as", P, "id"],
+                  ["shell", "pidof", P, "&&", "reboot"], ["shell", "pidof", P, ";", "reboot"], ["shell", "pidof", P, "|", "cat"],
+                  ["shell", "getprop", "ro.product.model", ">", "/sdcard/x"], ["shell", "pm", "clear", P, "com.other"], ["shell", "am", "force-stop", P, "com.other"],
+                  ["shell", "pm", "uninstall", P], ["shell", "pm", "grant", P, "android.permission.CAMERA", "x"], ["shell", "settings", "put", "global", "a", "b"],
+                  ["shell", "reboot"], ["shell"], ["shell", "ps"], ["shell", "dumpsys", "package", "com.other"], ["shell", "dumpsys", "package"],
+                  ["shell", "dumpsys", "activity"], ["shell", "input", "text", "x"], ["shell", "input", "keyevent", "KEYCODE_POWER"]):
+            with self.subTest(cmd=c):
+                self.adb_refused("-s", self.SAM, *c)
+
+    def test_getprop_is_pinned_to_a_fixed_set_of_keys(self):
+        self.lock(self.SAM)
+        for k in ("ro.product.model", "ro.build.version.release", "ro.build.version.sdk"):
+            self.adb("-s", self.SAM, "shell", "getprop", k)
+        for k in ("persist.sys.x", "ro.serialno", "ro.boot.serialno", "ril.imei", "ro.product.model.x", "", "-h"):
+            with self.subTest(k=k):
+                self.adb_refused("-s", self.SAM, "shell", "getprop", k)
+
+    def test_am_start_is_the_sample_launcher_with_only_known_extras(self):
+        self.lock(self.SAM)
+        P = g.SAMPLE_PACKAGE
+        good = ["shell", "am", "start", "-W", "-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER", "-n", P + "/crc64abc.MainActivity",
+                "--es", "scenario", "smoke", "--es", "endpoint", "http://192.168.1.20:8231"]
+        self.adb("-s", self.SAM, *good)
+        for c in (good + ["--user", "0"], good + ["-d", "http://x"], good + ["--es", "token", "x"], good + ["--ez", "a", "true"], good + ["-S"],
+                  ["shell", "am", "start", "-n", "com.other/.A"], ["shell", "am", "start", "-n", P + "x/.A"], ["shell", "am", "start", "-n", P + "/.A", "-n", "com.other/.B"],
+                  ["shell", "am", "start", "-W"], ["shell", "am", "start", "com.other"], ["shell", "am", "start", "-a", "android.intent.action.VIEW", "-n", P + "/.A"],
+                  ["shell", "am", "start", "-n", P + "/.A", "--es", "scenario"], ["shell", "am", "broadcast", "-n", P + "/.A"], ["shell", "am", "instrument", P]):
+            with self.subTest(cmd=c):
+                self.adb_refused("-s", self.SAM, *c)
+
+    def test_pm_grant_takes_only_a_permission_name(self):
+        self.lock(self.SAM)
+        for perm in ("android.permission.POST_NOTIFICATIONS",):
+            self.adb("-s", self.SAM, "shell", "pm", "grant", g.SAMPLE_PACKAGE, perm)
+        for perm in ("--user", "com.other.perm", "android.permission", "x"):
+            with self.subTest(perm=perm):
+                self.adb_refused("-s", self.SAM, "shell", "pm", "grant", g.SAMPLE_PACKAGE, perm)
+        self.adb_refused("-s", self.SAM, "shell", "pm", "grant", "com.other", "android.permission.CAMERA")
+
+    def test_resolve_activity_and_dumpsys_package_are_sample_only(self):
+        self.lock(self.SAM)
+        P = g.SAMPLE_PACKAGE
+        self.adb("-s", self.SAM, "shell", "cmd", "package", "resolve-activity", "--brief", "-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER", P)
+        self.adb("-s", self.SAM, "shell", "dumpsys", "package", P)
+        for c in (["resolve-activity", "--user", "0", P], ["resolve-activity", "--brief", "com.other"], ["resolve-activity"], ["query-activities", P],
+                  ["resolve-activity", "-a", "android.intent.action.VIEW", P], ["resolve-activity", "--brief", "--brief", "--brief", P]):
+            with self.subTest(cmd=c):
+                self.adb_refused("-s", self.SAM, "shell", "cmd", "package", *c)
+
+    def test_logcat_values_are_pinned_and_it_stays_a_plain_dump(self):
+        self.lock(self.SAM)
+        for c in (["-d"], ["-d", "-v", "threadtime"], ["-d", "-v", "threadtime", "-t", "8000"], ["-d", "-b", "main"], ["-d", "-b", "crash", "-T", "100"]):
+            with self.subTest(cmd=c):
+                self.adb("-s", self.SAM, "logcat", *c)
+        for c in (["-d", "-b", "radio"], ["-d", "-b", "all"], ["-d", "-v", "x"], ["-d", "-t", "x"], ["-d", "-t", "-1"], ["-d", "-T", "1.5"], ["-d", "-t"], ["-d", "-v"],
+                  ["-d", "-f", "/sdcard/x"], ["-d", "-c"], ["-d", "-G", "1m"], ["-d", "*:S"], ["-d", "--", "x"], ["-d", "-s"], ["-d", "-b", "main,radio"], ["-v", "threadtime"], []):
+            with self.subTest(cmd=c):
+                self.adb_refused("-s", self.SAM, "logcat", *c)
+
+    def test_install_takes_only_the_sample_apk_under_the_build_output(self):
+        self.lock(self.SAM)
+        good = self.apk()
+        self.adb("-s", self.SAM, "install", "-r", "-t", good)
+        self.adb("-s", self.SAM, "install", good)
+        self.adb("-s", self.SAM, "install", "-r", "-t", "-g", self.apk(name="com.bugsee.sample.maui.apk"))
+        outside = self.apk(where=self.tmp.name)  # right name, wrong place
+        other_pkg = self.apk(name="com.other-Signed.apk")  # wrong name
+        wrong_manifest = self.apk(name="com.bugsee.sample.maui-Signed.apk", package="com.other.app", where=os.path.join(self.build_root, "bin", "x"))
+        link_dir = os.path.join(self.tmp.name, "elsewhere")
+        os.makedirs(link_dir)
+        real_other = self.apk(where=link_dir)
+        link = os.path.join(self.build_root, "bin", "link.apk")
+        os.symlink(real_other, link)
+        link_named = os.path.join(self.build_root, "bin", "Release", "net8.0-android", "com.bugsee.sample.maui-Link.apk")
+        os.symlink(real_other, link_named)
+        traversal = os.path.join(self.build_root, "bin", "..", "..", os.path.basename(self.tmp.name), "elsewhere", "com.bugsee.sample.maui-Signed.apk")
+        for c in (["install", "-r", "/tmp/other.apk"], ["install", "-r", outside], ["install", "-r", other_pkg], ["install", "-r", wrong_manifest], ["install", "-r", link],
+                  ["install", "-r", link_named], ["install", "-r", traversal], ["install"], ["install", "-r"], ["install", "-r", "-d", good], ["install", "-r", good, good],
+                  ["install", "-r", good + ";reboot"], ["install", "-r", os.path.join(self.build_root, "bin", "missing", "com.bugsee.sample.maui-Signed.apk")],
+                  ["install", "-r", "-t", "--user", "0", good], ["install-multiple", "-r", good], ["install", "--abi", "x", good], ["install", "-r", self.build_root]):
+            with self.subTest(cmd=c):
+                self.adb_refused("-s", self.SAM, *c)
+
+    def test_exec_out_and_reverse_stay_pinned(self):
+        self.lock(self.SAM)
+        for c in (["exec-out", "screencap", "-p", "x"], ["exec-out", "cat", "/sdcard/x"], ["exec-out", "sh", "-c", "reboot"], ["reverse", "tcp:8231", "tcp:8231;x"],
+                  ["reverse", "--remove-all"], ["reverse", "--remove", "tcp:8231", "tcp:1"], ["reverse", "tcp:8231", "localabstract:x"], ["reverse", "tcp:1", "tcp:2", "tcp:3"]):
+            with self.subTest(cmd=c):
+                self.adb_refused("-s", self.SAM, *c)
+
+    def test_devicectl_install_takes_only_the_sample_app_under_the_build_output(self):
+        self.lock(self.IPH)
+        good = self.app_bundle()
+        self.dc("device", "install", "app", "--device", self.IPH, good)
+        outside = os.path.join(self.tmp.name, "Bugsee.Sample.Maui.app")
+        os.makedirs(outside)
+        for c in (["device", "install", "app", "--device", self.IPH, "/a/Other.app"], ["device", "install", "app", "--device", self.IPH, outside],
+                  ["device", "install", "app", "--device", self.IPH, self.app_bundle(name="Other.app")],
+                  ["device", "install", "app", "--device", self.IPH, self.app_bundle(bundle_id="com.other.app", name="Bugsee.Sample.Maui.app").replace("net8.0-ios", "net8.0-ios") + "/../Other.app"],
+                  ["device", "install", "app", "--device", self.IPH, good, good], ["device", "install", "app", "--device", self.IPH, good + ";reboot"],
+                  ["device", "install", "app", "--device", self.IPH]):
+            with self.subTest(cmd=c):
+                self.dc_refused(*c)
+        wrong = os.path.join(self.build_root, "bin", "Release", "net8.0-ios", "other", "Bugsee.Sample.Maui.app")
+        os.makedirs(wrong)
+        with open(os.path.join(wrong, "Info.plist"), "w") as f:
+            f.write("<string>com.other.app</string>")
+        self.dc_refused("device", "install", "app", "--device", self.IPH, wrong)
+
+    def test_devicectl_values_are_inert_and_the_environment_json_is_pinned(self):
+        self.lock(self.IPH)
+        bid = g.SAMPLE_BUNDLE_ID
+        env = '{"BUGSEE_SCENARIO": "smoke", "BUGSEE_ENDPOINT": "http://192.168.1.20:8231", "BUGSEE_NONCE": "n-1"}'
+        self.dc("device", "process", "launch", "--device", self.IPH, "--terminate-existing", "--console", "--environment-variables", env, bid)
+        for bad_env in ('{"BUGSEE_SCENARIO": "smoke; reboot"}', '{"PATH": "x"}', '{"DYLD_INSERT_LIBRARIES": "/x"}', '{"BUGSEE_TOKEN": "x"}', "not json", "[]", '{"BUGSEE_SCENARIO": 1}',
+                        '{"BUGSEE_SCENARIO": "smoke"} ; reboot'):
+            with self.subTest(env=bad_env):
+                self.dc_refused("device", "process", "launch", "--device", self.IPH, "--terminate-existing", "--console", "--environment-variables", bad_env, bid)
+        for c in (["device", "info", "processes", "--device", self.IPH, "--json-output", "/tmp/x;reboot"], ["device", "info", "processes", "--device", self.IPH, "--timeout", "5;x"],
+                  ["device", "copy", "from", "--device", self.IPH, "--domain-type", "appDataContainer", "--domain-identifier", bid, "--source", "Library;x", "--destination", "/tmp/x"],
+                  ["device", "copy", "from", "--device", self.IPH, "--domain-type", "appDataContainer", "--domain-identifier", bid, "--source", "Library", "--destination", "/tmp/$(id)"],
+                  ["device", "copy", "from", "--device", self.IPH, "--domain-type", "appDataContainer", "--domain-identifier", bid, "--source", "Library", "--destination", "/tmp/x\nreboot"]):
+            with self.subTest(cmd=c):
+                self.dc_refused(*c)
+
+    def test_run_android_does_not_reach_outside_the_physical_allowlist(self):
+        """The runner must not issue 'adb shell ps' on the real device (it is not allowlisted and would abort the run mid-way)."""
+        import re as _re
+        src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "run_android.py")).read()
+        self.assertIsNone(_re.search(r'"shell",\s*"ps"\)\s*if\s+len\(pidof', src), "ps must be skipped on a physical device")
+
+    def test_every_physical_token_goes_through_one_strict_pattern(self):
+        self.assertTrue(g.SAFE_TOKEN.fullmatch("com.bugsee.sample.maui/.MainActivity"))
+        for t in self.META:
+            with self.subTest(t=t):
+                self.assertIsNone(g.SAFE_TOKEN.fullmatch(t))
+        self.assertIsNone(g.SAFE_TOKEN.fullmatch("abc\n"))  # '$' would let a trailing newline through; fullmatch must not
 
     def test_model_must_be_the_verified_one(self):
         g.require_allowed_android(self.SAM, lambda args: "SM-T725\n")
@@ -289,7 +474,7 @@ class PhysicalGuard(unittest.TestCase):
     def test_devicectl_workflow_and_limits(self):
         self.lock(self.IPH)
         bid = g.SAMPLE_BUNDLE_ID
-        self.dc("device", "install", "app", "--device", self.IPH, "/a/Sample.app")
+        self.dc("device", "install", "app", "--device", self.IPH, self.app_bundle())
         self.dc("device", "uninstall", "app", "--device", self.IPH, bid)
         self.dc("device", "process", "launch", "--device", self.IPH, "--terminate-existing", "--console", "--environment-variables", "{}", bid)
         self.dc("device", "info", "processes", "--device", self.IPH)
