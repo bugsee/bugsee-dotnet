@@ -206,6 +206,34 @@ public class StopDiscardTests
         Assert.Contains(s.Data.Calls, c => c.Contains("Clear", StringComparison.OrdinalIgnoreCase));
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    public async Task SetUserIdentifierWithNullOrEmptyIsAClearAndReachesNativeAfterStop(string? clear)
+    {
+        using var s = new Stack();
+        await s.LaunchAsync();
+        Bugsee.SetUserIdentifier("alice");
+        await s.StopAsync();
+        s.Data.Calls.Clear();
+        Bugsee.SetUserIdentifier(clear);
+        Assert.Contains(nameof(FakeData.SetUserIdentifier), s.Data.Calls);
+        Assert.Null(s.Data.UserIdentifier);
+    }
+
+    [Fact]
+    public async Task SetUserIdentifierWithAValueIsStillDiscardedAfterStop()
+    {
+        using var s = new Stack();
+        await s.LaunchAsync();
+        Bugsee.SetUserIdentifier("alice");
+        await s.StopAsync();
+        s.Data.Calls.Clear();
+        Bugsee.SetUserIdentifier("bob");
+        Assert.Empty(s.Data.Calls);
+        Assert.Equal("alice", s.Data.UserIdentifier);
+    }
+
     [Fact]
     public async Task ItemsProducedBeforeTheFirstLaunchAreStillKept()
     {
