@@ -87,7 +87,7 @@ neutral warning (`FacadeRuntime.NoteDropped`); spans are managed-only objects th
 
 ## Stop discards
 
-After a user-initiated `Stop` the recording members of this area are discarded in the facade, never sent and never queued for a later launch: `Event`, `Trace`, `Log`, `AddBreadcrumb`, `Notify`, `SetAttribute` (false), `SetUserIdentifier`, `StartTransaction`, `StartSpan` (inert span). `ClearAttribute`, `ClearAllAttributes`, `ClearUserIdentifier` and the reads are NOT discarded (a clear erases, it does not record). Items produced before the first launch are unaffected (still kept). Rules, window and thread-safety: `docs/facade/p2-lifecycle.md`, "Stop discards". "Works before launch" for `SetUserIdentifier` and attributes still holds before the first launch, not after a stop.
+After a user-initiated `Stop` the recording members of this area are discarded in the facade, never sent and never queued for a later launch: `Event`, `Trace`, `Log`, `AddBreadcrumb`, `Notify`, `SetAttribute` (false), `SetUserIdentifier` with a value, `StartTransaction`, `StartSpan` (inert span). `ClearAttribute`, `ClearAllAttributes`, `ClearUserIdentifier`, `SetUserIdentifier(null)` / `SetUserIdentifier("")` (the same clear) and the reads are NOT discarded (a clear erases, it does not record). Items produced before the first launch are unaffected (still kept). Rules, window and thread-safety: `docs/facade/p2-lifecycle.md`, "Stop discards". "Works before launch" for `SetUserIdentifier` and attributes still holds before the first launch, not after a stop.
 
 ## Native mapping and what phase (b) needs from P1
 

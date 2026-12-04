@@ -184,36 +184,134 @@ def check_lock(device_id, lock_dir=None):
         raise GuardError("refused: the devlock for %s is not held by %s" % (device_id, LOCK_OWNER))
 
 
+# `adb shell` joins its arguments into ONE string that the device shell parses, so a token with ; & | ` $ ( ) < > a newline, a quote, a space,
+# a glob or an escape would start or alter a second command that this guard never sees. On a real device EVERY token (shell or not) must therefore
+# match this one inert pattern; fullmatch, so a trailing newline cannot slip past a '$' anchor. Values are then pinned below.
+SAFE_TOKEN = re.compile(r"[A-Za-z0-9._:/=-]+")
+SAMPLE_BUILD_ROOT = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "samples", "Bugsee.Sample.Maui"))
+APK_NAME = re.compile(r"com\.bugsee\.sample\.maui(-Signed)?\.apk")
+GETPROP_KEYS = ("ro.product.model", "ro.build.version.release", "ro.build.version.sdk")
+LOGCAT_BUFFERS = ("main", "system", "crash", "events", "default")
+LOGCAT_FORMATS = ("threadtime", "brief", "time", "long", "process", "tag", "thread", "raw")
+LAUNCH_EXTRA_KEYS = ("scenario", "endpoint", "nonce", "signal", "crash-signals")
+MAIN_ACTION, LAUNCHER_CATEGORY = "android.intent.action.MAIN", "android.intent.category.LAUNCHER"
+COMPONENT_RE = re.compile(re.escape(SAMPLE_PACKAGE) + r"/[A-Za-z0-9_.]+")
+PERMISSION_RE = re.compile(r"android\.permission\.[A-Z_]+")
+DIGITS = re.compile(r"[0-9]{1,6}")
+
+
+def _require_inert(tokens):
+    for t in tokens:
+        if not isinstance(t, str) or SAFE_TOKEN.fullmatch(t) is None:
+            raise GuardError("refused: argument %r has characters a device shell could interpret" % (t,))
+
+
+def _am_start_ok(a):
+    """Exactly: start -W -a MAIN -c LAUNCHER -n <sample>/<activity> [--es <known key> <value>]*  (the order scenario_cmd.am_start_args builds); -W/-a/-c optional."""
+    i = 1
+    if a[i:i + 1] == ["-W"]:
+        i += 1
+    if a[i:i + 2] == ["-a", MAIN_ACTION]:
+        i += 2
+    if a[i:i + 2] == ["-c", LAUNCHER_CATEGORY]:
+        i += 2
+    if a[i:i + 1] != ["-n"] or len(a) < i + 2 or COMPONENT_RE.fullmatch(a[i + 1]) is None:
+        return False
+    i += 2
+    rest = a[i:]
+    return len(rest) % 3 == 0 and all(rest[j] == "--es" and rest[j + 1] in LAUNCH_EXTRA_KEYS for j in range(0, len(rest), 3))
+
+
+def _resolve_activity_ok(a):
+    if not a or a[-1] != SAMPLE_PACKAGE:
+        return False
+    rest, seen = a[:-1], set()
+    while rest:
+        if rest[0] == "--brief" and "b" not in seen:
+            seen.add("b")
+            rest = rest[1:]
+        elif rest[:2] == ["-a", MAIN_ACTION] and "a" not in seen:
+            seen.add("a")
+            rest = rest[2:]
+        elif rest[:2] == ["-c", LAUNCHER_CATEGORY] and "c" not in seen:
+            seen.add("c")
+            rest = rest[2:]
+        else:
+            return False
+    return True
+
+
 def _shell_allowed(rest):
     if not rest:
         raise GuardError("refused: adb shell needs an allowlisted command")
     cmd, a = rest[0], rest[1:]
     ok = False
     if cmd == "getprop":
-        ok = len(a) == 1
+        ok = len(a) == 1 and a[0] in GETPROP_KEYS
     elif cmd == "pidof":
         ok = a == [SAMPLE_PACKAGE]
     elif cmd == "am" and a[:1] == ["force-stop"]:
         ok = a[1:] == [SAMPLE_PACKAGE]
     elif cmd == "am" and a[:1] == ["start"]:
-        comp = [a[i + 1] for i in range(len(a) - 1) if a[i] == "-n"]
-        ok = len(comp) == 1 and comp[0].startswith(SAMPLE_PACKAGE + "/")
+        ok = _am_start_ok(a)
     elif cmd == "pm" and a[:1] == ["clear"]:
         ok = a[1:] == [SAMPLE_PACKAGE]
     elif cmd == "pm" and a[:1] == ["grant"]:
-        ok = len(a) == 3 and a[1] == SAMPLE_PACKAGE
+        ok = len(a) == 3 and a[1] == SAMPLE_PACKAGE and PERMISSION_RE.fullmatch(a[2]) is not None
     elif cmd == "cmd" and a[:2] == ["package", "resolve-activity"]:
-        ok = bool(a[2:]) and a[-1] == SAMPLE_PACKAGE
+        ok = _resolve_activity_ok(a[2:])
     elif cmd == "input":
         ok = a == ["keyevent", "KEYCODE_WAKEUP"]
     elif cmd == "dumpsys":
-        ok = len(a) == 1 and a[0] in ("window", "power")
+        ok = a in (["window"], ["power"], ["package", SAMPLE_PACKAGE])
     if not ok:
         raise GuardError("refused: adb shell %s is not in the allowlist (sample package only)" % " ".join(rest))
 
 
+def _check_sample_apk(path):
+    """Only the sample's own APK, built under the repo's sample build output (symlinks and '..' resolved first), whose manifest names the sample package."""
+    import zipfile
+    real = os.path.realpath(path)
+    root = os.path.join(os.path.realpath(SAMPLE_BUILD_ROOT), "bin") + os.sep
+    if path != real and os.path.islink(path):
+        raise GuardError("refused: adb install does not follow symlinks")
+    if not real.startswith(root) or APK_NAME.fullmatch(os.path.basename(real)) is None or not os.path.isfile(real):
+        raise GuardError("refused: adb install takes only the sample's own APK (%s) under its build output" % APK_NAME.pattern)
+    if os.path.realpath(os.path.abspath(path)) != real or os.path.normpath(path) != path:
+        raise GuardError("refused: adb install needs a normalised, symlink-free path")
+    try:
+        with zipfile.ZipFile(real) as z:
+            manifest = z.read("AndroidManifest.xml")
+    except (OSError, KeyError, zipfile.BadZipFile):
+        raise GuardError("refused: the APK has no readable AndroidManifest.xml")
+    if SAMPLE_PACKAGE.encode("utf-16-le") not in manifest and SAMPLE_PACKAGE.encode() not in manifest:
+        raise GuardError("refused: the APK does not declare package %s" % SAMPLE_PACKAGE)
+
+
+def _logcat_ok(rest):
+    """Only a plain dump: -d, optionally -v <format>, -b <one buffer>, -t/-T <count>, each at most once, nothing positional."""
+    seen, i = set(), 0
+    while i < len(rest):
+        t = rest[i]
+        if t == "-d" and "d" not in seen:
+            seen.add("d")
+            i += 1
+            continue
+        pinned = {"-v": LOGCAT_FORMATS, "-b": LOGCAT_BUFFERS}.get(t)
+        counted = t in ("-t", "-T")
+        if (pinned is None and not counted) or t in seen or i + 1 >= len(rest):
+            return False
+        value = rest[i + 1]
+        if (counted and DIGITS.fullmatch(value) is None) or (pinned is not None and value not in pinned):
+            return False
+        seen.add(t)
+        i += 2
+    return "d" in seen
+
+
 def check_physical_adb_args(args, lock_dir=None):
-    """Return args unchanged if they target the one allowed Samsung explicitly, hold the devlock, and stay inside the sample's own package."""
+    """Return args unchanged if they target the one allowed Samsung explicitly, hold the devlock, and stay inside the sample's own package.
+    Fail closed: every token must be inert (SAFE_TOKEN) and the values of each allowed command are pinned."""
     args = list(args)
     if len(args) < 2 or args[0] != "-s":
         raise GuardError("refused: adb needs '-s <allowed id>' as its first option (no implicit target)")
@@ -224,23 +322,26 @@ def check_physical_adb_args(args, lock_dir=None):
     if len(args) < 3 or args[2].startswith("-"):
         raise GuardError("refused: adb needs a subcommand right after the serial")
     sub, rest = args[2], args[3:]
+    _require_inert(args[2:])
     if sub == "shell":
         _shell_allowed(rest)
     elif sub == "install":
-        if not rest or not set(rest[:-1]) <= {"-r", "-t", "-g"}:
-            raise GuardError("refused: adb install takes only -r -t -g and a path")
+        flags, path = rest[:-1], rest[-1:]
+        if not path or not set(flags) <= {"-r", "-t", "-g"} or len(set(flags)) != len(flags):
+            raise GuardError("refused: adb install takes only -r -t -g and one path")
+        _check_sample_apk(path[0])
     elif sub == "uninstall":
         if rest != [SAMPLE_PACKAGE]:
             raise GuardError("refused: only %s may be uninstalled" % SAMPLE_PACKAGE)
     elif sub == "logcat":
-        if "-d" not in rest or any(t.startswith("-") and t not in ("-d", "-v", "-T", "-t", "-b") for t in rest):
-            raise GuardError("refused: logcat only as a read-only dump (-d; never -c)")
+        if not _logcat_ok(rest):
+            raise GuardError("refused: logcat only as a read-only dump (-d, optional -v/-b/-t/-T with pinned values; never -c)")
     elif sub == "exec-out":
         if rest != ["screencap", "-p"]:
             raise GuardError("refused: exec-out only for screencap -p")
     elif sub == "reverse":
-        port = re.compile(r"^tcp:\d{2,5}$")
-        good = (len(rest) == 2 and all(port.match(t) for t in rest)) or (len(rest) == 2 and rest[0] == "--remove" and port.match(rest[1])) or rest == ["--list"]
+        port = re.compile(r"tcp:\d{2,5}")
+        good = (len(rest) == 2 and all(port.fullmatch(t) for t in rest)) or (len(rest) == 2 and rest[0] == "--remove" and port.fullmatch(rest[1])) or rest == ["--list"]
         if not good:
             raise GuardError("refused: reverse only tcp:PORT tcp:PORT, --remove tcp:PORT or --list (never --remove-all)")
     else:
@@ -261,6 +362,30 @@ _DC_FLAGS_WITH_VALUE = {"--subdirectory", "--device", "--environment-variables",
 _DC_FLAGS = {"--terminate-existing", "--console", "--quiet", "--verbose", "--start-stopped"}
 
 
+def _check_launch_env(text):
+    """The only environment the sample is launched with: BUGSEE_<known key> -> inert string (never a token, never PATH/DYLD_*)."""
+    try:
+        env = json.loads(text)
+    except ValueError:
+        raise GuardError("refused: --environment-variables is not JSON")
+    allowed = {"BUGSEE_" + k.upper().replace("-", "_") for k in LAUNCH_EXTRA_KEYS}
+    if not isinstance(env, dict) or not set(env) <= allowed or not all(isinstance(v, str) and SAFE_TOKEN.fullmatch(v) for v in env.values()):
+        raise GuardError("refused: --environment-variables may only carry BUGSEE_{%s} with inert string values" % ",".join(sorted(allowed)))
+
+
+def _sample_app_ok(path):
+    """The sample's own .app under its build output (symlinks and '..' resolved), whose Info.plist names the sample bundle id."""
+    real = os.path.realpath(path)
+    root = os.path.join(os.path.realpath(SAMPLE_BUILD_ROOT), "bin") + os.sep
+    if os.path.normpath(path) != path or os.path.islink(path) or not real.startswith(root) or os.path.basename(real) != "Bugsee.Sample.Maui.app" or not os.path.isdir(real):
+        return False
+    try:
+        with open(os.path.join(real, "Info.plist"), "rb") as f:
+            return SAMPLE_BUNDLE_ID.encode() in f.read()
+    except OSError:
+        return False
+
+
 def check_devicectl_args(args, lock_dir=None):
     """Return args unchanged for `devicectl device ...` aimed at exactly the allowed iPhone, with the devlock held, inside the sample's bundle."""
     args = list(args)
@@ -273,6 +398,11 @@ def check_devicectl_args(args, lock_dir=None):
     check_lock(udid, lock_dir)
     verb = tuple(args[1:3])
     rest = args[3:]
+    for j, t in enumerate(args):  # every token inert; the one JSON value is parsed and pinned instead
+        if j > 0 and args[j - 1] == "--environment-variables":
+            _check_launch_env(t)
+        else:
+            _require_inert([t])
     positional, i = [], 0
     while i < len(rest):
         t = rest[i]
@@ -290,7 +420,7 @@ def check_devicectl_args(args, lock_dir=None):
     if verb[0] == "info" and verb[1] in ("details", "processes", "apps", "lockState"):
         ok = not positional
     elif verb == ("install", "app"):
-        ok = len(positional) == 1 and positional[0].endswith(".app")
+        ok = len(positional) == 1 and _sample_app_ok(positional[0])
     elif verb == ("uninstall", "app"):
         ok = positional == [SAMPLE_BUNDLE_ID]
     elif verb == ("process", "launch"):

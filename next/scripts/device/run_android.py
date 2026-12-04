@@ -111,7 +111,7 @@ def main(argv):
         meta["am_start"] = adb(a.serial, *am).strip()
         time.sleep(a.wait)
         pidof = adb(a.serial, "shell", "pidof", PACKAGE)
-        meta["pid"] = " ".join(scenario_cmd.app_pids(pidof, adb(a.serial, "shell", "ps") if len(pidof.split()) > 8 else "", PACKAGE))
+        meta["pid"] = " ".join(scenario_cmd.app_pids(pidof, adb(a.serial, "shell", "ps") if len(pidof.split()) > 8 and not PHYSICAL else "", PACKAGE))
         with open(os.path.join(a.run_dir, "logcat.txt"), "w") as f:
             f.write(adb(a.serial, "logcat", "-d", "-v", "threadtime", *(("-t", "8000") if PHYSICAL else ()), timeout=240))  # a real device's buffer is large: the last 8000 lines
         with open(os.path.join(a.run_dir, "screenshot.png"), "wb") as f:

@@ -425,9 +425,11 @@ class PhysicalGuard(unittest.TestCase):
 
     def test_run_android_does_not_reach_outside_the_physical_allowlist(self):
         """The runner must not issue 'adb shell ps' on the real device (it is not allowlisted and would abort the run mid-way)."""
-        import re as _re
         src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "run_android.py")).read()
-        self.assertIsNone(_re.search(r'"shell",\s*"ps"\)\s*if\s+len\(pidof', src), "ps must be skipped on a physical device")
+        lines = [l for l in src.splitlines() if '"shell", "ps"' in l]
+        self.assertTrue(lines)
+        for l in lines:
+            self.assertIn("not PHYSICAL", l, "ps must be skipped on a physical device")
 
     def test_every_physical_token_goes_through_one_strict_pattern(self):
         self.assertTrue(g.SAFE_TOKEN.fullmatch("com.bugsee.sample.maui/.MainActivity"))

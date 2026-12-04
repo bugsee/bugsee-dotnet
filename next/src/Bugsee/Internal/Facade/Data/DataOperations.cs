@@ -17,9 +17,10 @@ namespace BugseePlugin.Internal.Facade.Data
     {
         public static void SetUserIdentifier(FacadeRuntime rt, string? id)
         {
-            if (rt.Recording.Refuse()) return; // after a user stop nothing is kept for a later launch (ProductionGate)
-            var sanitized = SurrogateSanitizer.Sanitize(id);
-            rt.Data.SetUserIdentifier(UserIdentifierMapping.ToNative(sanitized));
+            var native = UserIdentifierMapping.ToNative(SurrogateSanitizer.Sanitize(id));
+            // After a user stop nothing is kept for a later launch (ProductionGate), but null/empty is a clear and a clear is never discarded.
+            if (native != null && rt.Recording.Refuse()) return;
+            rt.Data.SetUserIdentifier(native);
         }
 
         public static string? GetUserIdentifier(FacadeRuntime rt) =>
