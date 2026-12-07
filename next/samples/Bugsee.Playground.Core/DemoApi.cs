@@ -16,7 +16,7 @@ public sealed class DemoApi
     public const string DnsFailureHost = "no-such-host.invalid";
 
     /// <summary>The instance the Capture and Perf tabs share, so one toggle switches both.</summary>
-    public static DemoApi Shared => throw new NotImplementedException();
+    public static DemoApi Shared { get; } = new();
 
     public DemoApi(DemoApiMode mode = DemoApiMode.Offline) => Mode = mode;
 
