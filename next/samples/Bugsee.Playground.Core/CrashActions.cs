@@ -34,7 +34,7 @@ public static class CrashActions
             "The app dies from a non-UI thread; a Crash report with that thread's managed stack is sent at the next launch: " + Reopen + ".", destructive: true),
         CrashKind.Hang => new ActionDescriptor("errors.hang", "Hang the main thread (6 seconds)",
             "Thread.Sleep(6000) on the UI thread",
-            "With DetectHang on, a Hang report is sent after the thread resumes; Android may show an ANR dialog.", destructive: true),
+            "The UI freezes for 6 seconds. With DetectHang on, a Hang report is sent after the thread resumes; Android may show an ANR dialog.", destructive: true),
         _ => throw new ArgumentOutOfRangeException(nameof(kind)),
     };
 
