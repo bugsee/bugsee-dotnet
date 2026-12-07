@@ -19,5 +19,20 @@ public static class QrPayload
 {
     public const string NotAppTokenMessage = "Not a Bugsee app token";
 
-    public static QrParseResult Parse(string? raw) => throw new NotImplementedException();
+    private const string Prefix = "BGSAPT:";
+
+    public static QrParseResult Parse(string? raw)
+    {
+        // The prefix is case-sensitive; the uuid after it is validated (and lower-cased) by AppToken, with no inner whitespace.
+        var trimmed = raw?.Trim();
+        if (trimmed != null && trimmed.StartsWith(Prefix, StringComparison.Ordinal))
+        {
+            var candidate = trimmed.Substring(Prefix.Length);
+            if (AppToken.IsValid(candidate) && candidate == candidate.Trim())
+            {
+                return new QrParseResult { Ok = true, Token = AppToken.Normalize(candidate) };
+            }
+        }
+        return new QrParseResult { Ok = false, Error = QrError.NotAppToken, Message = NotAppTokenMessage };
+    }
 }
