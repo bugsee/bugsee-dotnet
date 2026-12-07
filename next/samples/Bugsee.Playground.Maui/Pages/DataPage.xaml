@@ -8,10 +8,18 @@
         <VerticalStackLayout Style="{StaticResource PageStack}">
             <ui:NotLaunchedBanner />
             <Label Style="{StaticResource PageTitle}" Text="Data" />
-            <!-- TODO(playground-tab): User, attributes, breadcrumbs, events and traces. Replace this section; keep one ResultLogView at the bottom. See docs/playground/building-pages.md. -->
-            <ui:Section Title="Coming soon" Description="This tab is a placeholder.">
-                <Label Text="No actions yet." />
-            </ui:Section>
+            <ui:Section x:Name="UserSection" Title="User" Description="The identifier shows on every later report; an empty or null id clears it." />
+            <ui:Section x:Name="AttributeSetSection" Title="Attributes: set (accepted values)"
+                        Description="Text up to 1024 characters, booleans, integers and finite floating point. SetAttribute returns true." />
+            <ui:Section x:Name="AttributeInvalidSection" Title="Attributes: set (invalid values)"
+                        Description="Refused with false and one debug warning; nothing is stored and nothing throws." />
+            <ui:Section x:Name="AttributeGetSection" Title="Attributes: get, get all, clear"
+                        Description="Set the int, long and double samples first. Typed reads convert numbers only when the conversion is exact." />
+            <ui:Section x:Name="BreadcrumbSection" Title="Breadcrumbs" Description="Every level, with category and data. They show in the report's Breadcrumbs tab." />
+            <ui:Section x:Name="EventSection" Title="Events" Description="With and without parameters; a payload that cannot be copied drops the whole event." />
+            <ui:Section x:Name="TraceSection" Title="Traces" Description="A named value series in the report." />
+            <ui:Section x:Name="StopSection" Title="After Stop"
+                        Description="Events, traces, logs, breadcrumbs, notifications, attributes and the user id are discarded by the facade after a Stop (docs/facade/p3-data.md); clears are not. Launch again to record." />
             <ui:ResultLogView x:Name="Result" />
         </VerticalStackLayout>
     </ScrollView>
