@@ -97,7 +97,7 @@ public partial class HomePage : ContentPage
     {
         try
         {
-            await Shell.Current.GoToAsync("shop");
+            await Shop.OpenAsync();
         }
         catch (Exception)
         {

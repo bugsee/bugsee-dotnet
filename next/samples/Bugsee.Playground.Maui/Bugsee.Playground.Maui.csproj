@@ -40,6 +40,10 @@
   <ItemGroup Condition="Exists('bugsee.config.json')">
     <EmbeddedResource Include="bugsee.config.json" LogicalName="bugsee.config.json" />
   </ItemGroup>
+  <!-- Placeholder product images of the demo shop (Pages/Shop). -->
+  <ItemGroup>
+    <MauiImage Include="Resources\Images\*.svg" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Bugsee\Bugsee.csproj" />
     <ProjectReference Include="..\..\src\Bugsee.Maui\Bugsee.Maui.csproj" />
