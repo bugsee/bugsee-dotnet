@@ -149,6 +149,8 @@ public partial class ReportsPage : ContentPage
             Bugsee.CaptureViewHierarchy();
             Bugsee.Upload("pg-view-hierarchy");
         }));
+        ViewSection.Add(Button("reports.view-hierarchy.provider").Does(() => Bugsee.SetViewHierarchyProvider(new DemoViewHierarchyProvider())));
+        ViewSection.Add(Button("reports.view-hierarchy.provider.off").Does(() => Bugsee.SetViewHierarchyProvider(null)));
     }
 
     private void BuildNotify()

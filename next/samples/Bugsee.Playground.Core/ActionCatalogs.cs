@@ -49,6 +49,12 @@ public static class ReportsActions
             "Bugsee.CaptureViewHierarchy(); Bugsee.Upload(\"pg-view-hierarchy\")",
             "A report pg-view-hierarchy with a View hierarchy tab showing the pages, layouts and controls of this screen (Bugsee.Maui adds the managed tree). Needs ViewHierarchyEnabled."),
 
+        D("reports.view-hierarchy.provider", "Install a demo view-hierarchy provider",
+            "Bugsee.SetViewHierarchyProvider(new DemoViewHierarchyProvider())",
+            "Logs ok. The next CaptureViewHierarchy report shows a tree from the demo provider (framework \"playground\": a window, a page, two views and a secure box) instead of the MAUI tree."),
+        D("reports.view-hierarchy.provider.off", "Remove the view-hierarchy provider", "Bugsee.SetViewHierarchyProvider(null)",
+            "Logs ok. Later captures carry only the native tree (no managed tree) until the app restarts, because Bugsee.Maui installs its provider at startup."),
+
         // Notify and e-mail
         D("reports.notify", "Notify (full)",
             "Bugsee.Notify(\"pg-notify\", \"body text\", BugseeSeverityLevel.High, new Dictionary<string, string> { [\"k\"] = \"v\" }, urgent: true)",

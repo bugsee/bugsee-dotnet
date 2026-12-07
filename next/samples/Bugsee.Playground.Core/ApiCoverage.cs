@@ -22,6 +22,20 @@ public sealed record ApiCoverageEntry(string Api, PlaygroundScreen Screen, strin
 
 public static class ApiCoverage
 {
+    /// <summary>Rows for controls that exercise API outside the net8.0 surface ApiCoverageTests reflects over (the Android and iOS overloads of
+    /// <c>BugseeSecureViews</c>, the <c>Bugsee.Maui</c> attached property) or that give a second view of an API already in <see cref="Entries"/>
+    /// (the same call from another tab). Not checked for staleness; ActionCoverageTests checks that a descriptor implements each id.</summary>
+    public static IReadOnlyList<ApiCoverageEntry> ExtraEntries { get; } = new ApiCoverageEntry[]
+    {
+        new("Bugsee.Notify", PlaygroundScreen.Errors, "errors.notify"),
+        new("Bugsee.CaptureViewHierarchy", PlaygroundScreen.Privacy, "privacy.hierarchy.capture"),
+        new("BugseeSecure.IsSecure", PlaygroundScreen.Privacy, "privacy.secure.attached"),
+        new("BugseeSecureViews.AddSecureView", PlaygroundScreen.Privacy, "privacy.secure.native-view"),
+        new("BugseeSecureViews.RemoveSecureView", PlaygroundScreen.Privacy, "privacy.secure.native-view.remove"),
+        new("BugseeSecureViews.AddSecureWebView", PlaygroundScreen.Privacy, "privacy.secure.webview"),
+        new("BugseeSecureViews.AddSecureActivity", PlaygroundScreen.Privacy, "privacy.secure.activity"),
+    };
+
     /// <summary>Checked against the public surface of the Bugsee assembly by ApiCoverageTests: a new public member without a row fails the build.
     /// The Bugsee.Maui, Bugsee.Feedback and Bugsee.Extensions.Logging packages are mapped in docs/playground/design.md.</summary>
     public static IReadOnlyList<ApiCoverageEntry> Entries { get; } = new ApiCoverageEntry[]

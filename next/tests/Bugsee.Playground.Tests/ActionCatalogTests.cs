@@ -8,9 +8,6 @@ public class ActionCatalogTests
     // Actions that belong to the Bugsee.Feedback package or are demos; they have no row in ApiCoverage (which maps the Bugsee assembly).
     private static readonly string[] ExtraBases = { "reports.feedback.register", "reports.feedback.message-sent", "data.stop-demo" };
 
-    // Coverage ids the Playground does not exercise yet (reported as unfinished).
-    private static readonly string[] KnownGaps = { "reports.view-hierarchy.provider" };
-
     private static IEnumerable<ApiCoverageEntry> Rows(PlaygroundScreen screen) => ApiCoverage.Entries.Where(e => e.Screen == screen);
 
     private static bool BelongsTo(string id, string baseId) => id == baseId || id.StartsWith(baseId + ".", StringComparison.Ordinal);
@@ -36,9 +33,9 @@ public class ActionCatalogTests
 
     [Theory]
     [MemberData(nameof(Catalogs))]
-    public void Every_coverage_id_of_the_screen_has_an_action_except_the_known_gaps(PlaygroundScreen screen, IReadOnlyList<ActionDescriptor> all)
+    public void Every_coverage_id_of_the_screen_has_an_action_(PlaygroundScreen screen, IReadOnlyList<ActionDescriptor> all)
     {
-        foreach (var id in Rows(screen).Select(e => e.ActionId).Distinct().Except(KnownGaps))
+        foreach (var id in Rows(screen).Select(e => e.ActionId).Distinct())
         {
             Assert.True(all.Any(a => BelongsTo(a.Id, id)), $"no action implements {id}");
         }

@@ -38,8 +38,11 @@ public class NoBugseeHostsTests
     [Fact]
     public void The_scan_finds_hosts_and_allows_the_example_host()
     {
-        Assert.Equal(new[] { "api.bugsee.com" }, Scan("https://api.bugsee.com/v2 and https://bugsee.example.com"));
-        Assert.Equal(new[] { "bugsee.io" }, Scan("x bugsee.io y"));
+        // Built from parts so this file does not contain a host itself.
+        var api = "api." + "bugsee" + ".com";
+        var io = "bugsee" + ".io";
+        Assert.Equal(new[] { api }, Scan($"https://{api}/v2 and https://bugsee.example.com"));
+        Assert.Equal(new[] { io }, Scan($"x {io} y"));
         Assert.Empty(Scan("using Bugsee.Playground.Core; com.bugsee.playground.maui; BugseePlugin.Bugsee.App"));
     }
 

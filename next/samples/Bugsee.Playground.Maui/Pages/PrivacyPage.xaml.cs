@@ -12,35 +12,23 @@ using Bugsee = BugseePlugin.Bugsee;
 
 public partial class PrivacyPage : ContentPage
 {
-    private static readonly ActionDescriptor BlackoutStart = new("privacy.blackout.start", "Start blackout", "Bugsee.StartBlackout()",
-        "Video frames from now on are black; lifecycle shows BlackoutStarted; IsBlackout is True.");
+    private static readonly ActionDescriptor BlackoutStart = PrivacyActions.Get("privacy.blackout.start");
 
-    private static readonly ActionDescriptor BlackoutEnd = new("privacy.blackout.end", "End blackout", "Bugsee.EndBlackout()",
-        "Video is visible again; lifecycle shows BlackoutEnded; IsBlackout is False.");
+    private static readonly ActionDescriptor BlackoutEnd = PrivacyActions.Get("privacy.blackout.end");
 
-    private static readonly ActionDescriptor BlackoutIs = new("privacy.blackout.is", "Query blackout", "Bugsee.IsBlackout",
-        "-> True between Start and End, otherwise False.");
+    private static readonly ActionDescriptor BlackoutIs = PrivacyActions.Get("privacy.blackout.is");
 
-    private static readonly ActionDescriptor SecureAttached = new("privacy.secure.attached", "Toggle IsSecure on the card entry",
-        "BugseeSecure.SetIsSecure(cardEntry, !BugseeSecure.GetIsSecure(cardEntry))",
-        "-> the new value. The card entry is masked in the video while True, visible while False; the plain entry is always visible.");
+    private static readonly ActionDescriptor SecureAttached = PrivacyActions.Get("privacy.secure.attached");
 
-    private static readonly ActionDescriptor HierarchyCapture = new("privacy.hierarchy.capture", "Capture view hierarchy",
-        "Bugsee.CaptureViewHierarchy()",
-        "A view-hierarchy capture is queued for the report. Secure entries appear as secure (no text); nothing is captured during a blackout. Compare in Reports.");
+    private static readonly ActionDescriptor HierarchyCapture = PrivacyActions.Get("privacy.hierarchy.capture");
 
-    private static readonly ActionDescriptor RectAdd = new("privacy.rect.add", "Add secure rect over the target",
-        "Bugsee.AddSecureRect(new BugseeSecureRect(x, y, w, h))  // the target's screen rectangle",
-        "A black rectangle at the target's place in the video; the target turns red here; the count below goes up.");
+    private static readonly ActionDescriptor RectAdd = PrivacyActions.Get("privacy.rect.add");
 
-    private static readonly ActionDescriptor RectRemove = new("privacy.rect.remove", "Remove that secure rect", "Bugsee.RemoveSecureRect(rect)",
-        "The region is visible again in the video; the target is no longer red.");
+    private static readonly ActionDescriptor RectRemove = PrivacyActions.Get("privacy.rect.remove");
 
-    private static readonly ActionDescriptor RectList = new("privacy.rect.list", "List secure rects", "Bugsee.GetAllSecureRects()",
-        "-> the registered rectangles, one line each; the count matches the adds.");
+    private static readonly ActionDescriptor RectList = PrivacyActions.Get("privacy.rect.list");
 
-    private static readonly ActionDescriptor RectClear = new("privacy.rect.remove-all", "Clear all secure rects", "Bugsee.RemoveAllSecureRects()",
-        "Count 0; the video is unmasked; the target is no longer red.");
+    private static readonly ActionDescriptor RectClear = PrivacyActions.Get("privacy.rect.remove-all");
 
     private readonly Border _target = new()
     {
@@ -141,29 +129,22 @@ public partial class PrivacyPage : ContentPage
 #if ANDROID
         NativeSection.Description = "Android overloads of BugseeSecureViews: a view, a WebView and a whole activity.";
         NativeSection.Add(web);
-        NativeSection.Add(new ActionButton(new ActionDescriptor("privacy.secure.native-view", "Secure the plain entry (native view)",
-            "BugseeSecureViews.AddSecureView(nativeEntryView)", "-> True. The plain entry is now black in the video."), log)
+        NativeSection.Add(new ActionButton(PrivacyActions.Get("privacy.secure.native-view"), log)
             .Returns(() => BugseeSecureViews.AddSecureView((Android.Views.View)plain.Handler!.PlatformView!)));
-        NativeSection.Add(new ActionButton(new ActionDescriptor("privacy.secure.native-view.remove", "Unsecure the plain entry",
-            "BugseeSecureViews.RemoveSecureView(nativeEntryView)", "-> True. The plain entry is visible in the video again."), log)
+        NativeSection.Add(new ActionButton(PrivacyActions.Get("privacy.secure.native-view.remove"), log)
             .Returns(() => BugseeSecureViews.RemoveSecureView((Android.Views.View)plain.Handler!.PlatformView!)));
-        NativeSection.Add(new ActionButton(new ActionDescriptor("privacy.secure.webview", "Secure the WebView",
-            "BugseeSecureViews.AddSecureWebView(nativeWebView)", "-> True. The WebView content is masked in the video."), log)
+        NativeSection.Add(new ActionButton(PrivacyActions.Get("privacy.secure.webview"), log)
             .Returns(() => BugseeSecureViews.AddSecureWebView((Android.Webkit.WebView)web.Handler!.PlatformView!)));
-        NativeSection.Add(new ActionButton(new ActionDescriptor("privacy.secure.activity", "Secure the whole activity",
-            "BugseeSecureViews.AddSecureActivity(typeof(MainActivity))", "-> True. The whole activity is masked in the video, in every tab."), log)
+        NativeSection.Add(new ActionButton(PrivacyActions.Get("privacy.secure.activity"), log)
             .Returns(() => BugseeSecureViews.AddSecureActivity(typeof(MainActivity))));
 #elif IOS
         NativeSection.Description = "iOS overloads of BugseeSecureViews: a UIView and a WKWebView.";
         NativeSection.Add(web);
-        NativeSection.Add(new ActionButton(new ActionDescriptor("privacy.secure.native-view", "Secure the plain entry (native view)",
-            "BugseeSecureViews.AddSecureView(nativeEntryView)", "-> True. The plain entry is now black in the video."), log)
+        NativeSection.Add(new ActionButton(PrivacyActions.Get("privacy.secure.native-view"), log)
             .Returns(() => BugseeSecureViews.AddSecureView((UIKit.UIView)plain.Handler!.PlatformView!)));
-        NativeSection.Add(new ActionButton(new ActionDescriptor("privacy.secure.native-view.remove", "Unsecure the plain entry",
-            "BugseeSecureViews.RemoveSecureView(nativeEntryView)", "-> True. The plain entry is visible in the video again."), log)
+        NativeSection.Add(new ActionButton(PrivacyActions.Get("privacy.secure.native-view.remove"), log)
             .Returns(() => BugseeSecureViews.RemoveSecureView((UIKit.UIView)plain.Handler!.PlatformView!)));
-        NativeSection.Add(new ActionButton(new ActionDescriptor("privacy.secure.webview", "Secure the WKWebView",
-            "BugseeSecureViews.AddSecureWebView(nativeWebView)", "-> True. The web content is masked in the video."), log)
+        NativeSection.Add(new ActionButton(PrivacyActions.Get("privacy.secure.webview"), log)
             .Returns(() => BugseeSecureViews.AddSecureWebView((WebKit.WKWebView)web.Handler!.PlatformView!)));
 #endif
     }
