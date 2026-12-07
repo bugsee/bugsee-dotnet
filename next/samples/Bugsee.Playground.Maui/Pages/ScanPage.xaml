@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:zx="clr-namespace:ZXing.Net.Maui.Controls;assembly=ZXing.Net.MAUI.Controls"
+             x:Class="BugseePlayground.ScanPage"
+             Title="Scan QR">
+    <Grid RowDefinitions="*,Auto">
+        <zx:CameraBarcodeReaderView x:Name="Reader" Grid.Row="0" IsDetecting="True" BarcodesDetected="OnBarcodesDetected" />
+        <VerticalStackLayout Grid.Row="1" Padding="16" Spacing="8">
+            <Label x:Name="Message" Text="Point the camera at the app token QR code from the Bugsee dashboard." />
+            <Button Text="Cancel" Clicked="OnCancel" />
+        </VerticalStackLayout>
+    </Grid>
+</ContentPage>

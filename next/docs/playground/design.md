@@ -1,7 +1,8 @@
 # Playground app: design (.NET)
 
 Status: proposed. Adapted from the React Native playground design (`examples/playground`, react-native commit 124f51e). Only the pure core library
-(`samples/Bugsee.Playground.Core`) and its tests (`tests/Bugsee.Playground.Tests`) exist yet; the MAUI app is the next step.
+(`samples/Bugsee.Playground.Core`) and its tests (`tests/Bugsee.Playground.Tests`) exist, plus the MAUI app foundation (shell, shared controls, Setup, QR scan, Home;
+see `building-pages.md`). The tab pages and the demo shop are still to be built.
 
 ## 1. Purpose
 
@@ -103,7 +104,7 @@ launched), so a user can see how calls behave before launch.
 
 ## 5. QR scanning
 
-`ZXing.Net.Maui.Controls` (pin an exact version at implementation time): `builder.UseBarcodeReader()` in `MauiProgram`, `CameraBarcodeReaderView` on `ScanPage`
+`ZXing.Net.Maui.Controls` **0.4.0** (the newest stable targeting net7/net8; later versions need net9+; see `building-pages.md`): `builder.UseBarcodeReader()` in `MauiProgram`, `CameraBarcodeReaderView` on `ScanPage`
 with `Options = new BarcodeReaderOptions { Formats = BarcodeFormats.TwoDimensional, AutoRotate = true, Multiple = false }`. The first detection is passed to
 `QrPayload.Parse`; success fills the field and pops the page, failure shows the fixed message and keeps scanning.
 

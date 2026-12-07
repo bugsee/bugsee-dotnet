@@ -1,0 +1,50 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The Bugsee Playground: a MAUI app (net8.0-android;net8.0-ios) with one tab per capability of the facade. See docs/playground/design.md.
+
+    It is NOT part of the default solution build (the solution lists it without a Build step): it needs the maui-android and maui-ios workloads, which the
+    default CI runner (android + ios workloads only) does not install. Build it explicitly:
+      source scripts/env.sh; dotnet build samples/Bugsee.Playground.Maui -f net8.0-android
+  -->
+  <PropertyGroup>
+    <TargetFrameworks>net8.0-android;net8.0-ios</TargetFrameworks>
+    <OutputType>Exe</OutputType>
+    <UseMaui>true</UseMaui>
+    <SingleProject>true</SingleProject>
+    <RootNamespace>BugseePlayground</RootNamespace>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <ApplicationTitle>Bugsee Playground</ApplicationTitle>
+    <ApplicationId>com.bugsee.playground.maui</ApplicationId>
+    <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+    <ApplicationVersion>1</ApplicationVersion>
+    <IsPackable>false</IsPackable>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <AndroidGenerateResourceDesigner>true</AndroidGenerateResourceDesigner>
+    <AndroidPackageFormat>apk</AndroidPackageFormat>
+    <EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>
+    <AndroidUseAapt2>true</AndroidUseAapt2>
+  </PropertyGroup>
+  <PropertyGroup Condition="$(TargetFramework.EndsWith('-android'))">
+    <SupportedOSPlatformVersion>$(BugseeAndroidMinSdkVersion).0</SupportedOSPlatformVersion>
+  </PropertyGroup>
+  <PropertyGroup Condition="$(TargetFramework.EndsWith('-ios'))">
+    <SupportedOSPlatformVersion>$(BugseeIosDeploymentTarget)</SupportedOSPlatformVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Maui.Controls" Version="8.0.100" />
+    <!-- QR scanning. 0.4.0 is the newest stable that targets net7/net8 (0.5.0 and later need net9+); see docs/playground/building-pages.md. -->
+    <PackageReference Include="ZXing.Net.Maui.Controls" Version="0.4.0" />
+  </ItemGroup>
+  <!-- Optional build-time config (gitignored): copy bugsee.config.example.json to bugsee.config.json and fill in tokens. It prefills Setup. -->
+  <ItemGroup Condition="Exists('bugsee.config.json')">
+    <EmbeddedResource Include="bugsee.config.json" LogicalName="bugsee.config.json" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Bugsee\Bugsee.csproj" />
+    <ProjectReference Include="..\..\src\Bugsee.Maui\Bugsee.Maui.csproj" />
+    <ProjectReference Include="..\..\src\Bugsee.Feedback\Bugsee.Feedback.csproj" />
+    <ProjectReference Include="..\..\src\Bugsee.Extensions.Logging\Bugsee.Extensions.Logging.csproj" />
+    <ProjectReference Include="..\Bugsee.Playground.Core\Bugsee.Playground.Core.csproj" />
+  </ItemGroup>
+</Project>

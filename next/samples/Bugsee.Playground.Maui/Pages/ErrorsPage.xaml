@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:ui="clr-namespace:BugseePlayground.Ui"
+             x:Class="BugseePlayground.ErrorsPage"
+             Title="Errors">
+    <ScrollView>
+        <VerticalStackLayout Style="{StaticResource PageStack}">
+            <ui:NotLaunchedBanner />
+            <Label Style="{StaticResource PageTitle}" Text="Errors" />
+            <!-- TODO(playground-tab): Handled and unhandled exceptions, assertions, exception handlers. Replace this section; keep one ResultLogView at the bottom. See docs/playground/building-pages.md. -->
+            <ui:Section Title="Coming soon" Description="This tab is a placeholder.">
+                <Label Text="No actions yet." />
+            </ui:Section>
+            <ui:ResultLogView x:Name="Result" />
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

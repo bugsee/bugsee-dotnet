@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Shell xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+       xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+       xmlns:pages="clr-namespace:BugseePlayground"
+       x:Class="BugseePlayground.AppShell"
+       Title="Bugsee Playground">
+    <!-- One tab per capability; each page is its own file in Pages/. A tab without an icon shows its title only. -->
+    <TabBar>
+        <ShellContent Title="Home" Route="home" ContentTemplate="{DataTemplate pages:HomePage}" />
+        <ShellContent Title="Capture" Route="capture" ContentTemplate="{DataTemplate pages:CapturePage}" />
+        <ShellContent Title="Privacy" Route="privacy" ContentTemplate="{DataTemplate pages:PrivacyPage}" />
+        <ShellContent Title="Errors" Route="errors" ContentTemplate="{DataTemplate pages:ErrorsPage}" />
+        <ShellContent Title="Reports" Route="reports" ContentTemplate="{DataTemplate pages:ReportsPage}" />
+        <ShellContent Title="Data" Route="data" ContentTemplate="{DataTemplate pages:DataPage}" />
+        <ShellContent Title="Perf" Route="perf" ContentTemplate="{DataTemplate pages:PerfPage}" />
+    </TabBar>
+</Shell>

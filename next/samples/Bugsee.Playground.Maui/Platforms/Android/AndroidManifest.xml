@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- cleartext: an endpoint on the development machine (http, loopback or 10.0.2.2) must work; EndpointValidator only lets loopback through. -->
+  <application android:allowBackup="false" android:supportsRtl="true" android:usesCleartextTraffic="true" android:extractNativeLibs="true"></application>
+  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+  <uses-permission android:name="android.permission.INTERNET" />
+  <!-- The camera is used only to scan the app token QR code; the app still installs on devices without one. -->
+  <uses-permission android:name="android.permission.CAMERA" />
+  <uses-feature android:name="android.hardware.camera" android:required="false" />
+</manifest>
