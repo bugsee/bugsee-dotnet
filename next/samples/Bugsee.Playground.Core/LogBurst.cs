@@ -5,7 +5,7 @@ public static class LogBurst
 {
     public const int DefaultCount = 500;
 
-    public static string Line(int index) => throw new NotImplementedException();
+    public static string Line(int index) => $"pg-burst-{index}";
 
-    public static IEnumerable<string> Lines(int count = DefaultCount) => throw new NotImplementedException();
+    public static IEnumerable<string> Lines(int count = DefaultCount) => Enumerable.Range(0, count).Select(Line);
 }
