@@ -8,10 +8,12 @@
         <VerticalStackLayout Style="{StaticResource PageStack}">
             <ui:NotLaunchedBanner />
             <Label Style="{StaticResource PageTitle}" Text="Errors" />
-            <!-- TODO(playground-tab): Handled and unhandled exceptions, assertions, exception handlers. Replace this section; keep one ResultLogView at the bottom. See docs/playground/building-pages.md. -->
-            <ui:Section Title="Coming soon" Description="This tab is a placeholder.">
-                <Label Text="No actions yet." />
-            </ui:Section>
+            <ui:Section x:Name="HandledSection" Title="Handled exceptions"
+                        Description="Reports without a crash. The API takes an exception and an optional domain; there are no labels, severity or includeVideo parameters on LogException in this facade." />
+            <ui:Section x:Name="HandlersSection" Title="Exception handlers"
+                        Description="Which unhandled-exception hooks report to Bugsee. The defaults are AppDomain and Platform." />
+            <ui:Section x:Name="CrashSection" Title="Crashes and hangs"
+                        Description="Run these on an emulator or simulator only. Every one asks for confirmation, then runs 300 ms after the tap. Crashes end the app: reopen it to send the report. Auto-launch on next start (Home) is needed to recover the report." />
             <ui:ResultLogView x:Name="Result" />
         </VerticalStackLayout>
     </ScrollView>
