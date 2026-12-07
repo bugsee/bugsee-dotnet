@@ -33,11 +33,65 @@ public sealed class PresetReportHandler : IBugseeReportHandler
 
     public ValueTask OnBeforeReportCreatedAsync(IBugseeReportProxy report, CancellationToken cancellationToken)
     {
-        throw new NotImplementedException();
+        _log($"handler before: report {report.Id} ({report.Type})");
+        return default;
     }
 
+    // "After" is called at least once per report, so the edits run once per report id.
     public ValueTask OnAfterReportCreatedAsync(IBugseeReportProxy report, CancellationToken cancellationToken)
     {
-        throw new NotImplementedException();
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return default;
+        }
+        bool first;
+        lock (_handled)
+        {
+            first = _handled.Add(report.Id);
+        }
+        if (!first)
+        {
+            _log($"handler after: report {report.Id} already handled, skipped");
+            return default;
+        }
+        _log($"handler after: report {report.Id} ({report.Type})");
+
+        if (_presets.HasFlag(ReportHandlerPreset.Strip))
+        {
+            report.ClearAttachments();
+            report.Labels = Array.Empty<string>();
+            _log("  strip: attachments and labels cleared (a handler cannot cancel a report: the SDK has no such call)");
+        }
+        if (_presets.HasFlag(ReportHandlerPreset.AddLabels))
+        {
+            report.Labels = report.Labels.Concat(Labels).Distinct(StringComparer.Ordinal).ToArray();
+            _log("  labels now: " + string.Join(", ", report.Labels));
+        }
+        if (_presets.HasFlag(ReportHandlerPreset.AttachText))
+        {
+            Attach(report, AttachmentSamples.Text());
+        }
+        if (_presets.HasFlag(ReportHandlerPreset.AttachImage))
+        {
+            Attach(report, AttachmentSamples.Image());
+        }
+        if (_presets.HasFlag(ReportHandlerPreset.AttachTooLarge))
+        {
+            Attach(report, AttachmentSamples.TooLarge());
+        }
+        if (_presets.HasFlag(ReportHandlerPreset.AttachBeyondCount))
+        {
+            foreach (var file in AttachmentSamples.Many(AttachmentLimits.MaxPerReport + 1))
+            {
+                Attach(report, file);
+            }
+        }
+        return default;
+    }
+
+    private void Attach(IBugseeReportProxy report, SampleAttachment file)
+    {
+        var ok = report.AddAttachment(file.Bytes, file.Name, file.MimeType);
+        _log($"  AddAttachment({file.Name}, {file.Bytes.Length} bytes) -> {(ok ? "accepted (true)" : "refused (false): over the limit of 5 files or 3 MiB each")}");
     }
 }
