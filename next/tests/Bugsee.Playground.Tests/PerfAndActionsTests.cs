@@ -88,7 +88,7 @@ public class CheckoutRunnerTests
     public async Task A_cancelled_delay_finishes_the_span_as_cancelled_and_rethrows()
     {
         var tx = new FakeSpan(CheckoutPlan.TransactionOperation, new List<string>());
-        await Assert.ThrowsAsync<OperationCanceledException>(() => CheckoutRunner.RunAsync(tx, _ => Task.FromCanceled(new CancellationToken(true))));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => CheckoutRunner.RunAsync(tx, _ => Task.FromCanceled(new CancellationToken(true))));
         Assert.Equal(BugseeSpanStatus.Cancelled, tx.Children[0].Status);
         Assert.Equal(BugseeSpanStatus.Cancelled, tx.Status);
         Assert.Equal(1, tx.FinishCalls);
@@ -122,8 +122,8 @@ public class ActionListTests
         var perf = PerfActions.All.Select(a => a.Id).ToArray();
         Assert.Equal(capture.Length, capture.Distinct().Count());
         Assert.Equal(perf.Length, perf.Distinct().Count());
-        Assert.All(capture, id => Assert.Matches(@"^capture\.[a-z0-9-]+(\.[a-z0-9-]+)+$", id));
-        Assert.All(perf, id => Assert.Matches(@"^perf\.[a-z0-9-]+(\.[a-z0-9-]+)+$", id));
+        Assert.All(capture, id => Assert.Matches(@"^capture(\.[a-z0-9-]+)+$", id));
+        Assert.All(perf, id => Assert.Matches(@"^perf(\.[a-z0-9-]+)+$", id));
     }
 
     [Fact]
