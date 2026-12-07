@@ -48,6 +48,9 @@ public partial class App : Application
         ShowTabs();
     }
 
+    // The default bar text is dark on the dark bar (the Shell title is white); give Setup the same white title.
+    private static NavigationPage SetupNavigation(SetupPage page) => new(page) { BarTextColor = Colors.White };
+
     /// <summary>Replaces the window content with the tab bar.</summary>
     public void ShowTabs() => MainPage = new AppShell();
 
@@ -61,7 +64,7 @@ public partial class App : Application
         if (MainPage is AppShell shell)
         {
             setup.Launched = async () => await shell.Navigation.PopModalAsync();
-            await shell.Navigation.PushModalAsync(new NavigationPage(setup));
+            await shell.Navigation.PushModalAsync(SetupNavigation(setup));
         }
         else
         {
@@ -70,7 +73,7 @@ public partial class App : Application
                 ShowTabs();
                 return Task.CompletedTask;
             };
-            MainPage = new NavigationPage(setup);
+            MainPage = SetupNavigation(setup);
         }
     }
 }

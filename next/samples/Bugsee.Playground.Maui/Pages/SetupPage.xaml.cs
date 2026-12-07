@@ -42,6 +42,10 @@ public partial class SetupPage : ContentPage
     {
         base.OnAppearing();
         ErrorBanner.Text = StartupError;
+        if (!string.IsNullOrEmpty(StartupError))
+        {
+            _ = ShowErrorAsync(StartupError);
+        }
         StorageBanner.Text = _session.StorageWarning;
         CancelButton.IsVisible = Application.Current?.MainPage is AppShell; // shown as a modal over the tabs: allow closing without launching
         Refresh();
@@ -241,6 +245,7 @@ public partial class SetupPage : ContentPage
             return;
         }
         LaunchButton.IsEnabled = false;
+        LaunchButton.Text = "Launching...";
         ErrorBanner.Text = null;
         try
         {
@@ -256,17 +261,25 @@ public partial class SetupPage : ContentPage
             }
             else
             {
-                ErrorBanner.Text = outcome.Message;
+                await ShowErrorAsync(outcome.Message);
             }
         }
         catch (Exception ex)
         {
-            ErrorBanner.Text = $"{ex.GetType().Name}: {ex.Message}";
+            await ShowErrorAsync($"{ex.GetType().Name}: {ex.Message}");
         }
         finally
         {
+            LaunchButton.Text = "Launch Bugsee";
             Refresh();
         }
+    }
+
+    private async Task ShowErrorAsync(string message)
+    {
+        ErrorBanner.Text = message;
+        try { await Scroller.ScrollToAsync(ErrorBanner, ScrollToPosition.MakeVisible, true); }
+        catch (Exception) { /* the banner is already set; scrolling is a nicety */ }
     }
 
     private async void OnCancel(object? sender, EventArgs e)

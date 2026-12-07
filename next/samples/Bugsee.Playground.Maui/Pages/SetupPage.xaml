@@ -4,12 +4,11 @@
              xmlns:ui="clr-namespace:BugseePlayground.Ui"
              x:Class="BugseePlayground.SetupPage"
              Title="Setup">
-    <ScrollView>
+    <ScrollView x:Name="Scroller">
         <VerticalStackLayout Style="{StaticResource PageStack}">
             <Label Style="{StaticResource PageTitle}" Text="Set up Bugsee" />
             <Label x:Name="Intro" />
 
-            <ui:Banner x:Name="ErrorBanner" Kind="Error" />
             <ui:Banner x:Name="StorageBanner" Kind="Warning" />
             <ui:Banner x:Name="MismatchBanner" Kind="Warning" />
 
@@ -59,6 +58,8 @@
                 <Button Text="Add option" AutomationId="setup.advanced.add" Clicked="OnAddAdvanced" />
             </ui:Section>
 
+            <!-- The launch error sits right above the button that caused it: at the top of this long page it was out of sight. -->
+            <ui:Banner x:Name="ErrorBanner" Kind="Error" />
             <Button x:Name="LaunchButton" Text="Launch Bugsee" AutomationId="setup.launch" FontAttributes="Bold" Clicked="OnLaunch" />
             <Button x:Name="CancelButton" Text="Close" IsVisible="False" Clicked="OnCancel" />
         </VerticalStackLayout>
