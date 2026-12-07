@@ -5,8 +5,8 @@ namespace Bugsee.Playground.Tests;
 
 public class SetupViewModelTests
 {
-    private const string A = "00000000-0000-4000-8000-0000000000A1";
-    private const string B = "00000000-0000-4000-8000-0000000000B2";
+    private const string A = "00000000-0000-4000-8000-0000000000a1";
+    private const string B = "00000000-0000-4000-8000-0000000000b2";
 
     private static SetupViewModel Vm(PlaygroundPlatform p = PlaygroundPlatform.Android, SavedConfig? saved = null, BuildTimeConfig? build = null) =>
         new(p, saved ?? new SavedConfig(), build);
@@ -149,11 +149,11 @@ public class SetupViewModelTests
     [Fact]
     public void The_mismatch_warning_needs_a_build_time_token_that_differs_from_the_typed_one()
     {
-        var build = BuildTimeConfig.Parse($"{{\"androidToken\":\"{B}\"}}");
+        var build = BuildTimeConfig.Parse("{\"androidToken\":\"22222222-0000-4000-8000-000000000002\"}");
         var vm = Vm(build: build);
         Assert.Null(vm.MismatchWarning);
         vm.Token = "11111111-0000-4000-8000-000000000001";
-        Assert.Contains("00000000", vm.MismatchWarning);
+        Assert.Contains("22222222", vm.MismatchWarning);
         Assert.Contains("11111111", vm.MismatchWarning);
         Assert.Null(Vm().MismatchWarning);
     }
