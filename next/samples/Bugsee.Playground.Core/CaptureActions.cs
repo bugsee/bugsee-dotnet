@@ -60,10 +60,10 @@ public static class CaptureActions
         "Lines logged from now on appear unredacted and Verbose lines are kept.");
     public static readonly ActionDescriptor KeyboardShow = new("capture.keyboard.visibility", "Keyboard visibility: shown",
         "Bugsee.SetKeyboardVisibility(true)",
-        "The video overlay treats the keyboard as visible.");
+        "Nothing changes: the call is obsolete and has no effect in Bugsee 7 (the SDK tracks the keyboard itself). It must not throw.");
     public static readonly ActionDescriptor KeyboardHide = new("capture.keyboard.hide", "Keyboard visibility: hidden",
         "Bugsee.SetKeyboardVisibility(false)",
-        "The video overlay treats the keyboard as hidden again.");
+        "Nothing changes: obsolete, no effect, no exception.");
 
     // Network
     public static readonly ActionDescriptor HttpHandler = new("capture.network.http-handler", "HttpClient via GetHttpMessageHandler",

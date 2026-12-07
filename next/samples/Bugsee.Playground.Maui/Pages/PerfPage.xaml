@@ -8,10 +8,10 @@
         <VerticalStackLayout Style="{StaticResource PageStack}">
             <ui:NotLaunchedBanner />
             <Label Style="{StaticResource PageTitle}" Text="Perf" />
-            <!-- TODO(playground-tab): Transactions and spans. Replace this section; keep one ResultLogView at the bottom. See docs/playground/building-pages.md. -->
-            <ui:Section Title="Coming soon" Description="This tab is a placeholder.">
-                <Label Text="No actions yet." />
-            </ui:Section>
+            <ui:Banner Kind="Info" Text="Spans need PerformanceEnabled in the launch options (Setup, advanced). Without it the calls return no-op spans." />
+            <ui:Section x:Name="ScenarioSection" Title="Scenarios" Description="Whole flows with child spans." />
+            <ui:Section x:Name="ManualSection" Title="Manual spans" Description="Start a transaction or span, edit it, inspect it, finish it. One current span at a time." />
+            <ui:Section x:Name="HttpSection" Title="Spans around network calls" Description="Uses the demo API selected on the Capture tab." />
             <ui:ResultLogView x:Name="Result" />
         </VerticalStackLayout>
     </ScrollView>
