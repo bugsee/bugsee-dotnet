@@ -21,11 +21,12 @@ public sealed class DemoApi
 
     public string Host => Mode == DemoApiMode.Offline ? OfflineHost : OnlineHost;
 
-    public Uri Url(string path) => throw new NotImplementedException();
+    public Uri Url(string path) => new($"https://{Host}/{path.TrimStart('/')}");
 
     /// <summary>A URL whose host never resolves.</summary>
-    public static Uri DnsFailureUrl => throw new NotImplementedException();
+    public static Uri DnsFailureUrl => new($"https://{DnsFailureHost}/");
 
     /// <summary>The handler to put under <c>Bugsee.GetHttpMessageHandler(inner)</c>: the mock when offline, the platform default when online.</summary>
-    public HttpMessageHandler CreateInnerHandler() => throw new NotImplementedException();
+    public HttpMessageHandler CreateInnerHandler() =>
+        Mode == DemoApiMode.Offline ? new DemoMockHandler() : new HttpClientHandler();
 }
