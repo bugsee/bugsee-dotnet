@@ -69,7 +69,7 @@ public static class ReportsActions
             "The report dialog uses the value. Some properties are Android only or iOS only (the note under the picker says which): a platform without the name ignores the set with one debug warning."),
         D("reports.appearance.feedback", "Set the selected Feedback property", "Bugsee.Appearance.Feedback.<property> = <colour>  // IBugseeFeedbackAppearance; the exact line is shown under the pickers",
             "The feedback UI uses the colour. Some properties are Android only or iOS only (the note under the picker says which): a platform without the name ignores the set with one debug warning."),
-        D("reports.appearance.colors", "Colour helper readout", "BugseeColor.FromArgb(0xFF336699).ToHtmlHex()", "Logs \"#336699\" (ToHex() would give \"#FF336699\")."),
+        D("reports.appearance.colors", "Colour helper readout", "BugseeColor.FromArgb(255, 0x33, 0x66, 0x99).ToHtmlHex()", "Logs \"#336699\" (ToHex() would give \"#FF336699\")."),
 
         // Feedback package
         D("reports.feedback.register", "Register the feedback add-on", "BugseeFeedback.Register()",
