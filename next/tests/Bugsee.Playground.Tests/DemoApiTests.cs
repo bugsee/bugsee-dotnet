@@ -27,6 +27,13 @@ public class DemoApiTests
     }
 
     [Fact]
+    public void The_shared_instance_is_stable_and_starts_offline()
+    {
+        Assert.Same(DemoApi.Shared, DemoApi.Shared);
+        Assert.Equal(DemoApiMode.Offline, DemoApi.Shared.Mode);
+    }
+
+    [Fact]
     public void Toggling_the_mode_switches_the_host()
     {
         var api = new DemoApi { Mode = DemoApiMode.Online };
