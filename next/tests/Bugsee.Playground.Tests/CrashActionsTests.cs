@@ -61,12 +61,12 @@ public class CrashActionsTests
     }
 
     [Fact]
-    public void Only_the_ndk_crash_is_android_only()
+    public void Every_trigger_runs_on_both_platforms()
     {
         foreach (var kind in CrashActions.All)
         {
             Assert.True(CrashActions.IsSupported(kind, PlaygroundPlatform.Android));
-            Assert.Equal(kind != CrashKind.AndroidNdk, CrashActions.IsSupported(kind, PlaygroundPlatform.Ios));
+            Assert.True(CrashActions.IsSupported(kind, PlaygroundPlatform.Ios));
         }
     }
 }
