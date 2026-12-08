@@ -32,7 +32,9 @@ static NSObject<BGSWrapperChannel> *gFakeChannel;
 @interface FakeChannel : NSObject <BGSWrapperChannel> @end
 @implementation FakeChannel @end
 
+static BOOL gCompletionAwaited = NO;
 @implementation Bugsee
++ (BOOL)reportHandlerCompletionAwaited { return gCompletionAwaited; }
 + (void)setWrapper:(id<BugseeWrapper>)wrapper {
     gSetWrapperCalls++;
     gWrapper = wrapper;
@@ -194,6 +196,18 @@ int main(void) {
         [W() onBeforeReportCreated:(id<BGSReportContract>)[NSNull null] isTerminating:NO completion:^{ done++; }];
         CHECK(done == 1, "throwing hook still completes once");
         d.throwInReport = NO;
+
+        // 4b. 7.2.0: live report handlers no longer run on main, so main-ness tells nothing; the glue exposes the SDK's own
+        // signal (+[Bugsee reportHandlerCompletionAwaited]) read on the calling thread, never a thread guess.
+        gCompletionAwaited = YES;
+        CHECK([BGSNetBridge reportHandlerCompletionAwaited], "awaited: the SDK says it waits for the completion");
+        __block BOOL offMain = YES;
+        dispatch_semaphore_t sigDone = dispatch_semaphore_create(0);
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{ offMain = [BGSNetBridge reportHandlerCompletionAwaited]; dispatch_semaphore_signal(sigDone); });
+        dispatch_semaphore_wait(sigDone, dispatch_time(DISPATCH_TIME_NOW, 5 * NSEC_PER_SEC));
+        CHECK(offMain, "awaited is answered off the main thread too (live handlers are not on main)");
+        gCompletionAwaited = NO;
+        CHECK(![BGSNetBridge reportHandlerCompletionAwaited], "not awaited: recovery path");
 
         // 5. secure rectangles: NSData only
         d.secureAnswer = [NSData dataWithBytes:"abcd" length:4];

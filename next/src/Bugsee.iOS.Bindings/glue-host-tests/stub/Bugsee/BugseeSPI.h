@@ -45,6 +45,8 @@ extern NSString *const BugseeOptionCaptureCrashSignals;
 @end
 
 @interface Bugsee : NSObject
+// 7.2.0 SPI: YES while the calling thread is inside a report-handler call whose completion the SDK waits for.
+@property(class, nonatomic, readonly) BOOL reportHandlerCompletionAwaited;
 + (BugseeTheme *)getAppearance;
 + (void)captureViewHierarchy;
 + (void)addSecureView:(id)view;
