@@ -4,6 +4,12 @@
     <BugseeBuildTaskAssembly Condition="'$(BugseeBuildTaskAssembly)' == ''">$(MSBuildThisFileDirectory)../tasks/net8.0/Bugsee.Build.dll</BugseeBuildTaskAssembly>
   </PropertyGroup>
 
+  <PropertyGroup>
+    <!-- Visual Studio builds with .NET Framework MSBuild, which cannot load the net8.0 task assembly (MSB4062). Only Core MSBuild (dotnet build) runs these targets. -->
+    <BugseeMSBuildIsCore Condition="'$(BugseeMSBuildIsCore)' == '' and '$(MSBuildRuntimeType)' == 'Core'">true</BugseeMSBuildIsCore>
+    <BugseeMSBuildIsCore Condition="'$(BugseeMSBuildIsCore)' == ''">false</BugseeMSBuildIsCore>
+  </PropertyGroup>
+
   <UsingTask TaskName="Bugsee.Build.Tasks.BugseeUploadSymbols" AssemblyFile="$(BugseeBuildTaskAssembly)" />
   <UsingTask TaskName="Bugsee.Build.Tasks.BugseeFindSymbols" AssemblyFile="$(BugseeBuildTaskAssembly)" />
   <UsingTask TaskName="Bugsee.Build.Tasks.BugseeEditProjectFile" AssemblyFile="$(BugseeBuildTaskAssembly)" />
@@ -18,7 +24,7 @@
   -->
   <Target Name="BugseeSymbols_Upload"
           AfterTargets="Build"
-          Condition="'$(BugseeUploadSymbols)' == 'true' and ('$(Configuration)' == 'Release' or '$(ArchiveOnBuild)' == 'true' or '$(BugseeSymbolUploadInDebug)' == 'true')">
+          Condition="'$(BugseeMSBuildIsCore)' == 'true' and '$(BugseeUploadSymbols)' == 'true' and ('$(Configuration)' == 'Release' or '$(ArchiveOnBuild)' == 'true' or '$(BugseeSymbolUploadInDebug)' == 'true')">
     <PropertyGroup>
       <_BugseeUploadLog>$(BugseeSymbolUploadLog)</_BugseeUploadLog>
       <_BugseeUploadLog Condition="'$(_BugseeUploadLog)' == ''">$(IntermediateOutputPath)bugsee-symbols-upload.log</_BugseeUploadLog>
@@ -44,8 +50,15 @@
                          TimeoutSeconds="$(BugseeSymbolUploadTimeoutSeconds)" />
   </Target>
 
+  <!-- Non-Core MSBuild (Visual Studio): say once why nothing was uploaded. -->
+  <Target Name="BugseeSymbols_SkipNotCore"
+          AfterTargets="Build"
+          Condition="'$(BugseeMSBuildIsCore)' != 'true' and '$(BugseeUploadSymbols)' == 'true' and ('$(Configuration)' == 'Release' or '$(ArchiveOnBuild)' == 'true' or '$(BugseeSymbolUploadInDebug)' == 'true')">
+    <Message Importance="high" Text="Bugsee symbol upload was skipped: this MSBuild is not .NET Core MSBuild (Visual Studio). Build with 'dotnet build' to upload symbols." />
+  </Target>
+
   <!-- Explicit, on-demand: dotnet build -t:BugseeSymbols_Find (prints what would be uploaded; no network). -->
-  <Target Name="BugseeSymbols_Find">
+  <Target Name="BugseeSymbols_Find" Condition="'$(BugseeMSBuildIsCore)' == 'true'">
     <ItemGroup>
       <_BugseeFindRoot Include="$(BugseeSymbolRoots)" Condition="'$(BugseeSymbolRoots)' != ''" />
       <_BugseeFindRoot Include="$(OutDir)" Condition="'$(BugseeSymbolRoots)' == ''" />
@@ -62,10 +75,10 @@
       dotnet msbuild -t:BugseeSymbols_RemoveBlock
     (RemoveBlock removes exactly the block AddBlock added, byte for byte. It does NOT turn uploads off: set BugseeUploadSymbols=false for that; see docs/build/README.md.)
   -->
-  <Target Name="BugseeSymbols_AddBlock">
+  <Target Name="BugseeSymbols_AddBlock" Condition="'$(BugseeMSBuildIsCore)' == 'true'">
     <BugseeEditProjectFile File="$(MSBuildProjectFullPath)" Kinds="$(BugseeEditKinds)" DryRun="$(BugseeEditDryRun)" />
   </Target>
-  <Target Name="BugseeSymbols_RemoveBlock">
+  <Target Name="BugseeSymbols_RemoveBlock" Condition="'$(BugseeMSBuildIsCore)' == 'true'">
     <BugseeEditProjectFile File="$(MSBuildProjectFullPath)" Remove="true" DryRun="$(BugseeEditDryRun)" />
   </Target>
 </Project>

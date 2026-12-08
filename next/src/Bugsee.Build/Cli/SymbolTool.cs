@@ -41,16 +41,13 @@ public static class SymbolTool
         IToolLog sink = new TextWriterLog(output, error);
         if (parsed.LogFile != null)
         {
-            try
-            {
-                file = new StreamWriter(new FileStream(parsed.LogFile, FileMode.Create, FileAccess.Write, FileShare.Read)) { AutoFlush = true };
-                sink = new TextWriterLog(file, file);
-            }
-            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            file = OpenLog(parsed.LogFile);
+            if (file == null)
             {
                 error.WriteLine("error: The log file could not be opened.");
                 return ToolExit.Usage;
             }
+            sink = new TextWriterLog(file, file);
         }
         using var fileScope = file;
         var log = new RedactingLog(sink, token);
@@ -69,6 +66,30 @@ public static class SymbolTool
             log.Error(SafeText.Describe("The command", e));
             return ToolExit.Refused;
         }
+    }
+
+    /// <summary>
+    /// Opens the log exclusively; when another run still holds it (two builds of one project), a sibling
+    /// <c>name.&lt;pid&gt;.log</c> is used instead so that upload is not dropped and the two runs' lines never interleave.
+    /// </summary>
+    private static StreamWriter? OpenLog(string path)
+    {
+        var dir = Path.GetDirectoryName(path) ?? "";
+        var stem = Path.GetFileNameWithoutExtension(path);
+        var ext = Path.GetExtension(path);
+        var pid = System.Diagnostics.Process.GetCurrentProcess().Id;
+        for (var attempt = 0; attempt < 5; attempt++)
+        {
+            var candidate = attempt == 0 ? path : Path.Combine(dir, stem + "." + pid + (attempt == 1 ? "" : "." + attempt) + ext);
+            try
+            {
+                return new StreamWriter(new FileStream(candidate, FileMode.Create, FileAccess.Write, FileShare.Read)) { AutoFlush = true };
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+            }
+        }
+        return null;
     }
 
     private static DiscoveryOptions Options(Cli.ToolArguments a) =>
