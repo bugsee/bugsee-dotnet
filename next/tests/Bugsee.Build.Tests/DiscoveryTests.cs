@@ -637,6 +637,39 @@ public class DiscoveryTests
     }
 
     [Fact]
+    public void A_dsym_whose_dwarf_file_cannot_be_read_is_unreadable_and_the_other_bundles_are_still_found()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return; // Unix permissions
+        }
+        using var t = new TempDir();
+        t.WriteFile("Good.dSYM/Contents/Resources/DWARF/Good", Builders.MachO(Builders.Uuid(1)));
+        var locked = t.WriteFile("Locked.dSYM/Contents/Resources/DWARF/Locked", Builders.MachO(Builders.Uuid(2)));
+        File.SetUnixFileMode(locked, UnixFileMode.None);
+        try
+        {
+            try
+            {
+                File.ReadAllBytes(locked);
+                return; // the runner bypasses mode bits (root): the file is readable, nothing to test
+            }
+            catch (UnauthorizedAccessException)
+            {
+            }
+
+            var r = SymbolDiscovery.Run(Opts(t, SymbolKind.AppleDsym));
+
+            Assert.Equal("Good.dSYM", Assert.Single(r.Included).Name);
+            Assert.Contains(r.Skipped, s => s.Name == "Locked.dSYM" && s.Reason == SkipReason.UnreadableFile);
+        }
+        finally
+        {
+            File.SetUnixFileMode(locked, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+        }
+    }
+
+    [Fact]
     public void A_dsym_whose_dwarf_directory_cannot_be_listed_is_unreadable_and_the_other_bundles_are_still_found()
     {
         if (OperatingSystem.IsWindows())
