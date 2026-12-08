@@ -49,7 +49,8 @@ public class WrapperBehaviourTests
                 $"package com.bugsee.dotnet.wrapper;\nfinal class WrapperVersion {{ static final String VERSION = \"{version}\"; private WrapperVersion() {{}} }}\n");
             sources.Add(generated);
             var list = Path.Combine(outDir, "sources.txt");
-            File.WriteAllLines(list, sources);
+            // javac splits @argfile entries on whitespace: quote each one (forward slashes, so backslashes are not escapes)
+            File.WriteAllLines(list, sources.Select(f => "\"" + f.Replace('\\', '/') + "\""));
 
             // The harness's own android.util.Log must win over android.jar's "Stub!" one: it is compiled into the output
             // directory, which comes first on the class path.
