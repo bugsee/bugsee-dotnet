@@ -533,8 +533,10 @@ public class SecureRegionRegistryTests
             return t.Wait(System.TimeSpan.FromSeconds(5));
         });
         registry = new SecureRegionRegistry(NativeUnit.PhysicalPixels, metrics);
-        registry.GetSnapshot(0);
+        var served = registry.GetSnapshot(0);
         Assert.True(metrics.OtherThreadFinished);
+        // every read raced a write, so no sample was coherent: fail closed
+        Assert.Equal(new[] { new IntRect(0, 0, int.MaxValue, int.MaxValue) }, served.Rectangles.ToArray());
     }
 
     private sealed class ReentrantMetrics : IDisplayMetrics

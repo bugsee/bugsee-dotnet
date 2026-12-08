@@ -27,7 +27,8 @@ namespace Bugsee.Internal.Privacy;
 /// 6.8.8 every served rectangle is clamped to the display, right/bottom included.
 /// If the display metrics cannot be read, ONE rectangle covering everything is served (fail closed, 6.6.3). The previous
 /// snapshot is never reused: no registry write does not mean the display did not rotate, resize or change density.
-/// IDisplayMetrics is called OUTSIDE the registry lock, so it may block or hop threads. Nothing is ever logged here.
+/// IDisplayMetrics is called OUTSIDE the registry lock, so it may block or hop threads; a sample during which the
+/// registry was written is retaken, then failed closed. Nothing is ever logged here.
 ///
 /// Not public API; the facade will hide it.
 /// </summary>
@@ -39,7 +40,8 @@ public sealed class SecureRegionRegistry
     private readonly Dictionary<string, Lane> _lanes = new(StringComparer.Ordinal);
     private readonly Dictionary<int, DisplayState> _displays = new();
     private long _generation;
-    private long _changes; // bumped by every state-changing call
+    private long _changes; // bumped by every state-changing call; a geometry sample is valid only if it did not move
+    private const int MaxSampleAttempts = 3;
 
     public SecureRegionRegistry(NativeUnit unit, IDisplayMetrics metrics)
     {
@@ -187,15 +189,7 @@ public sealed class SecureRegionRegistry
     }
 
     /// <summary>The current served set for a display; moves the version when it differs from the previous one.</summary>
-    public SecureSnapshot GetSnapshot(int display)
-    {
-        var seq = BeginRead(display);
-        var geometry = ReadGeometry(display); // outside the gate: the platform callback may block or hop threads
-        lock (_gate)
-        {
-            return RefreshLocked(display, seq, geometry);
-        }
-    }
+    public SecureSnapshot GetSnapshot(int display) => Sample(display);
 
     /// <summary>
     /// True when the adapter must cross the bridge for this display now: the first call for the display (even when
@@ -203,11 +197,9 @@ public sealed class SecureRegionRegistry
     /// </summary>
     public bool TryTakePublication(int display, out SecureSnapshot snapshot)
     {
-        var seq = BeginRead(display);
-        var geometry = ReadGeometry(display);
+        snapshot = Sample(display);
         lock (_gate)
         {
-            snapshot = RefreshLocked(display, seq, geometry);
             var state = _displays[display];
             if (state.Published && state.PublishedVersion == snapshot.Version)
             {
@@ -233,12 +225,38 @@ public sealed class SecureRegionRegistry
         return state;
     }
 
+    /// <summary>
+    /// Reads the geometry OUTSIDE the gate (the platform callback may block or hop threads) and refreshes under it. The
+    /// served set must come from one geometry sample and one registry state: a write during the read (an origin the
+    /// platform measured after a density or layout change, a rectangle, a lane) may belong to a newer geometry than the
+    /// sample, so the sample is retaken; if writes keep racing the read, the display is served fail closed.
+    /// </summary>
+    private SecureSnapshot Sample(int display)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            var (seq, changes) = BeginRead(display);
+            var geometry = ReadGeometry(display);
+            lock (_gate)
+            {
+                if (changes == _changes)
+                {
+                    return RefreshLocked(display, seq, geometry);
+                }
+                if (attempt >= MaxSampleAttempts)
+                {
+                    return RefreshLocked(display, seq, null);
+                }
+            }
+        }
+    }
+
     /// <summary>Stamps a geometry read, taken BEFORE the (unlocked) read so a slow read is recognisably older.</summary>
-    private long BeginRead(int display)
+    private (long Seq, long Changes) BeginRead(int display)
     {
         lock (_gate)
         {
-            return ++StateLocked(display).ReadSeq;
+            return (++StateLocked(display).ReadSeq, _changes);
         }
     }
 
