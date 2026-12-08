@@ -230,6 +230,26 @@ public class DiscoveryTests
     }
 
     [Fact]
+    public void A_link_target_whose_dot_dot_follows_a_directory_link_is_resolved_in_filesystem_order()
+    {
+        // root/mapping.txt -> "sub/../real.txt" with root/sub -> outside/deep. The kernel resolves sub first, so ".."
+        // lands in outside/, not in root/; a lexical clean-up before resolving would check root/real.txt instead.
+        using var t = new TempDir();
+        using var outside = new TempDir();
+        outside.WriteText("real.txt", Builders.Mapping("secretish"));
+        Directory.CreateDirectory(outside.Combine("deep"));
+        t.WriteText("root/real.txt", "decoy: the lexical reading of the target"); // exists, so a lexical check "passes"
+        Directory.CreateSymbolicLink(t.Combine("root", "sub"), outside.Combine("deep"));
+        File.CreateSymbolicLink(t.Combine("root", "mapping.txt"), "sub/../real.txt");
+        Assert.Equal(Builders.Mapping("secretish"), File.ReadAllText(t.Combine("root", "mapping.txt"))); // what an open really reads
+
+        var r = SymbolDiscovery.Run(new DiscoveryOptions(new[] { t.Combine("root") }, Array.Empty<string>(), new HashSet<SymbolKind> { SymbolKind.AndroidMapping }));
+
+        Assert.Empty(r.Included);
+        Assert.Equal(SkipReason.OutsideRoot, Assert.Single(r.Skipped).Reason);
+    }
+
+    [Fact]
     public void A_link_to_an_oversized_file_inside_the_root_is_measured_by_its_target_and_refused()
     {
         using var t = new TempDir();
