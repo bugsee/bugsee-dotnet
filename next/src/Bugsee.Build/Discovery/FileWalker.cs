@@ -41,31 +41,57 @@ internal static class FileWalker
     public static string? ResolveReal(string path)
     {
         var budget = 40;
-        return ResolveReal(Canonical(path), ref budget);
+        // The caller's own path is cleaned lexically (a ".." in a root never widens it: see the README); only what a
+        // link points to is walked in filesystem order below.
+        var full = Canonical(path);
+        var root = Path.GetPathRoot(full) ?? string.Empty;
+        var real = Follow(root, Components(full.Substring(root.Length)), ref budget);
+        return real == null ? null : Canonical(real);
     }
 
-    private static string? ResolveReal(string full, ref int budget)
+    private static string[] Components(string relative) =>
+        relative.Split(new[] { Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar }, StringSplitOptions.RemoveEmptyEntries);
+
+    /// <summary>
+    /// Applies <paramref name="parts"/> to <paramref name="current"/> one at a time, the way the filesystem does: a
+    /// link is replaced by its target before the next component, so a ".." that follows a directory link climbs out of
+    /// the link's TARGET, not out of the directory holding the link. <paramref name="current"/> is always a real path
+    /// (no link, no "." or ".."), so its parent is its real parent.
+    /// </summary>
+    private static string? Follow(string current, string[] parts, ref int budget)
     {
-        var rootPath = Path.GetPathRoot(full) ?? string.Empty;
-        var current = rootPath;
-        var rest = full.Substring(rootPath.Length).Split(new[] { Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar }, StringSplitOptions.RemoveEmptyEntries);
-        foreach (var part in rest)
+        foreach (var part in parts)
         {
-            current = Path.Combine(current, part);
+            if (part == ".")
+            {
+                continue;
+            }
+            if (part == "..")
+            {
+                current = Path.GetDirectoryName(current) ?? current;
+                continue;
+            }
+            var next = Path.Combine(current, part);
             try
             {
-                FileSystemInfo info = Directory.Exists(current) ? new DirectoryInfo(current) : new FileInfo(current);
-                if (info.LinkTarget == null)
+                FileSystemInfo info = Directory.Exists(next) ? new DirectoryInfo(next) : new FileInfo(next);
+                var target = info.LinkTarget;
+                if (target == null)
                 {
+                    current = next;
                     continue;
                 }
                 if (--budget < 0)
                 {
                     return null;
                 }
-                var target = info.LinkTarget;
-                var abs = Path.IsPathRooted(target) ? target : Path.Combine(Path.GetDirectoryName(current) ?? rootPath, target);
-                var resolved = ResolveReal(Canonical(abs), ref budget);
+                var start = current; // a relative target is relative to the directory holding the link
+                if (Path.IsPathRooted(target))
+                {
+                    start = Path.GetPathRoot(target) ?? string.Empty;
+                    target = target.Substring(start.Length);
+                }
+                var resolved = Follow(start, Components(target), ref budget);
                 if (resolved == null)
                 {
                     return null;
@@ -77,7 +103,7 @@ internal static class FileWalker
                 return null;
             }
         }
-        return Canonical(current);
+        return current;
     }
 
     /// <summary>Length of the file the path really is (the link target's, not the link's own).</summary>
