@@ -354,6 +354,18 @@ public class CliEntryPointTests
     }
 
     [Fact]
+    public void An_invalid_input_path_with_a_log_file_is_refused_not_thrown()
+    {
+        // The alias check resolves every input before the log is opened; an empty path must not escape as an exception.
+        using var t = new TempDir();
+        var log = t.Combine("run.log");
+
+        var (exit, _, _) = Run(new DictionaryEnvironment(), null, "edit", "--file", "", "--dry-run", "--log-file", log);
+
+        Assert.Equal(ToolExit.Refused, exit);
+    }
+
+    [Fact]
     public void An_inline_value_may_still_start_with_two_dashes()
     {
         var (args, problem) = Bugsee.Build.Cli.ToolArguments.Parse(new[] { "upload", "--root", "r", "--http-token-scheme=--odd", "--dry-run" });
