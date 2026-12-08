@@ -683,6 +683,15 @@ public class DiscoveryTests
         File.SetUnixFileMode(dwarf, UnixFileMode.None);
         try
         {
+            try
+            {
+                _ = Directory.GetFileSystemEntries(dwarf);
+                return; // the runner bypasses mode bits (root, CAP_DAC_OVERRIDE): the directory still lists, nothing to test
+            }
+            catch (UnauthorizedAccessException)
+            {
+            }
+
             var r = SymbolDiscovery.Run(Opts(t, SymbolKind.AppleDsym));
 
             Assert.Equal("Good.dSYM", Assert.Single(r.Included).Name);
