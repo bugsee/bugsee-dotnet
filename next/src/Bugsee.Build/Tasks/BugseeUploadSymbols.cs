@@ -144,6 +144,8 @@ public sealed class BugseeUploadSymbols : Microsoft.Build.Utilities.Task
         }
 
         var logFile = string.IsNullOrWhiteSpace(LogFile) ? System.IO.Path.Combine(System.IO.Path.GetTempPath(), "bugsee-symbols-upload.log") : System.IO.Path.GetFullPath(LogFile);
+        try { var logDir = System.IO.Path.GetDirectoryName(logFile); if (!string.IsNullOrEmpty(logDir)) System.IO.Directory.CreateDirectory(logDir); }
+        catch (Exception e) when (e is System.IO.IOException || e is UnauthorizedAccessException || e is NotSupportedException) { } // the child falls back to a temp-dir log
         var args = new List<string> { "upload", "--allow-empty", "--log-file", logFile, "--max-bytes", MaxFileBytes.ToString(System.Globalization.CultureInfo.InvariantCulture),
             "--timeout-seconds", Math.Max(1, TimeoutSeconds).ToString(System.Globalization.CultureInfo.InvariantCulture), "--cli", CliPath };
         foreach (var r in Roots) { args.Add("--root"); args.Add(System.IO.Path.GetFullPath(r.ItemSpec)); }

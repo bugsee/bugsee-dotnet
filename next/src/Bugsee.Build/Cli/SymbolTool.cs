@@ -74,10 +74,25 @@ public static class SymbolTool
     /// </summary>
     internal static StreamWriter? OpenLog(string path)
     {
+        // The directory is created first (a configured logs/bugsee/upload.log must not lose the upload); when the
+        // path still cannot be opened, the same name in the temp directory is tried rather than dropping the upload.
+        return OpenIn(path) ?? OpenIn(Path.Combine(Path.GetTempPath(), Path.GetFileName(path)));
+    }
+
+    private static StreamWriter? OpenIn(string path)
+    {
         var dir = Path.GetDirectoryName(path) ?? "";
         var stem = Path.GetFileNameWithoutExtension(path);
         var ext = Path.GetExtension(path);
         var pid = System.Diagnostics.Process.GetCurrentProcess().Id;
+        try
+        {
+            if (dir.Length > 0) Directory.CreateDirectory(dir);
+        }
+        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is NotSupportedException)
+        {
+            return null;
+        }
         for (var attempt = 0; attempt < 5; attempt++)
         {
             var candidate = attempt == 0 ? path : Path.Combine(dir, stem + "." + pid + (attempt == 1 ? "" : "." + attempt) + ext);
