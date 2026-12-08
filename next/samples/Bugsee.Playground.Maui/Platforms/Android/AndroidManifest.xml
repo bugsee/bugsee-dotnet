@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-  <!-- cleartext: an endpoint on the development machine (http, loopback or 10.0.2.2) must work; EndpointValidator only lets loopback through. -->
-  <application android:allowBackup="false" android:supportsRtl="true" android:usesCleartextTraffic="true" android:extractNativeLibs="true"></application>
+  <!-- cleartext: only for an endpoint on the development machine (localhost, 127.0.0.1, 10.0.2.2), scoped in
+       Resources/xml/network_security_config.xml; app-wide cleartext would let a non-loopback http endpoint through. -->
+  <application android:allowBackup="false" android:supportsRtl="true" android:networkSecurityConfig="@xml/network_security_config" android:extractNativeLibs="true"></application>
   <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
   <uses-permission android:name="android.permission.INTERNET" />
   <!-- QR scanning uses the Google code scanner (Play services), which has its own camera UI: no camera permission here. -->
