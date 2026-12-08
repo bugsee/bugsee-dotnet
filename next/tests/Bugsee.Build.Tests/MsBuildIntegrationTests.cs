@@ -82,6 +82,30 @@ public class MsBuildIntegrationTests : IDisposable
     }
 
     [Fact]
+    public void A_non_core_msbuild_skips_the_upload_with_one_message_instead_of_loading_the_net8_task()
+    {
+        // MSBuildRuntimeType is reserved, so the guard reads BugseeMSBuildIsCore (defaulting from it); false simulates VS's full MSBuild.
+        var env = new Dictionary<string, string?> { ["BUGSEE_APP_TOKEN"] = Fake.Token, ["BUGSEE_ENDPOINT"] = Fake.Endpoint };
+        var (exit, output) = Dotnet(Fixture(), env, "-p:Configuration=Release", "-p:BugseeMSBuildIsCore=false", "-p:BugseeBuildTaskAssembly=" + Path.Combine(_work.Path, "missing.dll"));
+        Assert.True(exit == 0, output);
+        Assert.Equal(1, Count(output, "Bugsee symbol upload was skipped: this MSBuild is not .NET Core MSBuild"));
+        Assert.DoesNotContain("MSB4062", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_on_demand_targets_are_also_guarded_to_core_msbuild()
+    {
+        var xml = File.ReadAllText(Path.Combine(_buildDir, "Bugsee.Symbols.targets"));
+        foreach (var name in new[] { "BugseeSymbols_Upload", "BugseeSymbols_Find", "BugseeSymbols_AddBlock", "BugseeSymbols_RemoveBlock" })
+        {
+            var i = xml.IndexOf("<Target Name=\"" + name + "\"", StringComparison.Ordinal);
+            Assert.True(i >= 0, name);
+            var tag = xml.Substring(i, xml.IndexOf('>', i) - i);
+            Assert.Contains("$(BugseeMSBuildIsCore)", tag, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
     public void A_debug_build_does_not_upload_unless_opted_in()
     {
         var project = Fixture();

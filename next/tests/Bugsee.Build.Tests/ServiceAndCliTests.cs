@@ -327,6 +327,24 @@ public class CliEntryPointTests
     }
 
     [Fact]
+    public void A_log_file_held_by_a_running_upload_does_not_drop_the_second_upload()
+    {
+        using var t = new TempDir();
+        t.WriteText("mapping.txt", Builders.Mapping("lf2"));
+        var log = t.Combine("run.log");
+        var env = new DictionaryEnvironment().Set("BUGSEE_APP_TOKEN", Fake.Token).Set("BUGSEE_ENDPOINT", Fake.Endpoint).Set("BUGSEE_TOOL_DEAD_ENDPOINT_ONLY", "1");
+        using (new FileStream(log, FileMode.Create, FileAccess.Write, FileShare.Read)) // the first, still running, upload
+        {
+            var (exit, o, e) = Run(env, null, "upload", "--root", t.Path, "--dry-run", "--kind", "mapping", "--type", "mapping=tp", "--log-file", log);
+            Assert.Equal(ToolExit.Ok, exit);
+            Assert.Equal(string.Empty, o + e);
+        }
+        var siblings = Directory.GetFiles(t.Path, "run.*.log");
+        Assert.Single(siblings);
+        Assert.Contains("Dry run", File.ReadAllText(siblings[0]), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Usage_errors_exit_1()
     {
         Assert.Equal(ToolExit.Usage, Run(new DictionaryEnvironment(), null).Exit);
