@@ -52,6 +52,13 @@ public class AttributeReadBackTests
     }
 
     [Fact]
+    public void AnIntegralDecimalIsComparedExactlyNotThroughDouble()
+    {
+        Assert.True(AttributeReadBack.Verify("k", 9007199254740993m, () => 9007199254740993L).Verified);
+        Assert.False(AttributeReadBack.Verify("k", 9007199254740993m, () => 9007199254740992L).Verified);
+    }
+
+    [Fact]
     public void AndroidFloatWideningIsAcceptedOnlyWhenAskedFor()
     {
         var widened = (double)(float)0.1; // 0.10000000149011612
