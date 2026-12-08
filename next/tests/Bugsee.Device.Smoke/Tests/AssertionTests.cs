@@ -27,7 +27,7 @@ public class SmokeAssertionTests
         Assert.True(checks.Count >= 15);
     }
 
-    [Fact] public void Wrong_native_version_fails() => OnlyFails(Run(GoodSmoke(), "7.7.0"), "experiment.native-version");
+    [Fact] public void Wrong_native_version_fails() => OnlyFails(Run(GoodSmoke(), "7.6.1"), "experiment.native-version");
 
     [Fact] public void Launch_not_launched_fails() => OnlyFails(Run(GoodSmoke(events: GoodSmokeEvents(launch: "\"Refused\""))), "experiment.launch-result");
 

@@ -10,7 +10,7 @@ namespace BugseePlugin.Device.Smoke.Tests;
 internal static class Synth
 {
     public const string Nonce = "n0nce123";
-    public const string Native = "7.6.1";
+    public const string Native = "7.7.0";
 
     public static JsonElement J(string json) => JsonDocument.Parse(json).RootElement.Clone();
     public static byte[] B(string json) => Encoding.UTF8.GetBytes(json);
@@ -29,7 +29,7 @@ internal static class Synth
     public static Bundle BugBundle(string summary = "smoke-" + Nonce, string wrapperType = "dotnet", string extraOption = "", string logMessage = "smoke-log " + Nonce,
         int traceCount = 3, string attrValue = Nonce, string email = "smoke-user-" + Nonce, string labels = "[\"smoke\",\"dotnet-sample\"]", string crumb = "smoke-breadcrumb " + Nonce)
     {
-        var request = "{\"type\":\"bug\",\"summary\":\"" + summary + "\",\"labels\":" + labels + ",\"email\":\"" + email + "\",\"environment\":{\"sdk\":{\"version\":\"7.6.1\",\"wrapper\":{\"type\":\"" + wrapperType + "\",\"version\":\"1.0.0\"},\"options\":{\"com:bugsee:option:detect:crash\":true" + extraOption + "}}}}";
+        var request = "{\"type\":\"bug\",\"summary\":\"" + summary + "\",\"labels\":" + labels + ",\"email\":\"" + email + "\",\"environment\":{\"sdk\":{\"version\":\"7.7.0\",\"wrapper\":{\"type\":\"" + wrapperType + "\",\"version\":\"1.0.0\"},\"options\":{\"com:bugsee:option:detect:crash\":true" + extraOption + "}}}}";
         var traces = string.Join(",", Enumerable.Range(0, traceCount).Select(i => "{\"timestamp\":" + i + ",\"name\":\"smoke-trace\",\"value\":42}"));
         return new Bundle("0005.bin", new Dictionary<string, byte[]>
         {

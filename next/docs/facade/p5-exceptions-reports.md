@@ -44,6 +44,12 @@ consumer probes `tests/Bugsee.Consumer.Compile/Probe.{Exceptions,Reports}.cs`.
   once, deadline = 90 % of the path's per-handler budget; at the deadline the proxy is sealed and the token cancelled),
   `ReportDeliveryGuard` (after is at-least-once, so a delivered report id is skipped, a failed or timed-out one is retried;
   before is not guarded). A handler that throws, faults or is cancelled is dropped and the report continues.
+* **SDK 7.7.0 / 7.2.0 (docs/sdk-upgrade/7.7.0-7.2.0.md).** iOS 7.2.0 never calls a report handler on the main thread: live handlers arrive on one serial
+  background queue of the SDK shared by all reports (a hang report is handled while main is blocked), so live vs recovered is decided by the SDK's
+  `+[Bugsee reportHandlerCompletionAwaited]` (glue `BGSNetBridge.reportHandlerCompletionAwaited`, captured on the callback thread), never by `NSThread.IsMain`; the policy row is
+  `SerialBackgroundQueue`. An app handler that needs the UI thread must hop asynchronously (a synchronous hop holds every other report's handlers). Both pinned SDKs
+  now enforce 5 attachments of 3 MiB themselves; the limiter above still applies first (floor, one refusal path, slot returned when the SDK refuses). Android 7.7.0
+  refuses `createReport`/`upload(Report)` unless launched, which the facade already did before launch.
   The platform glue (`AndroidReportHandlerGlue`, `IosReportHandlerRouter`) repeats the policy decision on its side by design.
 * **Hooks.** `AppDomain.UnhandledException`: record as unhandled (crash), then, when `isTerminating`, call libc `abort()` once
   (`IProcessTerminator`) because CoreCLR restores the startup-time SIGABRT handler before it aborts, so a reporter that started later
