@@ -21,11 +21,15 @@ workbook, the sync report (read from source) wins until the specs PR lands.
 | Two layers | (1) Customer-facing API forwards to the **public** SDK APIs (launch, stop, user filters, ...). (2) Everything the wrapper itself exchanges with the SDK (its filters, logs, network events, breadcrumbs, lifecycle, `requestData`, secure rectangles, report handlers) goes **only** through the object passed to `setWrapper` (Android `BugseeWrapper` + channel, iOS `BugseeSPI.h`), never through public APIs |
 | Filters | The wrapper's managed filters run in C# before submit; submit through the channel with `requiresFiltering = true`, so the embedder's native filter still runs afterwards (Flutter style). Wrapper-owned filter getters (`specs/sdk/wrapper-filters`) are proposed, not shipped in 7.6.1 / 7.1.0; keep the filter logic in one place so it can move |
 | Wrapper type | Registered type (`setWrapper` / `getWrapperType`) is lowercase `dotnet`. The iOS `wrapper_info.type` launch option stays upper-case `DOTNET`: the SDK compares it case-sensitively and keys its crash handling off it |
-| Crash signals | Pass `capture.crash-signals` explicitly at launch on both platforms, plus `wrapper_info.type = "DOTNET"` on iOS. Default for .NET (**proposed**, `CrashSignalMask.DefaultForDotNet`): ABRT, ILL, TRAP, plus FPE on arm64; SEGV and BUS left out because the .NET runtimes turn them into `NullReferenceException`. Pending SDK-team confirmation. Today it is a tested helper only: the launch-options assembly in the facade phase will apply it, and nothing applies it yet |
+| Crash signals | Pass `capture.crash-signals` explicitly at launch on both platforms, plus `wrapper_info.type = "DOTNET"` on iOS. Default for .NET (decided from the native SDK sources, `CrashSignalMask.DefaultForDotNet`; see `docs/facade/crash-mask-decision.md`): ABRT, ILL, TRAP, plus FPE on arm64; SEGV and BUS left out because the .NET runtimes turn them into `NullReferenceException`. Source evidence only, not verified on a device; the launch-options translation applies it when the embedder chose nothing |
 | Android startup hold | decided ON by default (`com.bugsee.wrapper-hold=true`: recording is blacked out until the managed side calls `DotNetWrapper.notifyWrapperReady()`), but currently OFF in the shipped bindings manifest because no managed caller exists yet; `ProviderTests` fails unless the meta-data and a real C# call of `notifyWrapperReady` (not a comment or string mention) appear together, so the facade change that adds the call turns it on. Once on, an app opts out by overriding the meta-data |
 | Attachments | 5 per report, 3 MB (3 * 1024 * 1024 bytes) each, enforced by the wrapper until the SDKs ship the limit |
 | Pre-launch queue | One policy for logs, network events and breadcrumbs: keep with the production stamp, submit on `Launching` |
 | Privacy | Nothing from a native error message or user value in a reject or a log (workbook 1.6) |
+| Public namespace | Every public type is in `BugseePlugin` (`using BugseePlugin; Bugsee.Launch(...)` as in the old SDK); `BugseePlugin.Maui` and `BugseePlugin.Extensions.Logging` in their packages. Internals `BugseePlugin.Internal.*`, bindings `BugseePlugin.Bindings.iOS` / `.Android`. No namespace starting with `Bugsee` may ship (it breaks that line with CS0234); `tests/Bugsee.Consumer.Compile` is the gate. See `docs/facade/design-rules.md` |
+| Facade shape | `public static partial class Bugsee` plus `partial interface IBugsee`, one partial file per area; `internal partial class FacadeRuntime` composition root with one `INative<Area>` seam per area and a fake in the tests. Every public member runs in `Guard` and never throws into app code. Plain `net8.0` is a documented no-op (`Bugsee.IsSupported == false`) |
+| Public API gate | `Microsoft.CodeAnalysis.PublicApiAnalyzers` per package and target framework (`src/<pkg>/PublicAPI/<tfm>/`), plus `tests/Bugsee.ApiSurface.Tests` (namespaces, leaks, docs, nullability, async naming, `IBugsee` mirror, TFM parity, source rules). Details in `docs/facade/design-rules.md` |
+| Packages | `Bugsee`, `Bugsee.Maui`, `Bugsee.Feedback`, `Bugsee.Extensions.Logging` (all in `Bugsee.Next.sln`, created once so modules never edit the solution). The MAUI sample is in the solution with its build step off (needs the MAUI workloads) |
 
 ## Layout
 
@@ -34,7 +38,12 @@ global.json            pins the .NET 8 SDK
 versions.json          the single source of native versions
 build/Versions.props   MSBuild mirror of versions.json
 src/Bugsee/            public library (net8.0 facade + net8.0-android + net8.0-ios)
-tests/Bugsee.Tests/    unit tests incl. the version drift guard
+src/Bugsee.Maui/, src/Bugsee.Feedback/, src/Bugsee.Extensions.Logging/   add-on packages (shells until their modules land)
+samples/Bugsee.Sample.Maui/   MAUI sample (shell; not in the default build)
+tests/Bugsee.Tests/    unit tests incl. the version drift guard and the facade core
+tests/Bugsee.ApiSurface.Tests/   reflection guards over the built packages (all target frameworks)
+tests/Bugsee.Consumer.Compile/   customer-shaped project that must compile for all target frameworks
+docs/facade/           design rules for the public facade
 scripts/env.sh         puts the .NET 8 SDK on PATH
 docs/sync/             planning snapshots (see above)
 ```
@@ -45,6 +54,7 @@ docs/sync/             planning snapshots (see above)
 source scripts/env.sh
 dotnet build Bugsee.Next.sln
 dotnet test tests/Bugsee.Tests
+dotnet test tests/Bugsee.ApiSurface.Tests   # builds every package for net8.0, net8.0-android, net8.0-ios first
 ```
 
 ## Working rules (for everyone, including sub-agents)

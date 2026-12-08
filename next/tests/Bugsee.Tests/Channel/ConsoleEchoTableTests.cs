@@ -1,8 +1,8 @@
 using System;
-using Bugsee.Internal.Channel;
+using BugseePlugin.Internal.Channel;
 using Xunit;
 
-namespace Bugsee.Tests.Channel;
+namespace BugseePlugin.Tests.Channel;
 
 public class ConsoleEchoTableTests
 {

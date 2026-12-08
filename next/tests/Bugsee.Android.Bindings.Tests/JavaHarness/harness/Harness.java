@@ -351,6 +351,23 @@ public final class Harness {
         w.publishSecureRectangles(0, null);
         check(w.getSecureRectangles(0) == null, "null clears the display");
 
+        // ---- managed-exception carrier (facade F1): a Throwable whose message is the managed JSON document, nothing else
+        final String reason = "{\"type\":\"System.InvalidOperationException\",\"frames\":[]}";
+        final Throwable carrier = new com.bugsee.library.DotnetManagedException(reason);
+        check(carrier.getClass().getSimpleName().equals("DotnetManagedException"), "carrier keeps the name the backend route expects");
+        check(reason.equals(carrier.getMessage()), "the reason is the message, unchanged");
+        check(carrier.getCause() == null, "no cause: nothing but the reason travels");
+        check(new com.bugsee.library.DotnetManagedException(null).getMessage().isEmpty(), "a null reason becomes an empty message, never a null");
+        final StringBuilder big = new StringBuilder();
+        for (int i = 0; i < 20000; i++) {
+            big.append('x');
+        }
+        check(new com.bugsee.library.DotnetManagedException(big.toString()).getMessage().length() == 20000, "a long reason is not truncated");
+        check(carrier.getStackTrace() != null && carrier.getStackTrace().length > 0, "a stack trace is captured by default");
+        carrier.setStackTrace(new StackTraceElement[]{new StackTraceElement("App.Type", "Method", "File.cs", 12)});
+        check(carrier.getStackTrace().length == 1 && carrier.getStackTrace()[0].getClassName().equals("App.Type"),
+                "managed frames can be installed as the stack trace");
+
         for (final String f : failures) {
             System.out.println("FAIL " + f);
         }

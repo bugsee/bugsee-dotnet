@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Bugsee.Internal.Safety;
+using BugseePlugin.Internal.Safety;
 
-namespace Bugsee.Internal.Reports;
+namespace BugseePlugin.Internal.Reports;
 
 /// <summary>
 /// The ONE table of native enum values the report proxy crosses by value (workbook 8.5.1: never by ordinal).
@@ -11,7 +11,7 @@ namespace Bugsee.Internal.Reports;
 /// FIXTURE, TO BE REPLACED BY EXTRACTION. The rows below are a transcription of what the pinned SDKs declare; a
 /// transcription is exactly what workbook 8.5.2 forbids as a source of truth, so tests/Bugsee.Tests/Reports compares
 /// every row with a table extracted by script from the pinned sources (Reports/Fixtures/native-enums.txt: Android
-/// tag v7.6.1, iOS 7.1.0 shipped header) and fails on any drift, in either direction, on both platforms (8.5.3).
+/// tag v7.7.0, iOS 7.2.0 shipped header) and fails on any drift, in either direction, on both platforms (8.5.3).
 /// When extraction moves into the build, <see cref="Entries"/> is the single hook to generate. IssueSeverity differs
 /// BY NAME at 1 (Android VeryLow, iOS Low) and agrees by value, which is why callers use the numeric value.
 /// Not public API; the facade will hide it.

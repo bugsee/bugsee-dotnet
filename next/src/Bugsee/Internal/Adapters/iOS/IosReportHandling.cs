@@ -2,10 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Threading;
-using Bugsee.Internal.Reports;
-using Bugsee.Internal.Safety;
+using BugseePlugin.Internal.Reports;
+using BugseePlugin.Internal.Safety;
 
-namespace Bugsee.Internal.Adapters.Ios
+namespace BugseePlugin.Internal.Adapters.Ios
 {
     /// <summary>
     /// What the customer-facing layer plugs in (the facade phase): one hook for both report callbacks. The hook MUST call
@@ -21,8 +21,8 @@ namespace Bugsee.Internal.Adapters.Ios
     /// <summary>
     /// A report as a managed handler edits it (workbook 8.3, 8.4) over <see cref="IIosReportNative"/>: severity crosses as the
     /// native value 1..5 and is validated before it crosses (the iOS setter ignores anything else silently), labels are set
-    /// by one atomic replace, attachments are limited to 5 per report and 3 MB each by the wrapper (the iOS SDK 7.1.0 has
-    /// neither limit). A refusal is a result (<c>false</c>), never an exception.
+    /// by one atomic replace, attachments are limited to 5 per report and 3 MB each by the wrapper (the iOS SDK 7.2.0 enforces
+    /// the same limits itself and drops a refused one with a console line; 7.1.0 had neither). A refusal is a result (<c>false</c>), never an exception.
     /// </summary>
     internal sealed class IosReportProxy
     {
@@ -38,6 +38,8 @@ namespace Bugsee.Internal.Adapters.Ios
             _limiter = new AttachmentLimiter(Math.Max(0, native.AttachmentCount));
         }
 
+        /// <summary>True for a live report (the SDK waits for the completion), false for a recovered one (see <see cref="IIosReportNative.CompletionAwaited"/>).</summary>
+        public bool CompletionAwaited => _native.CompletionAwaited;
         public string ReportId => _native.ReportId;
         public string ReportType => _native.ReportType;
 
@@ -102,7 +104,6 @@ namespace Bugsee.Internal.Adapters.Ios
         /// <summary>Fraction of the policy budget after which the router completes on its own.</summary>
         public const double DeadlineFraction = 0.9;
 
-        private readonly IIosMainThread _main;
         private readonly IDeadlineScheduler _scheduler;
         private readonly ReportDeliveryGuard _guard;
         private IIosReportHook? _hook;
@@ -110,9 +111,8 @@ namespace Bugsee.Internal.Adapters.Ios
         private long _faulted;
         private long _duplicates;
 
-        public IosReportHandlerRouter(IIosMainThread main, IDeadlineScheduler? scheduler = null, ReportDeliveryGuard? guard = null)
+        public IosReportHandlerRouter(IDeadlineScheduler? scheduler = null, ReportDeliveryGuard? guard = null)
         {
-            _main = main ?? throw new ArgumentNullException(nameof(main));
             _scheduler = scheduler ?? new TimerDeadlineScheduler();
             _guard = guard ?? new ReportDeliveryGuard();
         }
@@ -129,6 +129,12 @@ namespace Bugsee.Internal.Adapters.Ios
             return TimeSpan.FromTicks((long)(row.PerHandlerBudget.Ticks * DeadlineFraction));
         }
 
+        private static bool SafeAwaited(IIosReportNative report)
+        {
+            try { return report.CompletionAwaited; }
+            catch (Exception) { return false; }
+        }
+
         public void HandleBefore(IIosReportNative report, Action completion) => Handle(false, report, completion);
 
         public void HandleAfter(IIosReportNative report, Action completion) => Handle(true, report, completion);
@@ -137,7 +143,8 @@ namespace Bugsee.Internal.Adapters.Ios
         {
             if (completion == null) throw new ArgumentNullException(nameof(completion));
 
-            var path = _main.IsMain ? ReportPath.Live : ReportPath.Recovered;
+            // iOS 7.2.0: never main; the SDK's own signal decides. A report we cannot ask (null) completes natively below.
+            var path = report != null && SafeAwaited(report) ? ReportPath.Live : ReportPath.Recovered;
             // isTerminating is never forwarded by the glue (see summary): false here is a fact, not a guess.
             var roundTrip = ReportHandlerPolicy.ShouldRoundTripToManaged(NativePlatform.Ios, path, isTerminating: false);
             var hook = Volatile.Read(ref _hook);

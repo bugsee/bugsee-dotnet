@@ -1,6 +1,6 @@
 using System;
 
-namespace Bugsee.Internal.Safety;
+namespace BugseePlugin.Internal.Safety;
 
 /// <summary>
 /// THE single audited way to turn an exception into text that may reach a log, a reject or an exception message

@@ -1,4 +1,4 @@
-namespace Bugsee.Internal.Lifecycle
+namespace BugseePlugin.Internal.Lifecycle
 {
     /// <summary>
     /// One lifecycle event after the managed layer has looked at it. Deliberately has no

@@ -1,11 +1,11 @@
 using System.Collections.Generic;
-using Bugsee.Internal.Adapters.Ios;
-using Bugsee.Internal.Channel;
-using Bugsee.Internal.Identity;
-using Bugsee.Internal.Lifecycle;
+using BugseePlugin.Internal.Adapters.Ios;
+using BugseePlugin.Internal.Channel;
+using BugseePlugin.Internal.Identity;
+using BugseePlugin.Internal.Lifecycle;
 using Xunit;
 
-namespace Bugsee.Tests.Adapters.Ios;
+namespace BugseePlugin.Tests.Adapters.Ios;
 
 public class IosLifecycleAndChannelTests
 {
@@ -280,5 +280,39 @@ public class IosLifecycleAndChannelTests
         Assert.Equal(new[] { "os" }, new List<string>(bridge.Refined.Value.Context!.Keys));
         // refinement never registers again: no second channel
         Assert.Equal(1, bridge.EnsureRegisteredCalls);
+    }
+}
+
+public class IosDeleteForwardTests
+{
+    [Fact]
+    public void DeleteForwardsTheFlagsAndTheCompletion()
+    {
+        var bridge = new FakeIosBridge();
+        var core = IosT.Core(bridge);
+        var results = new List<bool>();
+        core.DeleteCollectedData(true, false, results.Add);
+        Assert.Equal((true, false), bridge.Deleted);
+        bridge.DeleteCompletion!(true);
+        Assert.Equal(new[] { true }, results);
+    }
+
+    [Fact]
+    public void ACompletionThatThrowsNeverReachesTheSdkThread()
+    {
+        var bridge = new FakeIosBridge();
+        var core = IosT.Core(bridge);
+        core.DeleteCollectedData(false, false, _ => throw new System.InvalidOperationException("x"));
+        bridge.DeleteCompletion!(false);
+    }
+
+    [Fact]
+    public void ANativeThrowIsReportedAsFailureNotThrown()
+    {
+        var bridge = new FakeIosBridge { ThrowOnDelete = new System.InvalidOperationException("SECRET") };
+        var core = IosT.Core(bridge);
+        var results = new List<bool>();
+        core.DeleteCollectedData(false, false, results.Add);
+        Assert.Equal(new[] { false }, results);
     }
 }

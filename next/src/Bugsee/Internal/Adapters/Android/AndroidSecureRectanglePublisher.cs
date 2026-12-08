@@ -1,8 +1,8 @@
 using System;
-using Bugsee.Internal.Privacy;
-using Bugsee.Internal.Safety;
+using BugseePlugin.Internal.Privacy;
+using BugseePlugin.Internal.Safety;
 
-namespace Bugsee.Internal.Adapters.Droid;
+namespace BugseePlugin.Internal.Adapters.Droid;
 
 /// <summary>
 /// Publishes the registry's per-display union to the Java adapter (workbook 6). The SDK PULLS rectangles from the Java

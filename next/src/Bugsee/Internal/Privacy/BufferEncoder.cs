@@ -1,7 +1,7 @@
 using System;
 using System.Buffers.Binary;
 
-namespace Bugsee.Internal.Privacy;
+namespace BugseePlugin.Internal.Privacy;
 
 /// <summary>
 /// Encodes a snapshot as <c>[version, count, l, t, r, b, ...]</c> (workbook 6.1): <c>int[]</c> for Android,

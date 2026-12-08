@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Assertion library for the device smoke runs, plus its own unit tests. It reads what scripts/device/run_android.py (and the simulator runner) left in a
+    run directory (events.json, requests.json, mock/bodies/*) and asserts per scenario.
+
+    Part of the default solution test run, but the tests that need REAL run directories ([DeviceFact]) are skipped unless
+    BUGSEE_DEVICE_SMOKE=1 and BUGSEE_DEVICE_RUNS points at the directory that holds one run directory per scenario (see docs/facade/verification.md).
+    The unit tests (synthetic evidence) need nothing, so they run on every runner. Plain net8.0: no workload needed.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>BugseePlugin.Device.Smoke</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- the sample's launch-argument parser has no MAUI dependency: tested here from the same source file -->
+    <Compile Include="..\..\samples\Bugsee.Sample.Maui\LaunchConfig.cs" Link="Linked\LaunchConfig.cs" />
+  </ItemGroup>
+</Project>

@@ -1,10 +1,10 @@
 using System;
 using System.Linq;
-using Bugsee.Internal.Adapters.Droid;
-using Bugsee.Internal.Privacy;
+using BugseePlugin.Internal.Adapters.Droid;
+using BugseePlugin.Internal.Privacy;
 using Xunit;
 
-namespace Bugsee.Tests.Adapters.Android;
+namespace BugseePlugin.Tests.Adapters.Android;
 
 public class AndroidSecureRectangleTests
 {

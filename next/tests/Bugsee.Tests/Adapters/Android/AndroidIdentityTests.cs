@@ -1,9 +1,9 @@
 using System.Collections.Generic;
 using System.Linq;
-using Bugsee.Internal.Identity;
+using BugseePlugin.Internal.Identity;
 using Xunit;
 
-namespace Bugsee.Tests.Adapters.Android;
+namespace BugseePlugin.Tests.Adapters.Android;
 
 public class AndroidIdentityTests
 {

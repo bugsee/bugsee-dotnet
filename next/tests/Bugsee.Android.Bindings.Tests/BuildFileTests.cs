@@ -1,7 +1,7 @@
 using System.IO;
 using Xunit;
 
-namespace Bugsee.Android.Bindings.Tests;
+namespace BugseePlugin.Bindings.Android.Tests;
 
 /// <summary>The wrapper compile in the csproj must work from a checkout path with spaces and on a Windows build host.</summary>
 public class BuildFileTests

@@ -2,7 +2,7 @@ using System;
 using System.IO;
 using Xunit;
 
-namespace Bugsee.iOS.Bindings.Tests;
+namespace BugseePlugin.Bindings.iOS.Tests;
 
 internal static class Paths
 {

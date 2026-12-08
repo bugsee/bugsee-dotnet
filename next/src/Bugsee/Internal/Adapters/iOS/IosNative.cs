@@ -1,11 +1,11 @@
 using System;
 using System.Collections.Generic;
-using Bugsee.Internal.Channel;
-using Bugsee.Internal.Lifecycle;
-using Bugsee.Internal.Privacy;
-using Bugsee.Internal.Reports;
+using BugseePlugin.Internal.Channel;
+using BugseePlugin.Internal.Lifecycle;
+using BugseePlugin.Internal.Privacy;
+using BugseePlugin.Internal.Reports;
 
-namespace Bugsee.Internal.Adapters.Ios
+namespace BugseePlugin.Internal.Adapters.Ios
 {
     /// <summary>
     /// What the iOS glue (<c>BGSNetBridge</c>, next/src/Bugsee.iOS.Bindings/glue/include/BGSNetBridge.h) offers managed
@@ -73,7 +73,7 @@ namespace Bugsee.Internal.Adapters.Ios
         void AddBreadcrumb(IosBreadcrumbArgs breadcrumb, bool requiresFiltering);
     }
 
-    /// <summary>A <c>BugseeNetworkEvent</c> in managed terms (the native factory returns nil in 7.1.0, so the public initializer is used).</summary>
+    /// <summary>A <c>BugseeNetworkEvent</c> in managed terms (the native factory returns nil in 7.2.0, so the public initializer is used).</summary>
     internal sealed class IosNetworkEventArgs
     {
         public IosNetworkEventArgs(
@@ -173,6 +173,13 @@ namespace Bugsee.Internal.Adapters.Ios
         int Severity { get; set; }
 
         void ClearLabels();
+
+        /// <summary>
+        /// What <c>+[Bugsee reportHandlerCompletionAwaited]</c> answered when this callback arrived: true for a live report (the SDK
+        /// waits for the completion), false for a recovered one. iOS 7.2.0 calls live handlers on a background queue, never on main,
+        /// so the thread no longer tells them apart. Captured when the callback arrives, on the callback thread.
+        /// </summary>
+        bool CompletionAwaited { get; }
 
         /// <summary>How many attachments the report holds now (<c>attachments.count</c>), so the 5-per-report limit counts them.</summary>
         int AttachmentCount { get; }

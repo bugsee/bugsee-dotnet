@@ -1,8 +1,8 @@
 using System;
-using Bugsee.Internal.Reports;
+using BugseePlugin.Internal.Reports;
 using Xunit;
 
-namespace Bugsee.Tests.Reports;
+namespace BugseePlugin.Tests.Reports;
 
 public class ReportDeliveryGuardTests
 {

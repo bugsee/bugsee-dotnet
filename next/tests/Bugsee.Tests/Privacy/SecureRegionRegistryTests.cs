@@ -1,9 +1,9 @@
 using System.Linq;
-using Bugsee.Internal.Privacy;
+using BugseePlugin.Internal.Privacy;
 using Xunit;
-using static Bugsee.Tests.Privacy.P;
+using static BugseePlugin.Tests.Privacy.P;
 
-namespace Bugsee.Tests.Privacy;
+namespace BugseePlugin.Tests.Privacy;
 
 public class SecureRegionRegistryTests
 {

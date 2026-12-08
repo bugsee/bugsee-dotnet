@@ -1,7 +1,7 @@
-using Bugsee.Internal.Privacy;
+using BugseePlugin.Internal.Privacy;
 using Xunit;
 
-namespace Bugsee.Tests.Privacy;
+namespace BugseePlugin.Tests.Privacy;
 
 public class SecureRectConverterTests
 {

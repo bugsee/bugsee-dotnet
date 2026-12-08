@@ -2,7 +2,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace Bugsee.Internal.Channel
+namespace BugseePlugin.Internal.Channel
 {
     /// <summary>What happened to one item that went through <see cref="FilterPipeline{T}"/>.</summary>
     internal enum FilterOutcome

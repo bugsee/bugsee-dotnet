@@ -7,12 +7,12 @@ if not S or not os.path.isdir(S):
     sys.exit("error: Android SDK clone path missing or not a directory. " + USAGE)
 B = "library/src/main/java/com/bugsee/library/"
 def show(path):
-    return subprocess.check_output(["git","-C",S,"show","v7.6.1:"+B+path]).decode()
+    return subprocess.check_output(["git","-C",S,"show","v7.7.0:"+B+path]).decode()
 def strip(src):
     src = re.sub(r"/\*.*?\*/", "", src, flags=re.S)
     return re.sub(r"//[^\n]*", "", src)
 out = []
-out.append("# Names and constants the Android adapter relies on, extracted by script from the pinned Android SDK (git tag v7.6.1).")
+out.append("# Names and constants the Android adapter relies on, extracted by script from the pinned Android SDK (git tag v7.7.0).")
 out.append("# Script: extract_names.py (this folder; python3 extract_names.py <out> [<sdk clone>] or env BUGSEE_ANDROID_SDK_CLONE). Never hand-edit; re-run it when the pin moves.")
 def enum_members(src, name):
     m = re.search(r"enum\s+"+name+r"\b[^{]*\{", src)

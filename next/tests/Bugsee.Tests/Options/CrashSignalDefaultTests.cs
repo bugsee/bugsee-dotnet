@@ -1,8 +1,8 @@
 using System.Runtime.InteropServices;
-using Bugsee.Internal.Options;
+using BugseePlugin.Internal.Options;
 using Xunit;
 
-namespace Bugsee.Tests.Options;
+namespace BugseePlugin.Tests.Options;
 
 public class CrashSignalDefaultTests
 {

@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    SHELL created by the foundation gate (G0) so that no later module edits the solution. The owner (P6) adds UseMaui/maui workload handling here; the .NET 8 install on CI has only the android and ios workloads, so a MAUI-specific part must stay out of the plain net8.0 and default CI build until the maui workloads are installed.
+    Same TFM matrix and conventions as src/Bugsee. Not packable until its owner decides the packaging.
+  -->
+  <PropertyGroup>
+    <TargetFrameworks>net8.0;net8.0-android;net8.0-ios</TargetFrameworks>
+    <RootNamespace>BugseePlugin.Maui</RootNamespace>
+    <AssemblyName>Bugsee.Maui</AssemblyName>
+    <PackageId>Bugsee.Maui</PackageId>
+    <IsPackable>false</IsPackable>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);1591</NoWarn>
+  </PropertyGroup>
+  <PropertyGroup Condition="$(TargetFramework.EndsWith('-android'))">
+    <SupportedOSPlatformVersion>$(BugseeAndroidMinSdkVersion).0</SupportedOSPlatformVersion>
+  </PropertyGroup>
+  <PropertyGroup Condition="$(TargetFramework.EndsWith('-ios'))">
+    <SupportedOSPlatformVersion>$(BugseeIosDeploymentTarget)</SupportedOSPlatformVersion>
+  </PropertyGroup>
+  <!-- MAUI controls as a plain package (not UseMaui): the element reader only touches Element, IVisualTreeElement and the handler interfaces, so it also
+       builds and is unit-tested on the host net8.0 with no workload and no handlers. 8.0.100 is the version of the installed maui workload (net8 floor). -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Maui.Controls" Version="8.0.100" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Bugsee\Bugsee.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Bugsee.Maui.Tests" />
+  </ItemGroup>
+
+  <!-- Public API declaration (facade plan 4.1): an undeclared public member is RS0016, a removed one RS0017; warnings are errors.
+       One pair of files per target framework: edit PublicAPI/<tfm>/PublicAPI.Unshipped.txt (keep it sorted; the analyzer code fix adds lines). -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" Version="3.3.4" PrivateAssets="all" />
+    <AdditionalFiles Include="PublicAPI/$(TargetFramework)/PublicAPI.Shipped.txt" />
+    <AdditionalFiles Include="PublicAPI/$(TargetFramework)/PublicAPI.Unshipped.txt" />
+  </ItemGroup>
+</Project>

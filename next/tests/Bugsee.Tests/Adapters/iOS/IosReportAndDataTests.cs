@@ -1,19 +1,20 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using Bugsee.Internal.Adapters.Ios;
-using Bugsee.Internal.Reports;
+using BugseePlugin.Internal.Adapters.Ios;
+using BugseePlugin.Internal.Reports;
 using Xunit;
 
-namespace Bugsee.Tests.Adapters.Ios;
+namespace BugseePlugin.Tests.Adapters.Ios;
 
 public class IosReportAndDataTests
 {
-    private static (IosReportHandlerRouter Router, ManualDeadlines Deadlines, FakeMain Main) Router(bool main = true)
+    // iOS 7.2.0: no handler runs on the main thread any more; the SDK says per call whether it waits for the completion
+    // (+[Bugsee reportHandlerCompletionAwaited], captured on the report), and that is what tells live from recovered.
+    private static (IosReportHandlerRouter Router, ManualDeadlines Deadlines, bool Awaited) Router(bool awaited = true)
     {
-        var m = new FakeMain { IsMain = main };
         var d = new ManualDeadlines();
-        return (new IosReportHandlerRouter(m, d), d, m);
+        return (new IosReportHandlerRouter(d), d, awaited);
     }
 
     private sealed class Counter
@@ -69,7 +70,7 @@ public class IosReportAndDataTests
     [Fact]
     public void HookThatNeverCompletesIsReleasedByTheDeadlineBelowThePolicyBudget()
     {
-        var (r, d, _) = Router(main: true);
+        var (r, d, _) = Router();
         r.SetHook(new FakeHook { Before = (_, _) => { } });
         var c = new Counter();
         r.HandleBefore(new FakeIosReport(), c.Action);
@@ -82,13 +83,26 @@ public class IosReportAndDataTests
     }
 
     [Fact]
-    public void RecoveredPathOffMainUsesTheThreeSecondBudget()
+    public void RecoveredPathUsesTheThreeSecondBudget()
     {
-        var (r, d, _) = Router(main: false);
+        var (r, d, _) = Router();
         r.SetHook(new FakeHook { Before = (_, _) => { } });
-        r.HandleBefore(new FakeIosReport(), () => { });
+        r.HandleBefore(new FakeIosReport { CompletionAwaited = false }, () => { });
         Assert.Equal(TimeSpan.FromSeconds(2.7), d.LastDelay);
         Assert.Equal(IosReportHandlerRouter.DeadlineFor(ReportPath.Recovered), d.LastDelay);
+    }
+
+    /// <summary>iOS 7.2.0 (report handlers off the main thread, bugsee-cocoa#135): a live report arrives on a background queue, so the
+    /// thread says nothing. The router must still give it the live 27 s budget, not the 2.7 s recovery cap it got by "not main".</summary>
+    [Fact]
+    public void ALiveReportOnABackgroundThreadGetsTheLiveBudget()
+    {
+        var (r, d, _) = Router();
+        r.SetHook(new FakeHook { Before = (_, _) => { } });
+        var t = new System.Threading.Thread(() => r.HandleBefore(new FakeIosReport { CompletionAwaited = true }, () => { }));
+        t.Start();
+        t.Join();
+        Assert.Equal(TimeSpan.FromSeconds(27), d.LastDelay);
     }
 
     [Fact]
@@ -135,7 +149,7 @@ public class IosReportAndDataTests
     {
         foreach (var path in new[] { ReportPath.Live, ReportPath.Recovered, ReportPath.EarlyCrashRecovery, ReportPath.DyingProcess })
         {
-            Assert.False(ReportHandlerPolicy.ShouldRoundTripToManaged(Bugsee.Internal.Safety.NativePlatform.Ios, path, true));
+            Assert.False(ReportHandlerPolicy.ShouldRoundTripToManaged(BugseePlugin.Internal.Safety.NativePlatform.Ios, path, true));
         }
     }
 

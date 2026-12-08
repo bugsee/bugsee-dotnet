@@ -1,6 +1,6 @@
 using System;
 
-namespace Bugsee.Internal.Channel
+namespace BugseePlugin.Internal.Channel
 {
     internal enum ChannelPlatform
     {
@@ -33,7 +33,7 @@ namespace Bugsee.Internal.Channel
         /// <summary><c>onWrapperReady()</c> (Android 7.5.0 wrapper startup hold). iOS has no such hook.</summary>
         WrapperReady = 8,
 
-        /// <summary>Everything a 7.6.1 / 7.1.0 SDK has on the channel (WrapperReady is Android only).</summary>
+        /// <summary>Everything a 7.7.0 / 7.2.0 SDK has on the channel (WrapperReady is Android only).</summary>
         Modern = TimestampedLog | CurrentTimeMillis | BreadcrumbRequiresFilteringFlag,
     }
 
@@ -59,7 +59,7 @@ namespace Bugsee.Internal.Channel
         public bool HoldsNetworkUntilLaunched { get; }
 
         /// <summary>
-        /// iOS 7.1.0 <c>createNetworkEvent</c> still returns nil unconditionally (iOS sync report 3.3). The adapter
+        /// iOS 7.2.0 <c>createNetworkEvent</c> still returns nil unconditionally (iOS sync report 3.3). The adapter
         /// must build the event with the public <c>BugseeNetworkEvent</c> initializer instead and still submit with
         /// requiresFiltering = true. This flag only records the fact; the managed core never calls a factory.
         /// </summary>

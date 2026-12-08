@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Xunit;
 
-namespace Bugsee.Android.Bindings.Tests;
+namespace BugseePlugin.Bindings.Android.Tests;
 
 /// <summary>
 /// What is bound is exactly what docs/binding-surface.md lists. The bound surface is read from the generator's trimmed
@@ -115,6 +115,23 @@ public class SurfaceTests
         Assert.Equal("com.bugsee.option.capture.crash-signals", ndk["CrashSignals"]);
     }
 
+    /// <summary>Android 7.7.0 adds ReportOptions (domain, skipFrames, videoIncluded) and deprecates ExceptionOptions, which gets no new keys.
+    /// The binding carries the current type and not the deprecated alias, with values extracted from the SDK.</summary>
+    [Fact]
+    public void ReportOptionsIsBoundAndTheDeprecatedExceptionOptionsIsNot()
+    {
+        var root = XDocument.Load(Paths.ApiXmlFixed()).Root!;
+        var types = BoundTypes();
+        Assert.Contains("com.bugsee.library.contracts.options.ReportOptions", types);
+        Assert.DoesNotContain("com.bugsee.library.contracts.reporting.ExceptionOptions", types);
+        var keys = root.Elements("package").Single(p => (string)p.Attribute("name")! == "com.bugsee.library.contracts.options")
+            .Elements().Single(t => (string)t.Attribute("name")! == "ReportOptions").Elements("field")
+            .ToDictionary(f => (string)f.Attribute("name")!, f => ((string)f.Attribute("value")!).Trim('"'));
+        Assert.Equal("domain", keys["Domain"]);
+        Assert.Equal("skipFrames", keys["SkipFrames"]);
+        Assert.Equal("videoIncluded", keys["VideoIncluded"]);
+    }
+
     [Fact]
     public void LifecyclePrefixIsOneSharedPrefixThatTheAdapterDerivesFromTheSdk()
     {
@@ -122,7 +139,7 @@ public class SurfaceTests
             .Single(p => (string)p.Attribute("name")! == "com.bugsee.library.contracts.lifecycle").Elements("interface")
             .Single(i => (string)i.Attribute("name")! == "LifecycleEvents").Elements("field")
             .Select(f => ((string)f.Attribute("value")!).Trim('"')).ToArray();
-        Assert.Equal(16, events.Length); // the sync report counts 16 constants at 7.6.1
+        Assert.Equal(16, events.Length); // the sync report counts 16 constants at 7.7.0
         var prefix = LifecycleEventPrefix();
         Assert.All(events, e => Assert.StartsWith(prefix, e, StringComparison.Ordinal));
         // the adapter does not carry its own copy

@@ -1,7 +1,7 @@
 {
   "_comment": "Independent integrity pin for the Maven artefacts the binding downloads: expected SHA-256 per pinned SDK version (versions.json android.sdk). Committed here so a change at the origin cannot change what the build accepts; Central's own .sha1 is served from the same origin as the AAR and only detects corruption. When the SDK pin moves, download both AARs once from Maven Central, check them against the .sha1 Central serves, and add a new version entry. Tests fail if the pinned version has no entry here.",
-  "7.6.1": {
-    "bugsee-android": "1ff4c80a5c421c926e9bff6b0b5bbc64deca38019e8d06bbca69ffdbd2198402",
-    "bugsee-android-ndk": "d6abc424824f067fcda5990a84b3ca77ebf3f72e5f063feeb30b8d2dd4d41d28"
+  "7.7.0": {
+    "bugsee-android": "a2c9879f257d137675054103fe5d1ca074685aa53b0075cf3320ae14b26b5b97",
+    "bugsee-android-ndk": "fd7204fd0b1fa7658785c3c2d89f6a50b29960fb6c11e7f2793dfdeb11684339"
   }
 }

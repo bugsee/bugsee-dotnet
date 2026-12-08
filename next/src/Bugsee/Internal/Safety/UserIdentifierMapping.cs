@@ -1,4 +1,4 @@
-namespace Bugsee.Internal.Safety;
+namespace BugseePlugin.Internal.Safety;
 
 /// <summary>
 /// Workbook 3.7: an empty user identifier means "clear". Both platforms must end up with "no identifier" for both

@@ -2,7 +2,7 @@ using System;
 using System.Globalization;
 using System.Numerics;
 
-namespace Bugsee.Internal.Safety;
+namespace BugseePlugin.Internal.Safety;
 
 /// <summary>Result of a read-back verification. The message never contains a value.</summary>
 internal sealed class ReadBackResult

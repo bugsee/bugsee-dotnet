@@ -1,0 +1,58 @@
+{
+ "video": "report-video.mov",
+ "video_size": [
+  320,
+  480
+ ],
+ "truth_rect_pixels": 160144,
+ "truth_rect": [
+  66,
+  696,
+  1254,
+  836
+ ],
+ "video_rect": [
+  18,
+  63,
+  302,
+  94
+ ],
+ "last_masked": true,
+ "frames": 5,
+ "leaking_frames": 0,
+ "masked_frames": 5,
+ "content_frames": 5,
+ "max_rect_magenta_pixels": 0,
+ "per_frame": [
+  {
+   "rect_pixels": 8804,
+   "rect_black_fraction": 1.0,
+   "rect_magenta_pixels": 0,
+   "outside_non_black_fraction": 0.9938948589740048
+  },
+  {
+   "rect_pixels": 8804,
+   "rect_black_fraction": 1.0,
+   "rect_magenta_pixels": 0,
+   "outside_non_black_fraction": 0.9932318572336253
+  },
+  {
+   "rect_pixels": 8804,
+   "rect_black_fraction": 1.0,
+   "rect_magenta_pixels": 0,
+   "outside_non_black_fraction": 0.9932318572336253
+  },
+  {
+   "rect_pixels": 8804,
+   "rect_black_fraction": 1.0,
+   "rect_magenta_pixels": 0,
+   "outside_non_black_fraction": 0.9932318572336253
+  },
+  {
+   "rect_pixels": 8804,
+   "rect_black_fraction": 1.0,
+   "rect_magenta_pixels": 0,
+   "outside_non_black_fraction": 0.9932318572336253
+  }
+ ]
+}

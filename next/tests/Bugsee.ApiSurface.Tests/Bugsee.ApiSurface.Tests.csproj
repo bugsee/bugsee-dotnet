@@ -1,0 +1,59 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Reflection guards over the BUILT assemblies of every shipped package, for every target framework
+    (facade plan 5.2). Nothing here references the library types directly: the assemblies are read with
+    MetadataLoadContext, so the android and ios builds can be inspected on a plain host.
+    The three target builds of src/Bugsee are ordered by the project references below; the paths reach the tests
+    through assembly metadata (see ShippedAssemblies.cs).
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>BugseePlugin.ApiSurface.Tests</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+    <PackageReference Include="System.Reflection.MetadataLoadContext" Version="8.0.1" />
+  </ItemGroup>
+
+  <!-- Ordering only: the dlls are inspected as files, never loaded into the test process. -->
+  <ItemGroup>
+    <ProjectReference Include="../../src/Bugsee/Bugsee.csproj" SetTargetFramework="TargetFramework=net8.0" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../src/Bugsee.Maui/Bugsee.Maui.csproj" SetTargetFramework="TargetFramework=net8.0" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../src/Bugsee.Feedback/Bugsee.Feedback.csproj" SetTargetFramework="TargetFramework=net8.0" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../src/Bugsee.Extensions.Logging/Bugsee.Extensions.Logging.csproj" SetTargetFramework="TargetFramework=net8.0" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <SrcBinRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../src/'))</SrcBinRoot>
+  </PropertyGroup>
+
+  <!-- The android and ios builds of every multi-targeted package (net8.0 comes with the references above). Project
+       references, not an MSBuild task: the solution then builds each instance once, so Rebuild Solution cannot collide. -->
+  <ItemGroup>
+    <ProjectReference Include="../../src/Bugsee/Bugsee.csproj" SetTargetFramework="TargetFramework=net8.0-android" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../src/Bugsee/Bugsee.csproj" SetTargetFramework="TargetFramework=net8.0-ios" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../src/Bugsee.Maui/Bugsee.Maui.csproj" SetTargetFramework="TargetFramework=net8.0-android" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../src/Bugsee.Maui/Bugsee.Maui.csproj" SetTargetFramework="TargetFramework=net8.0-ios" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../src/Bugsee.Feedback/Bugsee.Feedback.csproj" SetTargetFramework="TargetFramework=net8.0-android" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../src/Bugsee.Feedback/Bugsee.Feedback.csproj" SetTargetFramework="TargetFramework=net8.0-ios" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>SrcBinRoot</_Parameter1>
+      <_Parameter2>$(SrcBinRoot)</_Parameter2>
+    </AssemblyAttribute>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>Configuration</_Parameter1>
+      <_Parameter2>$(Configuration)</_Parameter2>
+    </AssemblyAttribute>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>NextRoot</_Parameter1>
+      <_Parameter2>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../'))</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
+</Project>

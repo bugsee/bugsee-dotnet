@@ -1,4 +1,4 @@
-// Hand-written glue between the Bugsee iOS SDK (7.1.0) and the .NET binding.
+// Hand-written glue between the Bugsee iOS SDK (7.2.0) and the .NET binding.
 //
 // What lives here, and why it is native rather than managed:
 //   - the BGSBugseeWrapper the SDK talks to (registered BEFORE launch, from this library's own
@@ -84,6 +84,13 @@ NS_ASSUME_NONNULL_BEGIN
 + (NSDictionary<NSString *, id> *)launchOptionsFromOptions:(nullable NSDictionary<NSString *, id> *)options
                                                crashSignals:(nullable NSNumber *)crashSignals;
 
+/// Relaunches the SDK with the same option assembly as launchWithToken:... (wrapper_info, explicit crash signals, caller options),
+/// so a relaunch keeps the wrapper identity; the SDK joins a pending relaunch and a stop cancels it. Runs inline on main,
+/// asynchronously otherwise. The SDK reuses the token of the last launch. `started` is the SDK's own result.
++ (void)relaunchWithOptions:(nullable NSDictionary<NSString *, id> *)options
+               crashSignals:(nullable NSNumber *)crashSignals
+                    started:(nullable void (^)(BOOL success))started;
+
 + (void)stop:(nullable void (^)(void))completion;
 
 /// With a nil summary shows the plain dialog; otherwise the summary/description/severity/labels form.
@@ -95,6 +102,30 @@ NS_ASSUME_NONNULL_BEGIN
 + (void)deleteCollectedDataIncludingIntermediate:(BOOL)includingIntermediate
                                 includingBundles:(BOOL)includingBundles
                                       completion:(nullable void (^)(BOOL success))completion;
+
+// ---- UIKit-touching public calls (facade group 2): inline on main, asynchronous hop otherwise (ordered with the other hops).
++ (void)captureViewHierarchy;
+/// `view` is a UIView.
++ (void)addSecureView:(id)view;
++ (void)removeSecureView:(id)view;
++ (void)addSecureWebView:(nullable id)webView;
+
+// ---- Appearance (BugseeTheme). A SYNCHRONOUS hop, because a set followed by a get must agree (workbook 5.6.2a): inline when
+// already on main, otherwise queued to main and waited for, with a BOUNDED wait (mainSyncTimeoutSeconds) so a main thread that is
+// itself waiting for the caller cannot deadlock it. NO / nil = rejected name or not finished in time (a queued set still lands).
+// Only property names starting with "report" or "feedback" are accepted (native-surface.json "theme" lists them).
+// `value` is a UIColor or an NSString per the property; nil resets to the SDK default. A read-only or unknown name returns NO / nil.
++ (BOOL)setAppearanceValue:(nullable id)value forName:(NSString *)name;
++ (nullable id)appearanceValueForName:(NSString *)name;
+
+/// iOS 7.2.0 (bugsee-cocoa#135): live report handlers run on a serial background queue of the SDK, never on main, so main-ness no
+/// longer tells a live report from a recovered one. This is `+[Bugsee reportHandlerCompletionAwaited]`: YES while the CALLING
+/// thread is inside a handler call whose completion the SDK waits for (live), NO on the recovery path and on any other thread.
+/// Read it synchronously inside the report hook, before returning. The binding is exactly 7.2.0, so the selector always exists.
++ (BOOL)reportHandlerCompletionAwaited;
+
+/// The bound of the synchronous hop above, in seconds (default 2, clamped to 0.05 ... 10).
+@property(class, nonatomic) NSTimeInterval mainSyncTimeoutSeconds;
 
 @end
 

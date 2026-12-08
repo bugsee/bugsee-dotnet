@@ -1,7 +1,7 @@
 using System;
 using System.Threading;
 
-namespace Bugsee.Internal.Identity
+namespace BugseePlugin.Internal.Identity
 {
     /// <summary>
     /// Holds the current identity. <see cref="Replace"/> swaps it atomically; the platform adapter

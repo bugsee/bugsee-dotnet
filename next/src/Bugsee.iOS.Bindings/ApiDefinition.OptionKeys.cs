@@ -4,7 +4,7 @@
 using Foundation;
 using ObjCRuntime;
 
-namespace Bugsee.iOS.Bindings;
+namespace BugseePlugin.Bindings.iOS;
 
 [Internal]
 [Static]

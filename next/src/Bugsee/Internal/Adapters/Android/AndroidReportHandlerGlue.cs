@@ -1,8 +1,8 @@
 using System;
-using Bugsee.Internal.Reports;
-using Bugsee.Internal.Safety;
+using BugseePlugin.Internal.Reports;
+using BugseePlugin.Internal.Safety;
 
-namespace Bugsee.Internal.Adapters.Droid;
+namespace BugseePlugin.Internal.Adapters.Droid;
 
 /// <summary>
 /// The managed half of the Android report hooks (workbook 8, sync report 5.3/5.4). The Java adapter already completes

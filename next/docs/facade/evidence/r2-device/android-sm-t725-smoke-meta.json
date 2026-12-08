@@ -1,0 +1,51 @@
+{
+ "serial": "<allowed-android-device>",
+ "scenario": "smoke",
+ "nonce": "96301485",
+ "started": 1796301485.823393,
+ "physical": true,
+ "model": "SM-T725",
+ "android": "11",
+ "reverse_before": "\n",
+ "install": "Serving...\nPerforming Incremental Install\n\nException occurred while executing 'install-incremental':\njava.lang.IllegalArgumentException: Incremental installation not allowed.\n\tat com.android.server.pm.PackageInstallerSession.<init>(PackageInstallerSession.java:655)\n\tat com.android.server.pm.Packag\nPerforming Streamed Install\nSuccess",
+ "adb_start": [
+  "shell",
+  "am",
+  "start",
+  "-W",
+  "-a",
+  "android.intent.action.MAIN",
+  "-c",
+  "android.intent.category.LAUNCHER",
+  "-n",
+  "com.bugsee.sample.maui/crc64c24b7414b1304e56.MainActivity",
+  "--es",
+  "scenario",
+  "smoke",
+  "--es",
+  "endpoint",
+  "http://127.0.0.1:8231",
+  "--es",
+  "nonce",
+  "96301485",
+  "--es",
+  "signal",
+  "segv",
+  "--es",
+  "crash-signals",
+  "all"
+ ],
+ "am_start": "Starting: Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] cmp=com.bugsee.sample.maui/crc64c24b7414b1304e56.MainActivity (has extras) }\nStatus: ok\nLaunchState: COLD\nActivity: com.bugsee.sample.maui/crc64c24b7414b1304e56.MainActivity\nTotalTime: 9267\nWaitTime: 9353\nComplete",
+ "pid": "9105",
+ "summary": {
+  "total": 7,
+  "by_route": {
+   "POST /v2/sessions": 1,
+   "POST /v2/issues": 2,
+   "PUT /upload/1": 2,
+   "PUT /upload/2": 2
+  }
+ },
+ "reverse_removed": "",
+ "ended": 1796301583.182475
+}

@@ -1,8 +1,8 @@
 using System;
 using System.Threading;
-using Bugsee.Internal.Privacy;
+using BugseePlugin.Internal.Privacy;
 
-namespace Bugsee.Internal.Adapters.Ios
+namespace BugseePlugin.Internal.Adapters.Ios
 {
     /// <summary>
     /// iOS display metrics for the secure-rectangle registry: the screen in POINTS (iOS takes points, so the registry's

@@ -1,13 +1,13 @@
 using System.IO;
 using System;
 using System.Collections.Generic;
-using Bugsee.Internal.Adapters.Ios;
-using Bugsee.Internal.Channel;
-using Bugsee.Internal.Lifecycle;
-using Bugsee.Internal.Privacy;
-using Bugsee.Internal.Reports;
+using BugseePlugin.Internal.Adapters.Ios;
+using BugseePlugin.Internal.Channel;
+using BugseePlugin.Internal.Lifecycle;
+using BugseePlugin.Internal.Privacy;
+using BugseePlugin.Internal.Reports;
 
-namespace Bugsee.Tests.Adapters.Ios;
+namespace BugseePlugin.Tests.Adapters.Ios;
 
 internal sealed class FakeIosChannelNative : IIosChannelNative
 {
@@ -72,7 +72,16 @@ internal sealed class FakeIosBridge : IIosBridgeNative
 
     public void ShowReportDialog(string? summary, string? description, int severity, IReadOnlyList<string>? labels) { }
 
-    public void DeleteCollectedData(bool includingIntermediate, bool includingBundles, Action<bool>? completion) { }
+    public (bool Intermediate, bool Bundles)? Deleted;
+    public Action<bool>? DeleteCompletion;
+    public Exception? ThrowOnDelete;
+
+    public void DeleteCollectedData(bool includingIntermediate, bool includingBundles, Action<bool>? completion)
+    {
+        if (ThrowOnDelete != null) throw ThrowOnDelete;
+        Deleted = (includingIntermediate, includingBundles);
+        DeleteCompletion = completion;
+    }
 }
 
 internal sealed class FakeMain : IIosMainThread
@@ -147,6 +156,8 @@ internal sealed class FakeIosReport : IIosReportNative
     public readonly List<IReadOnlyList<string>> LabelSets = new();
     public readonly List<string> Attachments = new();
     public bool Refuse { get; set; }
+    /// <summary>What +[Bugsee reportHandlerCompletionAwaited] answered when the callback arrived (default: a live report).</summary>
+    public bool CompletionAwaited { get; set; } = true;
 
     public void ReplaceLabels(IReadOnlyList<string> labels) => LabelSets.Add(labels);
     public void ClearLabels() { }
@@ -183,5 +194,5 @@ internal static class IosT
 
     public static IosAdapterCore Core(FakeIosBridge? bridge = null, FakeMain? main = null, FakeScreen? screen = null,
         FakeStatusSource? status = null, ManualDeadlines? deadlines = null)
-        => new IosAdapterCore(bridge ?? new FakeIosBridge(), main ?? new FakeMain(), screen ?? new FakeScreen(), status, deadlines ?? new ManualDeadlines(), new Bugsee.Tests.Channel.InlineScheduler());
+        => new IosAdapterCore(bridge ?? new FakeIosBridge(), main ?? new FakeMain(), screen ?? new FakeScreen(), status, deadlines ?? new ManualDeadlines(), new BugseePlugin.Tests.Channel.InlineScheduler());
 }

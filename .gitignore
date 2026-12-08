@@ -316,3 +316,5 @@ Bugsee.Android.Bindings/Jars/bugsee-android.aar
 /.yarn/
 
 dependencies/dynamic
+# Real device ids allowed by next/scripts/device/device_guard.py (never commit; see devices.local.example.json)
+next/scripts/device/devices.local.json

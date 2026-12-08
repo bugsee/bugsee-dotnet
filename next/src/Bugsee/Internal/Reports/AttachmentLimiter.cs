@@ -1,7 +1,7 @@
 using System;
 using System.IO;
 
-namespace Bugsee.Internal.Reports;
+namespace BugseePlugin.Internal.Reports;
 
 internal enum AttachmentRefusal
 {
@@ -47,9 +47,10 @@ internal sealed class AttachmentReservation : IDisposable
 }
 
 /// <summary>
-/// Client-side attachment limits (workbook 8.3.3, 8.4.6): 3 MB per attachment and 5 per report. The SDK limits are NOT
-/// in Android 7.6.1 (MAX_ATTACHMENTS = 1000, no size cap; the 5/3 MB limit is an unmerged PR) or iOS 7.1.0
-/// (kBGSMaxReportAttachments = 1000, no size cap; the limit is unreleased on main), so the wrapper enforces them.
+/// Client-side attachment limits (workbook 8.3.3, 8.4.6): 3 MB per attachment and 5 per report. Android 7.7.0 (#867) and iOS 7.2.0
+/// (#354) enforce the same 5 / 3 MB themselves (7.6.1 / 7.1.0 did not: 1000 and no size cap), so on the pinned SDKs this limiter and the
+/// SDK agree; it stays because the Android floor is 7.5.0, because a refusal here is a result in one place and not a logged drop
+/// (iOS drops silently apart from a console line, an Android stream is cut off), and so a slot is returned when the SDK refuses.
 /// A refusal is a result, never an exception: the proxy surfaces it as null like the SDKs do. The limiter is
 /// per report; it holds a counter only. "3 MB" is 3 * 1024 * 1024 bytes: decided, and it is the constant the unreleased SDK changes use
 /// (Android #867 MAX_ATTACHMENT_BYTES, iOS #354 "3,145,728 bytes"). A file of exactly that size is accepted.

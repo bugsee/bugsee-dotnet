@@ -1,0 +1,43 @@
+# Android SDK 7.7.0 appearance keys. NOT hand-written: extracted from the pinned source (git tag v7.7.0 of the Android SDK repo).
+# [report]   String constants of library/src/main/java/com/bugsee/library/contracts/appearance/ReportAppearance.java
+# [feedback] const val String constants of feedback/src/main/java/com/bugsee/library/contracts/appearance/FeedbackAppearance.kt
+# Format: "<key> <kind>": kind color for a Color setter (Appearance.setColor), string for Appearance.setString (the *Placeholder keys, WB 14.2).
+
+[report]
+Report::ActionBarColor color
+Report::EditTextBackgroundColor color
+Report::VersionColor color
+Report::TextColor color
+Report::HintColor color
+Report::ActionBarTextColor color
+Report::ActionBarButtonBackgroundClickedColor color
+Report::BackgroundColor color
+Report::SeverityLabelActiveColor color
+Report::SummaryPlaceholder string
+Report::DescriptionPlaceholder string
+Report::LabelsPlaceholder string
+Report::EmailPlaceholder string
+[feedback]
+Feedback::ActionBarColor color
+Feedback::BackgroundColor color
+Feedback::ActionBarButtonBackgroundClickedColor color
+Feedback::IncomingBubbleColor color
+Feedback::OutgoingBubbleColor color
+Feedback::IncomingTextColor color
+Feedback::OutgoingTextColor color
+Feedback::DateTextColor color
+Feedback::TitleTextColor color
+Feedback::EmailSkipTextColor color
+Feedback::EmailSkipBackgroundClickedColor color
+Feedback::EmailBackgroundColor color
+Feedback::EmailContinueNotActiveColor color
+Feedback::EmailContinueActiveColor color
+Feedback::EmailContinueClickedColor color
+Feedback::InputTextColor color
+Feedback::InputTextHintColor color
+Feedback::BottomDelimiterColor color
+Feedback::LoadingBarBackgroundColor color
+Feedback::LoadingTextColor color
+Feedback::ErrorTextColor color
+Feedback::VersionChangedBackgroundColor color
+Feedback::VersionChangedTextColor color

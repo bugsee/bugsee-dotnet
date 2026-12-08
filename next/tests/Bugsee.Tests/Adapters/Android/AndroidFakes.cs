@@ -2,14 +2,14 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using Bugsee.Internal.Adapters.Droid;
-using Bugsee.Internal.Channel;
-using Bugsee.Internal.Identity;
-using Bugsee.Internal.Lifecycle;
-using Bugsee.Internal.Privacy;
-using Bugsee.Internal.Reports;
+using BugseePlugin.Internal.Adapters.Droid;
+using BugseePlugin.Internal.Channel;
+using BugseePlugin.Internal.Identity;
+using BugseePlugin.Internal.Lifecycle;
+using BugseePlugin.Internal.Privacy;
+using BugseePlugin.Internal.Reports;
 
-namespace Bugsee.Tests.Adapters.Android;
+namespace BugseePlugin.Tests.Adapters.Android;
 
 internal static class AndroidSignatures
 {
@@ -208,7 +208,7 @@ internal sealed class Harness
     public FakeWrapperNative Native { get; } = new();
     public FakeChannelNative Channel { get; } = new();
     public FakeDisplays Displays { get; } = new();
-    public ChannelHolder Holder { get; } = new(scheduler: new Bugsee.Tests.Channel.InlineScheduler());
+    public ChannelHolder Holder { get; } = new(scheduler: new BugseePlugin.Tests.Channel.InlineScheduler());
     public LifecycleDispatcher Lifecycle { get; } = new();
     public IdentityHolder Identity { get; } = new(WrapperIdentity.Bootstrap("0.1.0"));
     public SecureRegionRegistry Registry { get; }

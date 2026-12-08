@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Bugsee.Internal.Channel
+namespace BugseePlugin.Internal.Channel
 {
     /// <summary>
     /// Breadcrumb level mapping by NAME (workbook 5.3.5). The two SDKs number their levels in opposite
@@ -26,13 +26,13 @@ namespace Bugsee.Internal.Channel
 
         // ---- fixture values: the ONE place ----
 
-        /// <summary>Android 7.6.1 <c>Breadcrumb.Level</c>. Every managed name has a rung.</summary>
+        /// <summary>Android 7.7.0 <c>Breadcrumb.Level</c>. Every managed name has a rung.</summary>
         public static readonly IReadOnlyDictionary<string, int> AndroidValues = new Dictionary<string, int>(StringComparer.Ordinal)
         {
             { Debug, 1 }, { Info, 2 }, { Warning, 3 }, { Error, 4 }, { Fatal, 5 },
         };
 
-        /// <summary>iOS 7.1.0 <c>BugseeLogLevel</c>. There is no fatal rung: fatal is stored as error.</summary>
+        /// <summary>iOS 7.2.0 <c>BugseeLogLevel</c>. There is no fatal rung: fatal is stored as error.</summary>
         public static readonly IReadOnlyDictionary<string, int> IosValues = new Dictionary<string, int>(StringComparer.Ordinal)
         {
             { Debug, 4 }, { Info, 3 }, { Warning, 2 }, { Error, 1 }, { Fatal, 1 },

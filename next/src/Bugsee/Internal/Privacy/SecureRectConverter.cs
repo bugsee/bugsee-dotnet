@@ -1,6 +1,6 @@
 using System;
 
-namespace Bugsee.Internal.Privacy;
+namespace BugseePlugin.Internal.Privacy;
 
 /// <summary>
 /// Managed unit to native unit conversion (workbook 6.1.2, 6.3, 6.8.8). Order matters and is fixed:

@@ -3,7 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 
-namespace Bugsee.iOS.Bindings.Tests;
+namespace BugseePlugin.Bindings.iOS.Tests;
 
 /// <summary>Just enough Objective-C reading for structural assertions on the glue: strip comments, find a method body.</summary>
 internal static class ObjcSource

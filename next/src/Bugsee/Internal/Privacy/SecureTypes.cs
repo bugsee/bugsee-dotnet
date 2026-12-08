@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Bugsee.Internal.Privacy;
+namespace BugseePlugin.Internal.Privacy;
 
 /// <summary>
 /// The unit the target SDK takes for secure rectangles (workbook 6.3): iOS takes points, Android takes physical

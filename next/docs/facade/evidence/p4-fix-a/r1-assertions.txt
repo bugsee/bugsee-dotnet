@@ -1,0 +1,17 @@
+PASS lifecycle.launch-order: Launching,Launched,BlackoutStarted,BlackoutEnded,BeforeReportAssembled,AfterReportAssembled,BeforeReportUploaded,ReportUploadFailedWithFutureRetry,BeforeReportUploaded,ReportUploadFailedWithFutureRetry
+FAIL status.before-launch: status before LaunchAsync=Stopped
+FAIL status.transitions: Stopped>Launching,Launching>Launched
+PASS lifecycle.upload-order: Launching,Launched,BlackoutStarted,BlackoutEnded,BeforeReportAssembled,AfterReportAssembled,BeforeReportUploaded,ReportUploadFailedWithFutureRetry,BeforeReportUploaded,ReportUploadFailedWithFutureRetry
+PASS lifecycle.blackout: Launching,Launched,BlackoutStarted,BlackoutEnded,BeforeReportAssembled,AfterReportAssembled,BeforeReportUploaded,ReportUploadFailedWithFutureRetry,BeforeReportUploaded,ReportUploadFailedWithFutureRetry
+PASS blackout.state: blackout={
+PASS attachments.limits: results=True,False,True,True,True,True,False
+PASS bundle.facade-present: 0003-PUT-upload_1.bin
+PASS logs.filter-redacts-captured: leaked=0
+PASS logs.filter-redacts-api: leaked=0
+PASS logs.kept-once: count=1
+PASS logs.trace-once: count=1
+PASS logs.console-once: count=1
+PASS attachments.bundle: attachment sizes=10,11,12,13,3145728
+PASS network.dead-port-once: before events=1 mechanisms=dotnet
+PASS network.harness-not-captured: network events for the harness evidence endpoint=0
+FAIL network.authorization-redacted: unredacted Authorization headers=1

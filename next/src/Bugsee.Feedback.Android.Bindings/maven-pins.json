@@ -1,0 +1,6 @@
+{
+  "_comment": "Independent integrity pin for the feedback AAR the binding downloads: expected SHA-256 per pinned feedback version (versions.json android.feedbackSdk). Same rule as ../Bugsee.Android.Bindings/maven-pins.json: Central serves the AAR's .sha1 from the same origin, so it only detects corruption; this committed SHA-256 is the pin (it equals the sha256 in the artefact's Gradle module metadata, read once). When the pin moves, download the AAR once, check it against Central's .sha1, add the new entry.",
+  "7.7.0": {
+    "bugsee-android-feedback": "79139d8a2d232d1eeaf69f9c98c8fc0a8a74a5025b3d4fbbc99c365e96ffffdc"
+  }
+}

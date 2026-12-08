@@ -1,7 +1,7 @@
 using System.IO;
 using System.Linq;
 
-namespace Bugsee.Android.Bindings.Tests;
+namespace BugseePlugin.Bindings.Android.Tests;
 
 /// <summary>The JDK and android.jar the binding build resolved (written by the build to obj/bugsee-maven/toolchain.txt).</summary>
 internal sealed class Toolchain

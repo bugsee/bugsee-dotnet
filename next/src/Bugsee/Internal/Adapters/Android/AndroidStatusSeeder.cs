@@ -1,8 +1,8 @@
 using System;
-using Bugsee.Internal.Channel;
-using Bugsee.Internal.Lifecycle;
+using BugseePlugin.Internal.Channel;
+using BugseePlugin.Internal.Lifecycle;
 
-namespace Bugsee.Internal.Adapters.Droid;
+namespace BugseePlugin.Internal.Adapters.Droid;
 
 /// <summary>
 /// Gives <see cref="ChannelHolder"/> the status when the managed layer starts AFTER the SDK already launched (4.4): the
@@ -29,7 +29,7 @@ internal sealed class AndroidStatusSeeder
     /// <summary>Test seam: runs after the newer transition was read and before it is re-applied, where another event can race in.</summary>
     internal Action? BeforeReapply { get; set; }
 
-    // The constant names of com.bugsee.library.contracts.lifecycle.BugseeStatus (SDK 7.6.1). Pinned against the AAR by
+    // The constant names of com.bugsee.library.contracts.lifecycle.BugseeStatus (SDK 7.7.0). Pinned against the AAR by
     // AndroidStatusNamesPinTests in the bindings tests; deliberately NOT the lifecycle event names, which merely look alike.
     internal const string NativeLaunching = "Launching";
     internal const string NativeLaunched = "Launched";

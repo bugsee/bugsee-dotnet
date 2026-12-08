@@ -1,19 +1,20 @@
 using System;
 using System.Collections.Generic;
-using Bugsee.Internal.Adapters.Droid;
-using Bugsee.Internal.Channel;
-using Bugsee.Internal.Identity;
-using Bugsee.Internal.Lifecycle;
-using Bugsee.Internal.Privacy;
-using Bugsee.Internal.Reports;
+using BugseePlugin.Internal.Adapters.Droid;
+using BugseePlugin.Internal.Channel;
+using BugseePlugin.Internal.Identity;
+using BugseePlugin.Internal.Lifecycle;
+using BugseePlugin.Internal.Privacy;
+using BugseePlugin.Internal.Reports;
 
-namespace Bugsee.Platforms.Droid;
+namespace BugseePlugin.Platforms.Droid;
 
 /// <summary>
 /// THIN entry point of the Android adapter: builds the neutral <see cref="AndroidAdapterCore"/> over the binding and
 /// exposes the shared pieces the facade composes with (channel holder, lifecycle, secure-rectangle registry, identity).
-/// It owns no logic. It does NOT call <c>notifyWrapperReady</c>: <see cref="ReleaseStartupHold"/> is the contract and the
-/// facade calls it after launch. The wrapper itself was registered natively by the provider; this attaches to it.
+/// It owns no logic. <see cref="ReleaseStartupHold"/> is the contract and the facade calls it after launch through the
+/// <c>AndroidLifecycleNative</c> seam (Platforms/Android/Facade/Lifecycle); the bindings manifest asks for the hold, so that call must exist.
+/// The wrapper itself was registered natively by the provider; this attaches to it.
 /// </summary>
 internal sealed class AndroidPlatformHost
 {

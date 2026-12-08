@@ -31,6 +31,28 @@ static void BGSNetRunOnMain(dispatch_block_t block) {
     }
 }
 
+// The ONE place the glue waits, and only for appearance (facade group 2): inline on main, otherwise queued to main and
+// waited for with a finite bound, never forever. Returns NO when the block did not finish in time; it still runs later.
+static _Atomic(double) gBGSNetMainSyncTimeout = 2.0;
+
+static BOOL BGSNetRunOnMainBounded(dispatch_block_t block) {
+    if ([NSThread isMainThread]) {
+        block();
+        return YES;
+    }
+    dispatch_semaphore_t finished = dispatch_semaphore_create(0);
+    dispatch_async(dispatch_get_main_queue(), ^{
+        block();
+        dispatch_semaphore_signal(finished);
+    });
+    return dispatch_semaphore_wait(finished, dispatch_time(DISPATCH_TIME_NOW, (int64_t)(atomic_load(&gBGSNetMainSyncTimeout) * NSEC_PER_SEC))) == 0;
+}
+
+// Appearance is reached by property name; only the report and feedback properties of the SDK's theme are open to the facade.
+static BOOL BGSNetThemeNameAllowed(NSString *name) {
+    return [name isKindOfClass:[NSString class]] && ([name hasPrefix:@"report"] || [name hasPrefix:@"feedback"]);
+}
+
 #pragma mark - Call-once guard
 
 @interface BGSNetOnce : NSObject {
@@ -293,6 +315,18 @@ static BGSNetWrapper *BGSNetSharedWrapper(void) {
     });
 }
 
++ (void)relaunchWithOptions:(NSDictionary<NSString *, id> *)options
+               crashSignals:(NSNumber *)crashSignals
+                    started:(void (^)(BOOL))started {
+    // Registration first and the same option assembly as launch: a relaunch must keep wrapper_info (the SDK keys its
+    // .NET crash handling off it) and the explicit crash signals.
+    [self ensureRegistered];
+    NSDictionary<NSString *, id> *launchOptions = [self launchOptionsFromOptions:options crashSignals:crashSignals];
+    BGSNetRunOnMain(^{
+        [Bugsee relaunchWithOptions:[BugseeOptions optionsFrom:launchOptions] started:started];
+    });
+}
+
 #pragma mark Other calls that start the SDK or touch UIKit
 
 + (void)stop:(void (^)(void))completion {
@@ -320,6 +354,87 @@ static BGSNetWrapper *BGSNetSharedWrapper(void) {
     BGSNetRunOnMain(^{
         [Bugsee deleteCollectedDataOnDevice:includingIntermediate includingBundles:includingBundles completion:completion];
     });
+}
+
+#pragma mark UIKit-touching public calls
+
++ (void)captureViewHierarchy {
+    BGSNetRunOnMain(^{
+        [Bugsee captureViewHierarchy];
+    });
+}
+
++ (void)addSecureView:(id)view {
+    BGSNetRunOnMain(^{
+        [Bugsee addSecureView:view];
+    });
+}
+
++ (void)removeSecureView:(id)view {
+    BGSNetRunOnMain(^{
+        [Bugsee removeSecureView:view];
+    });
+}
+
++ (void)addSecureWebView:(id)webView {
+    BGSNetRunOnMain(^{
+        [Bugsee addSecureWebView:webView];
+    });
+}
+
+#pragma mark Appearance
+
++ (BOOL)reportHandlerCompletionAwaited {
+    return Bugsee.reportHandlerCompletionAwaited;
+}
+
++ (NSTimeInterval)mainSyncTimeoutSeconds {
+    return atomic_load(&gBGSNetMainSyncTimeout);
+}
+
++ (void)setMainSyncTimeoutSeconds:(NSTimeInterval)seconds {
+    atomic_store(&gBGSNetMainSyncTimeout, MIN(MAX(seconds, 0.05), 10.0));
+}
+
++ (BOOL)setAppearanceValue:(id)value forName:(NSString *)name {
+    if (!BGSNetThemeNameAllowed(name)) {
+        return NO;
+    }
+    NSString *key = [name copy];
+    __block BOOL applied = NO;
+    BOOL finished = BGSNetRunOnMainBounded(^{
+        @try {
+            id theme = [Bugsee getAppearance];
+            NSString *setter = [NSString stringWithFormat:@"set%@%@:", [[key substringToIndex:1] uppercaseString], [key substringFromIndex:1]];
+            // a read-only or unknown property has no setter: rejected, nothing is thrown
+            if ([theme respondsToSelector:NSSelectorFromString(setter)]) {
+                [theme setValue:value forKey:key];
+                applied = YES;
+            }
+        } @catch (NSException *exception) {
+            applied = NO;  // never logged and never formatted (workbook 1.6)
+        }
+    });
+    return finished && applied;
+}
+
++ (id)appearanceValueForName:(NSString *)name {
+    if (!BGSNetThemeNameAllowed(name)) {
+        return nil;
+    }
+    NSString *key = [name copy];
+    __block id result = nil;
+    BOOL finished = BGSNetRunOnMainBounded(^{
+        @try {
+            id theme = [Bugsee getAppearance];
+            if ([theme respondsToSelector:NSSelectorFromString(key)]) {
+                result = [theme valueForKey:key];
+            }
+        } @catch (NSException *exception) {
+            result = nil;
+        }
+    });
+    return finished ? result : nil;
 }
 
 @end

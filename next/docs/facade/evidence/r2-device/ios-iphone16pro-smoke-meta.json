@@ -1,0 +1,34 @@
+{
+ "udid": "<allowed-ios-device>",
+ "scenario": "smoke",
+ "nonce": "96302372",
+ "started": 1796302372.667524,
+ "endpoint": "http://192.168.31.104:8241",
+ "crash_signals": "all",
+ "signal": "segv",
+ "device": {
+  "model": "iPhone 16 Pro",
+  "product": "iPhone17,1",
+  "os": "27.2.1",
+  "build": "24B156"
+ },
+ "lock_state": {
+  "deviceIdentifier": "<allowed-ios-device>",
+  "passcodeRequired": false,
+  "unlockedSinceBoot": true
+ },
+ "install": "App installed:\n\u2022 bundleID: com.bugsee.sample.maui\n\u2022 installationURL: file:///private/var/containers/Bundle/Application/FB3352B3-77B9-4BF7-8D46-1E306D74F6D0/Bugsee.Sample.Maui.app/\n\u2022 launchServicesIdentifier: unknown\n\u2022 databaseUUID: E462F629-DEE5-4146-8E4F-8208572298C9\n\u2022 databaseSequenceNumber: 2676\n\u2022 options:",
+ "launcher_exit": null,
+ "running_after_wait": [
+  "file:///private/var/containers/Bundle/Application/FB3352B3-77B9-4BF7-8D46-1E306D74F6D0/Bugsee.Sample.Maui.app/Bugsee.Sample.Maui"
+ ],
+ "copy_container": [
+  0,
+  "File received from Device\n/Volumes/External2TB/tmp-claude/claude-501/-Volumes-External2TB-Projects-Bugsee-cross-dotnet/419ebe10-23ce-48f0-a598-cb595477306f/scratchpad/dev/ios/smoke/container"
+ ],
+ "summary": {
+  "total": 0,
+  "by_route": {}
+ },
+ "ended": 1796302442.404381
+}

@@ -1,18 +1,18 @@
 using System;
-using Bugsee.Internal.Reports;
-using Bugsee.Internal.Safety;
+using BugseePlugin.Internal.Reports;
+using BugseePlugin.Internal.Safety;
 using Xunit;
 
-namespace Bugsee.Tests.Reports;
+namespace BugseePlugin.Tests.Reports;
 
 public class SeverityRulesTests
 {
     [Theory]
     [InlineData(NativePlatform.Ios)]
     [InlineData(NativePlatform.Android)]
-    public void NativeZeroIsNullNeverALevel(NativePlatform platform)
+    public void NativeZeroIsNullNeverALevel(object platform)
     {
-        Assert.Null(SeverityRules.FromNative(platform, 0));
+        Assert.Null(SeverityRules.FromNative((NativePlatform)platform, 0));
     }
 
     [Theory]

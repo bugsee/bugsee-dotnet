@@ -1,7 +1,7 @@
 using System;
-using Bugsee.Internal.Lifecycle;
+using BugseePlugin.Internal.Lifecycle;
 
-namespace Bugsee.Internal.Adapters.Ios
+namespace BugseePlugin.Internal.Adapters.Ios
 {
     /// <summary>
     /// The managed receiver of everything the glue's <c>BGSNetWrapperDelegate</c> forwards. It only routes; each concern

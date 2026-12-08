@@ -4,10 +4,10 @@ using Android.App;
 using Android.Content;
 using Android.Hardware.Display;
 using Android.Util;
-using Bugsee.Internal.Adapters.Droid;
-using Bugsee.Internal.Privacy;
+using BugseePlugin.Internal.Adapters.Droid;
+using BugseePlugin.Internal.Privacy;
 
-namespace Bugsee.Platforms.Droid;
+namespace BugseePlugin.Platforms.Droid;
 
 /// <summary>
 /// THIN: per-display geometry in PHYSICAL PIXELS plus the display ids (workbook 6.3). Read on every call, never cached

@@ -4,10 +4,10 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Text.RegularExpressions;
-using Bugsee.Internal.Lifecycle;
+using BugseePlugin.Internal.Lifecycle;
 using Xunit;
 
-namespace Bugsee.Tests.Lifecycle;
+namespace BugseePlugin.Tests.Lifecycle;
 
 public class LifecycleDispatcherTests
 {

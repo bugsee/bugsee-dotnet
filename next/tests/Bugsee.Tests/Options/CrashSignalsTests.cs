@@ -1,11 +1,11 @@
 using System;
 using System.Linq;
-using Bugsee.Internal.Options;
-using Bugsee.Internal.Safety;
-using Bugsee.Tests.Reports;
+using BugseePlugin.Internal.Options;
+using BugseePlugin.Internal.Safety;
+using BugseePlugin.Tests.Reports;
 using Xunit;
 
-namespace Bugsee.Tests.Options;
+namespace BugseePlugin.Tests.Options;
 
 /// <summary>Crash-signal bit values verified against both pinned SDKs (iOS BugseeCrashSignals, Android NDK CrashSignals).</summary>
 public class CrashSignalsTests

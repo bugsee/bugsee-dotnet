@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using Foundation;
 
-namespace Bugsee.Platforms.Ios
+namespace BugseePlugin.Platforms.Ios
 {
     /// <summary>Type conversions only (no decisions). Shapes are fixed by the callers in Internal/Adapters/iOS.</summary>
     internal static class NativeConversions

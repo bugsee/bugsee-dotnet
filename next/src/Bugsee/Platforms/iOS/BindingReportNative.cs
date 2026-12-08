@@ -1,21 +1,25 @@
 using System;
 using System.Collections.Generic;
-using Bugsee.Internal.Adapters.Ios;
-using Bugsee.iOS.Bindings;
+using BugseePlugin.Internal.Adapters.Ios;
+using BugseePlugin.Bindings.iOS;
 using Foundation;
 
-namespace Bugsee.Platforms.Ios
+namespace BugseePlugin.Platforms.Ios
 {
     /// <summary><see cref="IIosReportNative"/> over the SDK's <c>BGSReportContract</c>. Conversions only.</summary>
     internal sealed class BindingReportNative : IIosReportNative
     {
         private readonly BGSReportContract _report;
+        private readonly bool _completionAwaited;
 
         public BindingReportNative(BGSReportContract report)
         {
             _report = report ?? throw new ArgumentNullException(nameof(report));
+            // Read here, on the SDK's callback thread, synchronously: the answer describes the calling thread only.
+            _completionAwaited = BGSNetBridge.ReportHandlerCompletionAwaited;
         }
 
+        public bool CompletionAwaited => _completionAwaited;
         public string ReportId => _report.ReportId;
         public string ReportType => _report.Type;
 
@@ -26,7 +30,7 @@ namespace Bugsee.Platforms.Ios
         public int Severity
         {
             get => (int)(ulong)_report.Severity;
-            set => _report.Severity = (BugseeSeverityLevel)(ulong)value;
+            set => _report.Severity = (Bindings.iOS.BugseeSeverityLevel)(ulong)value;
         }
 
         public int AttachmentCount => (int)_report.Attachments.Count;

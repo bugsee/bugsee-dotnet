@@ -1,7 +1,7 @@
 using System;
 using System.Threading;
 
-namespace Bugsee.Internal.Channel
+namespace BugseePlugin.Internal.Channel
 {
     /// <summary>
     /// Hands managed network events to the channel (workbook 5.3.1 to 5.3.3).
@@ -11,7 +11,7 @@ namespace Bugsee.Internal.Channel
     ///   way to ask this class for <c>false</c>.
     /// - iOS drops network events while Launching; <see cref="ChannelHolder"/> holds them until Launched using
     ///   <see cref="ChannelPlatformFacts.HoldsNetworkUntilLaunched"/> (5.3.3).
-    /// - Building the native event is the adapter's job. On iOS 7.1.0 the native factory returns nil, recorded as
+    /// - Building the native event is the adapter's job. On iOS 7.2.0 the native factory returns nil, recorded as
     ///   <see cref="ChannelPlatformFacts.NativeNetworkFactoryReturnsNull"/>; the adapter must use the public
     ///   initializer and still submit through here.
     /// </summary>

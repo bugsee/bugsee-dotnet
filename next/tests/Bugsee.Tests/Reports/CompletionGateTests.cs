@@ -1,10 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-using Bugsee.Internal.Reports;
+using BugseePlugin.Internal.Reports;
 using Xunit;
 
-namespace Bugsee.Tests.Reports;
+namespace BugseePlugin.Tests.Reports;
 
 public class CompletionGateTests
 {

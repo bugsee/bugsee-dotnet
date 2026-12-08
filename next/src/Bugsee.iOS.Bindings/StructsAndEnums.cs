@@ -4,7 +4,7 @@
 using System;
 using ObjCRuntime;
 
-namespace Bugsee.iOS.Bindings;
+namespace BugseePlugin.Bindings.iOS;
 
 /// <summary>BugseeSeverityLevel (BugseeConstants.h). Note iOS names value 1 "Low"; Android names it VeryLow.</summary>
 [Native]
@@ -68,4 +68,16 @@ internal enum BugseeNetworkType : ulong
 	Network = 0,
 	WebSocket = 1,
 	UDPSocket = 2,
+}
+
+/// <summary>BGSSpanStatus (BGSSpan.h). The facade maps its own status by name; the values are the SDK's.</summary>
+[Native]
+internal enum BGSSpanStatus : long
+{
+	Ok = 0,
+	Error = 1,
+	Timeout = 2,
+	Cancelled = 3,
+	DeadlineExceeded = 4,
+	Unknown = 5,
 }

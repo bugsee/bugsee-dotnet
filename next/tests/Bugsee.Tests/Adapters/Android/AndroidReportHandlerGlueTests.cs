@@ -1,9 +1,9 @@
 using System;
-using Bugsee.Internal.Adapters.Droid;
-using Bugsee.Internal.Reports;
+using BugseePlugin.Internal.Adapters.Droid;
+using BugseePlugin.Internal.Reports;
 using Xunit;
 
-namespace Bugsee.Tests.Adapters.Android;
+namespace BugseePlugin.Tests.Adapters.Android;
 
 public class AndroidReportHandlerGlueTests
 {
@@ -94,7 +94,7 @@ public class AndroidReportHandlerGlueTests
         r.Handler.Behavior = (_, _, _) => { };
         r.Glue.OnHook(ReportHook.Before, new object(), "r1", Live, false, r.Completion);
         Assert.Equal(TimeSpan.FromSeconds(18), r.Scheduler.LastDelay);
-        Assert.True(r.Glue.Deadline < ReportHandlerPolicy.Get(Bugsee.Internal.Safety.NativePlatform.Android, ReportPath.Live).PerHandlerBudget);
+        Assert.True(r.Glue.Deadline < ReportHandlerPolicy.Get(BugseePlugin.Internal.Safety.NativePlatform.Android, ReportPath.Live).PerHandlerBudget);
     }
 
     [Fact]

@@ -7,7 +7,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Xunit;
 
-namespace Bugsee.iOS.Bindings.Tests;
+namespace BugseePlugin.Bindings.iOS.Tests;
 
 /// <summary>ApiDefinition / StructsAndEnums against the values extracted from the pinned SDK
 /// (native-surface.json), and against docs/binding-surface.md (workbook 8.5, 9.6).</summary>
@@ -125,7 +125,12 @@ public class BindingSurfaceTests
                 var parts = Regex.Matches(d.Groups[2].Value, @"(\w+)\s*:\s*\(").Select(x => x.Groups[1].Value + ":").ToList();
                 declared.Add(parts.Count > 0 ? string.Concat(parts) : d.Groups[2].Value.Trim().Split(' ')[0]);
             }
-            foreach (Match p in Regex.Matches(m.Value, @"@property\(class[^)]*\)[^;]*?(\w+);")) declared.Add(p.Groups[1].Value);
+            foreach (Match p in Regex.Matches(m.Value, @"@property\((?<attrs>class[^)]*)\)[^;]*?(?<name>\w+);"))
+            {
+                var name = p.Groups["name"].Value;
+                declared.Add(name);
+                if (!p.Groups["attrs"].Value.Contains("readonly")) declared.Add("set" + char.ToUpperInvariant(name[0]) + name.Substring(1) + ":");
+            }
 
             var ours = ApiModel.Selectors(ApiModel.Types().Single(t => t.ObjcName == objc));
             var union = ours.Class.Concat(ours.Instance).ToHashSet();
@@ -231,9 +236,10 @@ public class BindingSurfaceTests
         {
             Assert.DoesNotContain(exports, e => e == selector);
         }
-        // Public-layer data calls are not bound on the Bugsee class (the channel carries them).
+        // The wrapper's own submit paths on the Bugsee class stay unbound (the channel carries them). The customer-facing
+        // log:level: and addBreadcrumb: forwards are bound for the facade (FacadeAdditionsTests).
         var bugsee = types.Single(t => t.ObjcName == "Bugsee");
-        Assert.DoesNotContain(bugsee.Members, m => m.Selector.StartsWith("addNetworkEvent") || m.Selector.StartsWith("addBreadcrumb") || m.Selector.StartsWith("log"));
+        Assert.DoesNotContain(bugsee.Members, m => m.Selector.StartsWith("addNetworkEvent") || m.Selector.EndsWith("requiresFiltering:"));
         Assert.DoesNotContain(types.Single(t => t.ObjcName == "BGSBugseeExchangeFactory").Members, m => m.Selector.StartsWith("createNetworkEvent"));
     }
 
@@ -257,7 +263,7 @@ public class BindingSurfaceTests
 
         using var now = JsonDocument.Parse(stdout);
         using var fixture = ApiModel.Fixture();
-        foreach (var section in new[] { "headers", "enums", "optionKeys", "lifecycleEventPrefix", "lifecycleEvents", "selectors" })
+        foreach (var section in new[] { "headers", "enums", "optionKeys", "lifecycleEventPrefix", "lifecycleEvents", "selectors", "theme" })
         {
             Assert.Equal(Canonical(now.RootElement.GetProperty(section)), Canonical(fixture.RootElement.GetProperty(section)));
         }

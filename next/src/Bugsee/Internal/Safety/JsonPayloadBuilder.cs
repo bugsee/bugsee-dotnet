@@ -4,7 +4,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 
-namespace Bugsee.Internal.Safety;
+namespace BugseePlugin.Internal.Safety;
 
 /// <summary>
 /// Builds JSON text for object payloads that cross the bridge (workbook 1.5.2). Explicit <c>null</c> members are

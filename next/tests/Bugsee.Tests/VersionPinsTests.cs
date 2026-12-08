@@ -6,7 +6,7 @@ using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Xunit;
 
-namespace Bugsee.Tests;
+namespace BugseePlugin.Tests;
 
 /// <summary>Workbook 1.1: one pin file, and a test that fails when a copy drifts.</summary>
 public class VersionPinsTests
@@ -46,6 +46,23 @@ public class VersionPinsTests
         var tfms = csproj.Descendants("TargetFrameworks").Single().Value.Split(';', StringSplitOptions.RemoveEmptyEntries);
         var expected = Pins.GetProperty("dotnet").GetProperty("targetFrameworks").EnumerateArray().Select(e => e.GetString()!).ToArray();
         Assert.Equal(expected, tfms);
+    }
+
+    /// <summary>The adopted native releases (docs/sdk-upgrade/7.7.0-7.2.0.md). A pin move edits this test together with the pins.</summary>
+    [Fact]
+    public void Pins_are_the_adopted_releases_Android_7_7_0_and_iOS_7_2_0()
+    {
+        var android = Pins.GetProperty("android");
+        var ios = Pins.GetProperty("ios");
+        Assert.Equal("7.7.0", android.GetProperty("sdk").GetString());
+        Assert.Equal("7.7.0", android.GetProperty("feedbackSdk").GetString());
+        Assert.Equal("7.7.0", Prop("BugseeAndroidSdkVersion"));
+        Assert.Equal("7.7.0", Prop("BugseeAndroidFeedbackSdkVersion"));
+        Assert.Equal("7.2.0", ios.GetProperty("sdk").GetString());
+        Assert.Equal("7.2.0", ios.GetProperty("feedbackSdk").GetString());
+        Assert.Equal("7.2.0", ios.GetProperty("feedbackSource").GetProperty("tag").GetString());
+        Assert.Equal("7.2.0", Prop("BugseeIosSdkVersion"));
+        Assert.Equal("7.2.0", Prop("BugseeIosFeedbackSdkVersion"));
     }
 
     [Fact]

@@ -1,6 +1,6 @@
 # Android binding surface
 
-Project: `src/Bugsee.Android.Bindings` (net8.0-android). Pins: Android SDK **7.6.1** (core and NDK), read from
+Project: `src/Bugsee.Android.Bindings` (net8.0-android). Pins: Android SDK **7.7.0** (core and NDK), read from
 `${BugseeAndroidSdkVersion}` in `build/Versions.props`, which `tests/Bugsee.Tests` ties to `versions.json`.
 
 `Transforms/Metadata.xml` removes every package, then keeps only what is listed here. The test project
@@ -22,6 +22,7 @@ Two rules shaped the list:
 | `DotNetWrapper` (Java) | `Java/com/bugsee/dotnet/wrapper/` | The one `BugseeWrapper` registered with the SDK. Java 8 default methods and a callback proxy in generated C# is the generator risk the Android sync report names; a thin Java adapter removes it and lets the SDK's calls be answered natively before a managed runtime exists. |
 | `WrapperDelegate` (Java interface) | same | The only thing C# implements: four methods, non-generic. |
 | `DotNetWrapperInitProvider` | same + `Native/AndroidManifest.xml` | Registers the wrapper from `onExtensionCreate()` at `android:initOrder="200"` (core provider is 100), before `Application.onCreate` (workbook 2.2). |
+| `DotnetManagedException` (Java) | `Java/com/bugsee/library/` | The managed-exception carrier for `Bugsee.logException` (facade F1, P5). Package `com.bugsee.library` and the name are the previous SDK's. Not logged, no cause, a null reason is an empty message. |
 | `WrapperIdentity.TYPE` | `WrapperIdentity.java` | The ONE spelling of the wrapper type string (2.4.3). |
 | `WrapperVersion.VERSION` | generated at build from `<BugseeWrapperVersion>` in the csproj | Compile-time constant registered natively (2.4.1); the Java source holds no copy. |
 | AAR packaging | `_BugseeBuildWrapperAar` target | `javac` against the core classes, then zipped with the manifest and a consumer ProGuard file into `dotnet-wrapper.aar`. The net8 class library writes a stub manifest for its own AAR, so the provider declaration has to travel in an AAR of our own to be merged into the app. Checked by building a scratch app (see Verification). |
@@ -56,6 +57,12 @@ exists while the hold is absent. So the facade change that adds the call is the 
 on, the SDK blacks out every display (video, touches, view hierarchy, screenshots) from the first frame until
 `channel.onWrapperReady()`, which closes the privacy window before the managed side has published its secure rectangles.
 
+- **Pairing (enforced both ways by `ProviderTests.HoldIsNeverOnWithoutAManagedCallerThatReleasesIt`):** the manifest hold and the
+  managed `DotNetWrapper.NotifyWrapperReady()` call are one change. Hold without a caller fails (permanently black recordings);
+  a caller without the hold also fails (the privacy window stays open). The module that wires the call (P2, plan A14) adds, in the
+  same change, inside `<application>` of `Native/AndroidManifest.xml`:
+  `<meta-data android:name="com.bugsee.wrapper-hold" android:value="true" />`. The key is the SDK's own (a test finds it in the
+  pinned core classes). P1 reviews that manifest line; nothing else in this project changes.
 - **Release:** the managed layer will call `DotNetWrapper.notifyWrapperReady()` once its secure rectangles are published
   (not implemented yet). The call is idempotent, sticky if it comes before launch, and a no-op when no hold was requested.
 - **When recording would stay black** (the hold is never released): the managed side never reaches the call. For example the
@@ -92,7 +99,10 @@ Every type here appears in the trimmed API. `Bugsee` is further trimmed to the m
 |---|---|
 | `com.bugsee.dotnet.wrapper.DotNetWrapper` | Managed-facing handle of the adapter: instance, channel getter, delegate setter, identity refinement, secure-rectangle publishing, ready signal. |
 | `com.bugsee.dotnet.wrapper.WrapperDelegate` | The four-method interface C# implements for lifecycle, view hierarchy and report handler hooks. |
+| `com.bugsee.library.DotnetManagedException` | Hand-written carrier (Java/): the Throwable a managed exception travels in to `logException` (facade F1); message is the managed JSON document, nothing else. Same name and package as the previous SDK. |
 | `com.bugsee.library.Bugsee` | Public API the customer-facing layer forwards to (members below). |
+| `com.bugsee.library.contracts.appearance.Appearance` | Return of `Bugsee.getAppearance` (facade H1, group 2): `setColor`/`getColor`/`setString`/`getString` by name; `toMap` is bound with it. |
+| `com.bugsee.library.contracts.appearance.ReportAppearance` | The SDK's own report appearance names (`Report::TextColor`, ...), constants only, so the facade's name table is extracted from the SDK and not typed (design rule 7). |
 | `com.bugsee.library.contracts.common.Callback1` | Completion callback of `launch`, `relaunch`, `upload`, `deleteCollectedDataOnDevice` and the filters' answer. |
 | `com.bugsee.library.contracts.common.DataRequestResultCallback` | Reply handle `WrapperDelegate.requestData` receives. |
 | `com.bugsee.library.contracts.exchange.Breadcrumb` | The wrapper builds and submits these through the channel; also what the breadcrumb filter sees. |
@@ -101,6 +111,7 @@ Every type here appears in the trimmed API. `Bugsee` is further trimmed to the m
 | `com.bugsee.library.contracts.exchange.Event` | Base of the event types (timestamp). |
 | `com.bugsee.library.contracts.exchange.EventFilter` | What the public filter setters take; C# implements it for the managed filters. |
 | `com.bugsee.library.contracts.exchange.LogEvent` | What the log filter sees and edits. |
+| `com.bugsee.library.contracts.exchange.NetworkDataSanitizer` | Return type of `getDefaultNetworkSanitizer`: the SDK's built-in redaction, which a native network filter replaces, so the filter calls it first (measured on a device). |
 | `com.bugsee.library.contracts.exchange.NetworkEvent` | What the wrapper submits through the channel and the network filter edits. |
 | `com.bugsee.library.contracts.exchange.NetworkEvent.NetworkBodyAbsenceReason` | Field of `NetworkEvent`. |
 | `com.bugsee.library.contracts.exchange.NetworkEvent.NetworkEventStage` | Field of `NetworkEvent`; request lifecycle stage. |
@@ -115,9 +126,13 @@ Every type here appears in the trimmed API. `Bugsee` is further trimmed to the m
 | `com.bugsee.library.contracts.options.IssueType` | `Report.getType`. |
 | `com.bugsee.library.contracts.options.LogLevel` | Argument of `Bugsee.log` and the channel's `log`. |
 | `com.bugsee.library.contracts.options.NdkOptions` | NDK artefact. Holds the `capture.crash-signals` option key, extracted rather than typed. |
+| `com.bugsee.library.contracts.options.OptionsContainer` | Return of `Bugsee.getLaunchOptions` (facade A8): read side only (`toMap`, `hasOption`, `getDefaults`); the generic `getOption<T>`, Parcelable and serialisation members are removed. |
+| `com.bugsee.library.contracts.options.ReportOptions` | 7.7.0. Keys of the per-call options map (`domain`, `skipFrames`, `videoIncluded`), extracted from the SDK. Replaces the deprecated `reporting.ExceptionOptions` (no new keys). Bound so the keys are never retyped; nothing sends the map yet |
 | `com.bugsee.library.contracts.options.Options` | The `com.bugsee.option.*` keys (workbook 9.1), extracted from the SDK. |
+| `com.bugsee.library.contracts.performance.Span` | A span handle (facade J1, group 2): fluent setters, child spans, `finish`; the wrapper registry owns the lifetime. |
+| `com.bugsee.library.contracts.performance.SpanStatus` | The SDK's span status values (OK, ERROR, TIMEOUT, CANCELLED, DEADLINE_EXCEEDED, UNKNOWN), mapped by name, never retyped. |
+| `com.bugsee.library.contracts.performance.Transaction` | Root span returned by `startTransaction` (`getName`, `isSampled`). |
 | `com.bugsee.library.contracts.reporting.Attachment` | Return of `Report.addAttachment`. |
-| `com.bugsee.library.contracts.reporting.ExceptionOptions` | Keys of the exception map (`domain`, `skipFrames`). |
 | `com.bugsee.library.contracts.reporting.Report` | `createReport`, `upload(Report)` and what report handlers edit. |
 | `com.bugsee.library.contracts.reporting.ReportCreationListener` | Argument of `createReport`. |
 | `com.bugsee.library.contracts.reporting.ReportHandler` | Argument of `setReportHandler` (the app's own handler; the wrapper's hooks are on the adapter). |
@@ -127,9 +142,9 @@ Every type here appears in the trimmed API. `Bugsee` is further trimmed to the m
 `launch` (Context overloads only), `stop`, `relaunch`, `deleteCollectedDataOnDevice`, `getLaunched`, `getStatus`,
 `getHostLaunchOptions`, `getSdkVersion`, `getSdkBuild`, `setUserIdentifier`, `getUserIdentifier`,
 `clearUserIdentifier`, `setAttribute`, `getAttribute`, `clearAttribute`, `clearAllAttributes`, `getAllAttributes`,
-`createReport`, `upload`, `showReportDialog`, `setNetworkEventFilter`, `setLogEventFilter`, `setBreadcrumbFilter`,
+`createReport`, `upload`, `showReportDialog`, `setNetworkEventFilter`, `getDefaultNetworkSanitizer`, `setLogEventFilter`, `setBreadcrumbFilter`,
 `setReportHandler`, `setLifecycleEventsListener`, `log`, `logException` (one and three argument forms),
-`logUnhandledException`, `addBreadcrumb`, `getExchangeFactory`, `startBlackout`, `endBlackout`, `isBlackout`.
+`logUnhandledException`, `addBreadcrumb`, `getExchangeFactory`, `startBlackout`, `endBlackout`, `isBlackout`, `event`, `trace`, `notify`, `getLaunchOptions`, `startTransaction`, `startSpan`, `getActiveSpan`, `getAppearance`, `captureViewHierarchy`, `addSecureView`, `removeSecureView`, `addSecureWebView`, `addSecureActivity`, `removeSecureActivity`, `isSecureActivity`.
 
 Why these: launch/stop/relaunch and the status reads are the lifecycle; identity and attributes are workbook Part 3;
 `createReport`, `upload`, `showReportDialog` and the report handler are Parts 8 and 12; the three filter setters are
@@ -137,6 +152,13 @@ the user-set filters (the wrapper's own filtering runs in C# before submit and g
 `log`/`logException`/`logUnhandledException` are Part 11; `addBreadcrumb` is the customer's breadcrumb;
 `getExchangeFactory` only builds values; blackout is a public privacy control a customer will call;
 `getSdkVersion`/`getSdkBuild` (7.5.1 and later) feed the wrapper's own diagnostics.
+`event`, `trace` and `notify` (all five forms) and `getLaunchOptions` are the public-API forwards of the customer facade
+(plan rows C1, C2, C5, A8; module P1, commit group 1). They are customer-facing calls, not wrapper traffic: the wrapper's own
+data still goes only through the channel.
+Commit group 2 adds `startTransaction` (both forms), `startSpan`, `getActiveSpan` (J1), `getAppearance` (H1), `captureViewHierarchy` (L1) and the
+native secure-view family (K3/K4: the `View` forms of `addSecureView`/`removeSecureView`, `addSecureWebView`, and the activity-name forms of
+`addSecureActivity`/`removeSecureActivity`/`isSecureActivity`). The `(Object)` overloads of `addSecureView`/`removeSecureView` are removed:
+they are SDK-internal. The manual rectangle API (`addSecureRectangle`...) stays unbound: manual rectangles are served by the wrapper registry (K2).
 
 ## Deliberately NOT bound
 
@@ -145,13 +167,12 @@ the user-set filters (the wrapper's own filtering runs in C# before submit and g
 - `Bugsee.setWrapper`. Registration is native only (provider). Managed re-registration is the late-registration trap in workbook 2.1.
 - `Bugsee.addNetworkEvent`. A public submit path the wrapper must not use; the wrapper submits through the channel. A customer who
   wants to submit one can be added later.
-- `launch(String)` (needs the global context; the Context overloads are kept), and the deprecated
-  `logException(Throwable, Map)` (only `domain` and `skipFrames` were ever read).
+- `launch(String)` (needs the global context; the Context overloads are kept), and and
+  `logException(Throwable, Map)` and `upload(String, String, IssueSeverity, List, Map)` (7.7.0 reads `ReportOptions`: `domain`, `skipFrames`, `videoIncluded`; the former is no longer deprecated). Not bound: the facade has no per-call video option yet (opportunity, docs/sdk-upgrade/7.7.0-7.2.0.md).
 - `LaunchResult`, `RelaunchResult`, `StopResult`: no public overload returns them.
-- `Bugsee.event`, `notify`, `trace`, secure-area methods (`addSecureView`, `addSecureRectangle`, `addSecureActivity`,
-  `addSecureWebView`...), spans and transactions, `getAppearance`, `getLaunchOptions`/`OptionsContainer`, `captureViewHierarchy`,
-  `getVideoFrameConsumer`, `ext`/`registerExt`, `testCrash`, `onUncaughtException`, `resetVideoCapturePermission`,
-  `getDefaultNetworkSanitizer`. Not needed to forward the workbook's required surface; add each with a line here when the facade needs it.
+- The rectangle half of the secure-area methods (`addSecureRectangle`, `removeSecureRectangle`, `getAllSecureRectangles`, `removeAllSecureRectangles`, `addSecureViews`),
+  `getVideoFrameConsumer`, `ext`/`registerExt`, `testCrash`, `onUncaughtException`, `resetVideoCapturePermission`.
+  Not needed to forward the workbook's required surface; add each with a line here when the facade needs it.
 - `Report.enumerateScreenshots` (needs `Callback2`). `Callback1`'s static helpers and `NOOP`.
 - Everything in the NDK artefact except `CrashSignals` and `NdkOptions`: its provider registers itself, and its other classes are internal.
   There are two `NdkOptions` classes; only `contracts.options.NdkOptions` is public API.
@@ -181,4 +202,4 @@ the environment reads the wrapper on demand), and any timing claim.
 1. Hold: decided on by default, currently off until the facade calls `notifyWrapperReady()`. Open: the managed early-release option and the MSBuild property (facade and packaging phase).
 2. Wrapper type string: decided, lowercase `dotnet` (`WrapperIdentity.TYPE`). iOS `wrapper_info.type` stays upper-case `DOTNET`.
 3. `BugseeWrapperVersion` is a placeholder (`0.1.0`) until the package version is defined; it should be fed from there.
-4. Attachments: decided 5 per report, 3 MB (3 * 1024 * 1024 bytes, the same constant the unreleased SDK change uses) each. Android 7.6.1 enforces neither (bugsee-android #867 open); the managed layer enforces it.
+4. Attachments: decided 5 per report, 3 MB (3 * 1024 * 1024 bytes, the same constant the unreleased SDK change uses) each. Android 7.7.0 enforces the same limits itself (`addAttachment` returns null past 5 or over 3 MB; a stream is cut off at 3 MB; #867 merged), 7.6.1 enforced neither. The managed layer still enforces them first, so the answer is the same on the 7.5.0 floor and the refusal is reported in one place (a slot reserved for an add the SDK then refuses is given back).

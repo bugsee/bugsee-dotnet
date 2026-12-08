@@ -1,0 +1,7 @@
+// Enum constants of com.bugsee.library.contracts.performance.SpanStatus, Bugsee Android 7.7.0 (library/api/library.api). Android crosses this enum by constant name.
+CANCELLED
+DEADLINE_EXCEEDED
+ERROR
+OK
+TIMEOUT
+UNKNOWN

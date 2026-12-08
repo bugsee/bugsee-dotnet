@@ -1,6 +1,6 @@
 # Bugsee.iOS.Bindings
 
-`net8.0-ios` binding of the Bugsee iOS SDK **7.1.0** (the pin in `build/Versions.props`, mirrored in
+`net8.0-ios` binding of the Bugsee iOS SDK **7.2.0** (the pin in `build/Versions.props`, mirrored in
 `native.json`) plus a small hand-written Objective-C glue. Everything is `internal`; the customer API is
 the `Bugsee` assembly. What is bound and why: [binding-surface.md](binding-surface.md).
 
@@ -86,19 +86,20 @@ itself is unobserved.
 3. **Launch helper** builds the launch dictionary: `wrapper_info = {type: "DOTNET", version, build}` and, **only
    when the caller supplies one**, `capture.crash-signals` (via the SDK's exported key symbol). No default mask is
    chosen here. See "Open questions".
-4. **Main-thread hop** for `launch`, `stop`, `showReportDialog`, `deleteCollectedDataOnDevice` and the `vh` data request's delegate call: inline on main,
-   `dispatch_async` otherwise. There is no synchronous dispatch to main anywhere in the glue (the SDK does one itself
-   when launched off main). Public setters that must stay ordered with a later returning call (workbook 5.6) are
-   plain calls to the lock-only SDK setters; no UIKit-touching ordered setter is bound yet, so there is no
-   synchronous hop to write. If one is added (appearance, spans), it must run the call on the calling thread when
-   that is main and otherwise be reviewed as its own deadlock risk.
+4. **Main-thread hop** for `launch`, `relaunch`, `stop`, `showReportDialog`, `deleteCollectedDataOnDevice`, `captureViewHierarchy`, the secure-view calls and
+   the `vh` data request's delegate call: inline on main, `dispatch_async` otherwise. There is no synchronous dispatch to main (the SDK does one itself
+   when launched off main), with ONE exemption: appearance (`setAppearanceValue:forName:`, `appearanceValueForName:`, facade group 2) must be synchronous so a
+   set followed by a get agrees (workbook 5.6.2a). It runs inline on main and otherwise queues to main and waits with a BOUNDED wait
+   (`mainSyncTimeoutSeconds`, default 2 s, never forever), so a main thread that is itself waiting for the caller cannot deadlock it; on timeout the call
+   returns NO/nil and the queued set still lands. A test pins that this is the only wait in the glue. Public setters that must stay ordered with a later
+   returning call (workbook 5.6) are plain calls to the lock-only SDK setters.
 5. **No logs, no error text** (workbook 1.6): the glue has no `NSLog`, formats no `NSError` or exception text, and a
    test scans it for both.
 
 ## Tests (`tests/Bugsee.iOS.Bindings.Tests`, plain net8.0, no device)
 
 - `native.json`: version equals `BugseeIosSdkVersion`; `zipSha256` and `zipUrl` equal the `binaryTarget` in the
-  **verbatim `Package.swift` of tag 7.1.0** (`Fixtures/spm-Package.swift.7.1.0`, whose git blob id was read from the
+  **verbatim `Package.swift` of tag 7.2.0** (`Fixtures/spm-Package.swift.7.2.0`, whose git blob id was read from the
   tag and is recorded in `native.json`, so an edited copy no longer hashes to it); the fetch script hashes before it
   unzips and really rejects a wrong zip; no binary is tracked.
 - Glue source: one `dotnet` literal and one `DOTNET` literal; one `setWrapper:` call, at `+load` and before the SDK launch; `wrapper_info`
@@ -120,10 +121,10 @@ Re-extract after a pin change:
 
 ## Open questions (carried from the iOS sync report, not decided here)
 
-1. **Default crash-signals mask for .NET: proposed, pending SDK-team confirmation.** The glue passes
+1. **Default crash-signals mask for .NET: decided from the SDK sources (`docs/facade/crash-mask-decision.md`), not device verified.** The glue passes
    `capture.crash-signals` only when the caller supplies one; the managed layer is to supply
    `CrashSignalMask.DefaultForDotNet()` (ABRT, ILL, TRAP; plus FPE on arm64; never SEGV or BUS) when the embedder does not.
-   Not applied yet: it is a unit-tested helper, and the launch-options assembly in the facade phase will apply it.
+   The facade launch-options translation applies it; the SDK has no chain-first or early-install mode, so SEGV/BUS stay out.
 2. **Two type strings (decided).** `wrapper_info.type` is exactly `DOTNET` (the SDK compares it case-sensitively and keys its
    crash logic off it); the type registered with `setWrapper:` (what the backend sees as `sdk.wrapper.type`) is lowercase
    `dotnet`. Two constants in `BGSNetIdentity.h`.
