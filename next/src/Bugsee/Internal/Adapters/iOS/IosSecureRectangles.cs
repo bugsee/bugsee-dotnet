@@ -70,7 +70,7 @@ namespace Bugsee.Internal.Adapters.Ios
     /// never reused across threads). The version moves only when the set changes, which is what lets the SDK skip an
     /// unchanged set; an empty set is still a buffer with count 0. Failure answers <see cref="SecureRectanglesAnswer.KeepPrevious"/>
     /// (the glue turns that into the NSNull the SDK reads as "keep the previous set"), NEVER nil: nil would clear every
-    /// secure area. Not <see cref="SecureRegionRegistry.TryTakePublication"/>: that one answers "nothing new" for an unchanged
+    /// secure area. Not <see cref="SecureRegionRegistry.TryPublish"/>: that one answers "nothing new" for an unchanged
     /// set, and a pull API that is asked once per frame must still answer, or a re-launched SDK would never learn the set.
     /// </summary>
     internal sealed class IosSecureRectanglesBridge

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Threading;
 using Bugsee.Internal.Reports;
 using Bugsee.Internal.Safety;
@@ -57,7 +58,7 @@ namespace Bugsee.Internal.Adapters.Ios
 
         public bool AddAttachmentFile(string path, string name, string? mimeType = null, bool move = false)
         {
-            using var reservation = _limiter.TryReserveFile(path, out _);
+            using var reservation = _limiter.TryReserveFile(path, Path.GetTempPath(), out _);
             if (reservation == null) return false;
             if (!_native.AddAttachmentFromFile(path, name, mimeType, move)) return false;
             reservation.Commit();
