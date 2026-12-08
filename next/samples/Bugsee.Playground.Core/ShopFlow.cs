@@ -34,6 +34,9 @@ public interface IShopBugsee
     bool Event(string name, IDictionary<string, object>? parameters);
     Task<bool> LogException(Exception error, string? domain, ExceptionReportTag? tag);
     void SetNetworkEventFilter(Func<BugseeNetworkEventInfo, BugseeNetworkEventInfo?>? filter);
+
+    /// <summary>Captures the network filter in force now (set by the Capture tab or never) and returns the action that puts it back.</summary>
+    Action SaveNetworkEventFilter();
 }
 
 /// <summary>

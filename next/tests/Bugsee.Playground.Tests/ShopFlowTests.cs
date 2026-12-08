@@ -41,9 +41,34 @@ public class ShopFlowTests
         public bool Event(string name, IDictionary<string, object>? data) { Events.Add((name, data)); return true; }
         public Task<bool> LogException(Exception error, string? domain, ExceptionReportTag? tag) { Logged.Add((error, domain, tag)); return Task.FromResult(true); }
         public void SetNetworkEventFilter(Func<BugseeNetworkEventInfo, BugseeNetworkEventInfo?>? filter) => Filter = filter;
+        public Action SaveNetworkEventFilter() { var previous = Filter; return () => Filter = previous; }
     }
 
     private static readonly ShopProduct Mug = new("p1", "Mug", 9.5m, "mug");
+
+    [Fact]
+    public async Task Finishing_the_shop_restores_the_filter_that_was_set_before_it()
+    {
+        var f = new Fake { Filter = PlaygroundFilters.RedactAuthorization };
+        var flow = new ShopFlow(f);
+        flow.Begin();
+        Assert.Equal((Func<BugseeNetworkEventInfo, BugseeNetworkEventInfo?>)ShopFilters.RedactPassword, f.Filter);
+        flow.AddToCart(Mug);
+        flow.EnterStep(ShopStep.Checkout);
+        await flow.CompletePaymentAsync(ShopPayment.Success);
+        Assert.Equal((Func<BugseeNetworkEventInfo, BugseeNetworkEventInfo?>)PlaygroundFilters.RedactAuthorization, f.Filter);
+    }
+
+    [Fact]
+    public void Abandoning_the_shop_restores_the_previous_filter_and_a_restart_does_not_save_the_shops_own()
+    {
+        var f = new Fake { Filter = PlaygroundFilters.DropSecretUrl };
+        var flow = new ShopFlow(f);
+        flow.Begin();
+        flow.Begin();
+        flow.Abandon();
+        Assert.Equal((Func<BugseeNetworkEventInfo, BugseeNetworkEventInfo?>)PlaygroundFilters.DropSecretUrl, f.Filter);
+    }
 
     [Fact]
     public void Begin_starts_the_checkout_transaction_and_installs_the_password_filter()

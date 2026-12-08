@@ -25,6 +25,7 @@ internal sealed class AppShopBugsee : IShopBugsee
         return ReportHandlers.Tagger.LogAsync(tag, () => Bugsee.LogException(error, domain));
     }
     public void SetNetworkEventFilter(Func<BugseeNetworkEventInfo, BugseeNetworkEventInfo?>? filter) => Bugsee.SetNetworkEventFilter(filter);
+    public Action SaveNetworkEventFilter() => () => Bugsee.SetNetworkEventFilter(null);
 }
 
 /// <summary>Entry to the shop from Home, and the state the four shop pages share.</summary>
