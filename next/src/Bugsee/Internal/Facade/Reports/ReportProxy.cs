@@ -19,8 +19,11 @@ namespace BugseePlugin.Internal.Facade.Reports
         private int _sealed;
         private int _warnedSealed;
 
-        public ReportProxy(INativeReportProxy native)
+        private readonly string _snapshotDirectory;
+
+        public ReportProxy(INativeReportProxy native, string? snapshotDirectory = null)
         {
+            _snapshotDirectory = snapshotDirectory ?? System.IO.Path.GetTempPath();
             _native = native;
             var existing = 0;
             try
@@ -117,7 +120,7 @@ namespace BugseePlugin.Internal.Facade.Reports
                 {
                     return Guard.InvalidArgument("name", "AddAttachment");
                 }
-                using var reservation = Volatile.Read(ref _limiter).TryReserveFile(path, out _);
+                using var reservation = Volatile.Read(ref _limiter).TryReserveFile(path, _snapshotDirectory, out _);
                 if (reservation == null || !_native.AddAttachmentFile(path, name, mimeType, move))
                 {
                     return false;

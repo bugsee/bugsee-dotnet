@@ -8,10 +8,73 @@ namespace BugseePlugin.Tests.Facade.Reports;
 /// <summary>Plan G5: the report proxy over the native one.</summary>
 public class ReportProxyTests
 {
-    private static (FakeNativeReportProxy Native, ReportProxy Proxy) Make(int attached = 0)
+    private static (FakeNativeReportProxy Native, ReportProxy Proxy) Make(int attached = 0, string? snapshots = null)
     {
         var native = new FakeNativeReportProxy { AttachmentCount = attached };
-        return (native, new ReportProxy(native));
+        return (native, new ReportProxy(native, snapshots));
+    }
+
+    private sealed class Scratch : System.IDisposable
+    {
+        public Scratch()
+        {
+            Root = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "p5-proxy-" + System.Guid.NewGuid().ToString("N"));
+            Snapshots = System.IO.Path.Combine(Root, "snapshots");
+            System.IO.Directory.CreateDirectory(Snapshots);
+            Source = System.IO.Path.Combine(Root, "app.log");
+            System.IO.File.WriteAllBytes(Source, new byte[] { 1, 2, 3 });
+        }
+
+        public string Root { get; }
+        public string Snapshots { get; }
+        public string Source { get; }
+
+        public string[] SnapshotFiles => System.IO.Directory.GetFiles(Snapshots);
+
+        public void Dispose() => System.IO.Directory.Delete(Root, recursive: true);
+    }
+
+    [Fact]
+    public void AFileCrossesAsAWrapperOwnedSnapshotThatTheSdkTakesOver()
+    {
+        using var scratch = new Scratch();
+        var (native, proxy) = Make(snapshots: scratch.Snapshots);
+        Assert.True(proxy.AddAttachment(scratch.Source, "log"));
+        var call = Assert.Single(native.FileCalls);
+        Assert.NotEqual(scratch.Source, call.Path);
+        Assert.Equal(scratch.Snapshots, System.IO.Path.GetDirectoryName(call.Path));
+        Assert.True(call.Move);
+        Assert.Equal(new byte[] { 1, 2, 3 }, call.Content);
+        Assert.True(System.IO.File.Exists(scratch.Source)); // the app did not ask for a move
+    }
+
+    [Fact]
+    public void AMoveRequestRemovesTheAppsFileOnlyAfterTheSdkAccepted()
+    {
+        using var scratch = new Scratch();
+        var (native, proxy) = Make(snapshots: scratch.Snapshots);
+        native.RefuseAttachments = true;
+        Assert.False(proxy.AddAttachment(scratch.Source, "log", move: true));
+        Assert.True(System.IO.File.Exists(scratch.Source));
+        native.RefuseAttachments = false;
+        Assert.True(proxy.AddAttachment(scratch.Source, "log", move: true));
+        Assert.False(System.IO.File.Exists(scratch.Source));
+    }
+
+    [Fact]
+    public void ASnapshotTheSdkRefusedOrThrewOnIsDeleted()
+    {
+        using var scratch = new Scratch();
+        var (native, proxy) = Make(snapshots: scratch.Snapshots);
+        native.RefuseAttachments = true;
+        Assert.False(proxy.AddAttachment(scratch.Source, "refused"));
+        native.RefuseAttachments = false;
+        native.ThrowOnCall = true;
+        Assert.False(proxy.AddAttachment(scratch.Source, "threw"));
+        Assert.Equal(2, native.FileCalls.Count);
+        Assert.All(native.FileCalls, c => Assert.Equal(scratch.Snapshots, System.IO.Path.GetDirectoryName(c.Path)));
+        Assert.Empty(scratch.SnapshotFiles);
+        Assert.True(System.IO.File.Exists(scratch.Source));
     }
 
     [Fact]

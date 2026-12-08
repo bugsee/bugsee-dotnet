@@ -175,7 +175,7 @@ namespace BugseePlugin.Internal.Facade.Reports
                 ReportAttachment? entry;
                 if (!string.IsNullOrEmpty(attachment.DataPath))
                 {
-                    reservation = limiter.TryReserveFile(attachment.DataPath!, out _);
+                    reservation = limiter.TryReserveFile(attachment.DataPath!, System.IO.Path.GetTempPath(), out _);
                     entry = new ReportAttachment(name, attachment.FileName, attachment.DataPath, null);
                 }
                 else if (attachment.DataBytes != null)

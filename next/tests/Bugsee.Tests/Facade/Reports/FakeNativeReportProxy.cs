@@ -35,6 +35,9 @@ internal sealed class FakeNativeReportProxy : INativeReportProxy
 
     public List<string> Attached { get; } = new();
 
+    /// <summary>Every file add as it crossed: the path, the move flag, and the file's bytes at the time of the call (null if absent).</summary>
+    public List<(string Path, bool Move, byte[]? Content)> FileCalls { get; } = new();
+
     public int Clears { get; private set; }
 
     public void ReplaceLabels(IReadOnlyList<string> labels)
@@ -47,6 +50,7 @@ internal sealed class FakeNativeReportProxy : INativeReportProxy
 
     public bool AddAttachmentFile(string path, string name, string? mimeType, bool move)
     {
+        FileCalls.Add((path, move, System.IO.File.Exists(path) ? System.IO.File.ReadAllBytes(path) : null));
         Throw();
         if (RefuseAttachments) return false;
         Attached.Add("file:" + name);
