@@ -39,7 +39,7 @@ public class SurfaceTests
     }
 
     private static string[] ReasonRows(string doc) =>
-        Regex.Matches(Section(doc, "## Bound types"), @"^\| `com\.[A-Za-z0-9_.]+` \| (.+) \|$", RegexOptions.Multiline)
+        Regex.Matches(Section(doc, "## Bound types"), @"^\| `com\.[A-Za-z0-9_.]+` \| (.+) \|\r?$", RegexOptions.Multiline)
             .Select(m => m.Groups[1].Value).ToArray();
 
     [Fact]
