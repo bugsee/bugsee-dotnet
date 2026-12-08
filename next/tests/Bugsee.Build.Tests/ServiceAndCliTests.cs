@@ -362,6 +362,38 @@ public class CliEntryPointTests
     }
 
     [Fact]
+    public void A_log_in_a_directory_that_does_not_exist_yet_is_created_not_dropped()
+    {
+        using var t = new TempDir();
+        var log = t.Combine("logs/bugsee/upload.log");
+        using var w = SymbolTool.OpenLog(log);
+        Assert.NotNull(w);
+        w!.WriteLine("line");
+        w.Dispose();
+        Assert.True(File.Exists(log));
+    }
+
+    [Fact]
+    public void A_log_whose_directory_cannot_be_created_falls_back_to_the_temp_directory()
+    {
+        using var t = new TempDir();
+        File.WriteAllText(t.Combine("blocker"), "x"); // a file where the directory would have to be
+        var log = t.Combine("blocker/sub/upload.log");
+        using var w = SymbolTool.OpenLog(log);
+        Assert.NotNull(w);
+        var fs = (FileStream)w!.BaseStream;
+        var fallback = fs.Name;
+        w.WriteLine("line");
+        w.Dispose();
+        try
+        {
+            Assert.StartsWith(Path.GetFullPath(Path.GetTempPath()), Path.GetFullPath(fallback), StringComparison.Ordinal);
+            Assert.False(File.Exists(log));
+        }
+        finally { File.Delete(fallback); }
+    }
+
+    [Fact]
     public void Usage_errors_exit_1()
     {
         Assert.Equal(ToolExit.Usage, Run(new DictionaryEnvironment(), null).Exit);
