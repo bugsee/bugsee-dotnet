@@ -261,6 +261,56 @@ public class MsBuildIntegrationTests : IDisposable
         Assert.DoesNotContain(Fake.Token, outputStrict, StringComparison.Ordinal);
     }
 
+    /// <summary>The fixture turned into a two-TFM library: one outer (cross-targeting) build plus one inner build per TFM.</summary>
+    private string MultiTargetFixture(string name)
+    {
+        var project = Fixture(name);
+        var xml = File.ReadAllText(project)
+            .Replace("<OutputType>Exe</OutputType>", "<OutputType>Library</OutputType>", StringComparison.Ordinal)
+            .Replace("<TargetFramework>net8.0</TargetFramework>", "<TargetFrameworks>net8.0;netstandard2.0</TargetFrameworks>", StringComparison.Ordinal);
+        Assert.Contains("<TargetFrameworks>", xml, StringComparison.Ordinal);
+        File.WriteAllText(project, xml);
+        File.WriteAllText(Path.Combine(Path.GetDirectoryName(project)!, "Directory.Build.targets"),
+            "<Project><ItemGroup><BugseeSymbolUploadType Include=\"pdb\" Type=\"fake-type\" /></ItemGroup></Project>");
+        return project;
+    }
+
+    private static List<string> Lines(string output, string marker) =>
+        output.Split('\n').Select(l => l.Trim()).Where(l => l.Contains(marker, StringComparison.Ordinal)).ToList();
+
+    [Fact]
+    public void A_multi_targeted_project_launches_one_upload_per_target_framework_and_none_for_the_outer_build()
+    {
+        if (OperatingSystem.IsWindows()) return; // the stand-in tool below is a Unix binary; CI runs on macOS
+        var env = new Dictionary<string, string?> { ["BUGSEE_APP_TOKEN"] = Fake.Token, ["BUGSEE_ENDPOINT"] = Fake.Endpoint };
+        var project = MultiTargetFixture("multi");
+        // A tool that starts and exits: every launch logs "started in the background ... Its log: <path>", and the default
+        // log path is $(IntermediateOutputPath), so each line names the build that launched it (obj/Release/<tfm>/ or,
+        // for the outer build, obj/Release/).
+        var (exit, output) = Dotnet(project, env, "-p:Configuration=Release", "-p:BugseeSymbolKinds=pdb",
+            "-p:BugseeUploadCliTokenVariable=FAKE_T", "-p:BugseeUploadCliEndpointVariable=FAKE_E", "-p:BugseeSymbolsTool=/usr/bin/true");
+        Assert.True(exit == 0, output);
+
+        var launches = Lines(output, "Symbol upload started in the background")
+            .Select(l => l.Substring(l.IndexOf("Its log: ", StringComparison.Ordinal) + "Its log: ".Length))
+            .Select(p => p.Replace('\\', '/'))
+            .Select(p => p.Substring(p.LastIndexOf("/multi/", StringComparison.Ordinal) + "/multi/".Length)) // the temp dir may be reached through a symlink (/var -> /private/var)
+            .OrderBy(p => p, StringComparer.Ordinal)
+            .ToList();
+        Assert.Equal(new[] { "obj/Release/net8.0/bugsee-symbols-upload.log", "obj/Release/netstandard2.0/bugsee-symbols-upload.log" }, launches);
+        Assert.DoesNotContain(Fake.Token, output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_multi_targeted_project_on_non_core_msbuild_says_skipped_once_per_target_framework_and_not_for_the_outer_build()
+    {
+        var env = new Dictionary<string, string?> { ["BUGSEE_APP_TOKEN"] = Fake.Token, ["BUGSEE_ENDPOINT"] = Fake.Endpoint };
+        var (exit, output) = Dotnet(MultiTargetFixture("multi-notcore"), env, "-p:Configuration=Release", "-p:BugseeMSBuildIsCore=false",
+            "-p:BugseeBuildTaskAssembly=" + Path.Combine(_work.Path, "missing.dll"));
+        Assert.True(exit == 0, output);
+        Assert.Equal(2, Count(output, "Bugsee symbol upload was skipped: this MSBuild is not .NET Core MSBuild"));
+    }
+
     [Fact]
     public void The_find_target_lists_items_with_metadata()
     {
