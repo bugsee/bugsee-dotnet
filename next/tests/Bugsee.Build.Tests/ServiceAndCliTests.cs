@@ -312,6 +312,33 @@ public class CliEntryPointTests
     }
 
     [Fact]
+    public void An_option_missing_its_value_does_not_swallow_the_next_option()
+    {
+        // "--http-token-scheme --dry-run": taking "--dry-run" as the scheme would turn a plan into a real upload.
+        using var t = new TempDir();
+        t.WriteText("mapping.txt", Builders.Mapping("mv1"));
+        var runner = new FakeRunner();
+        var env = new DictionaryEnvironment().Set("BUGSEE_APP_TOKEN", Fake.Token).Set("BUGSEE_ENDPOINT", Fake.Endpoint).Set("BUGSEE_TOOL_DEAD_ENDPOINT_ONLY", "1");
+        var services = new UploadServices { ProcessRunner = new GuardedProcessRunner(runner, true), Delayer = new NoDelay() };
+
+        var (exit, _, e) = Run(env, services, "upload", "--root", t.Path, "--kind", "mapping", "--type", "mapping=tp",
+            "--cli-token-env", "CLI_TOKEN", "--cli-endpoint-env", "CLI_ENDPOINT", "--http-token-scheme", "--dry-run");
+
+        Assert.Empty(runner.Specs); // nothing was spawned
+        Assert.Equal(ToolExit.Usage, exit);
+        Assert.Contains("--http-token-scheme needs a value", e, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void An_inline_value_may_still_start_with_two_dashes()
+    {
+        var (args, problem) = Bugsee.Build.Cli.ToolArguments.Parse(new[] { "upload", "--root", "r", "--http-token-scheme=--odd", "--dry-run" });
+        Assert.Null(problem);
+        Assert.Equal("--odd", args!.HttpTokenScheme);
+        Assert.True(args.DryRun);
+    }
+
+    [Fact]
     public void With_a_log_file_everything_goes_to_the_file_and_the_console_stays_empty_and_the_token_is_not_in_either()
     {
         using var t = new TempDir();
