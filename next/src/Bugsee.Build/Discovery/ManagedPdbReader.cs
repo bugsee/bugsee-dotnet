@@ -16,6 +16,8 @@ internal enum PdbPairing
     NoDebugDirectory,
     NotManaged,
     Unreadable,
+    /// <summary>The sibling PDB resolves outside the root; it was not opened.</summary>
+    OutsideRoot,
 }
 
 internal sealed record PdbPair(PdbPairing Pairing, string? PdbPath, string? DebugId);
@@ -29,7 +31,8 @@ internal sealed record PdbPair(PdbPairing Pairing, string? PdbPath, string? Debu
 /// </summary>
 internal static class ManagedPdbReader
 {
-    public static PdbPair Pair(string assemblyPath)
+    /// <param name="mayOpen">Asked before the sibling PDB is opened (the containment check); false means it is never read.</param>
+    public static PdbPair Pair(string assemblyPath, Func<string, bool>? mayOpen = null)
     {
         try
         {
@@ -54,6 +57,10 @@ internal static class ManagedPdbReader
             if (!File.Exists(sibling))
             {
                 return new PdbPair(hasEmbedded ? PdbPairing.EmbeddedPdb : PdbPairing.NoPdbFile, null, null);
+            }
+            if (mayOpen != null && !mayOpen(sibling))
+            {
+                return new PdbPair(PdbPairing.OutsideRoot, sibling, null);
             }
             if (!entry.IsPortableCodeView)
             {

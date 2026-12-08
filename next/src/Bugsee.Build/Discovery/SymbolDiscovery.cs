@@ -123,7 +123,8 @@ internal static class SymbolDiscovery
         {
             return;
         }
-        var pair = ManagedPdbReader.Pair(dll);
+        // The sibling PDB is checked against the root BEFORE it is opened, not only once it matched.
+        var pair = ManagedPdbReader.Pair(dll, pdb => FileWalker.IsInside(FileWalker.ResolveReal(root), FileWalker.ResolveReal(pdb)));
         var name = Path.GetFileName(dll);
         switch (pair.Pairing)
         {
@@ -142,6 +143,7 @@ internal static class SymbolDiscovery
                 result.Included.Add(new SymbolCandidate(SymbolKind.ManagedPdb, FileWalker.Canonical(pair.PdbPath!),
                     Path.GetFileName(pair.PdbPath!), FileWalker.RealLength(pair.PdbPath!), pair.DebugId, false, notes));
                 return;
+            case PdbPairing.OutsideRoot: result.Skipped.Add(new SkippedItem(SymbolKind.ManagedPdb, Path.GetFileName(pair.PdbPath!), SkipReason.OutsideRoot)); return;
             case PdbPairing.Stale: result.Skipped.Add(new SkippedItem(SymbolKind.ManagedPdb, name, SkipReason.StalePdb)); return;
             case PdbPairing.NonPortablePdb: result.Skipped.Add(new SkippedItem(SymbolKind.ManagedPdb, name, SkipReason.NonPortablePdb)); return;
             case PdbPairing.EmbeddedPdb: result.Skipped.Add(new SkippedItem(SymbolKind.ManagedPdb, name, SkipReason.EmbeddedPdb)); return;
