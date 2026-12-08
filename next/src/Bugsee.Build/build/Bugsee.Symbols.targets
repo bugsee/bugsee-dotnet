@@ -32,10 +32,14 @@
     Multi-targeting (<TargetFrameworks>): only the inner, per-TFM builds upload. The cross-targeting outer build also runs
     Build, but its OutDir is the parent of every TFM's output, so uploading there would send every file a second time.
     The on-demand targets below are not guarded: run on purpose against the outer project they act once, on the project file.
+    Test projects (IsTestProject=true, set by Microsoft.NET.Test.Sdk) never upload: a solution-level Release build or
+    `dotnet test -c Release` would otherwise send their OutDir, i.e. the same app and library PDBs, once per test project.
+    Every other project that imports these targets uploads its own OutDir, copy-local PDBs of referenced projects included
+    (crash stacks run through them); set BugseeUploadSymbols=false in a library whose app already uploads it.
   -->
   <Target Name="BugseeSymbols_Upload"
           AfterTargets="Build"
-          Condition="'$(BugseeMSBuildIsCore)' == 'true' and '$(IsCrossTargetingBuild)' != 'true' and '$(BugseeUploadSymbols)' == 'true' and ('$(Configuration)' == 'Release' or '$(ArchiveOnBuild)' == 'true' or '$(BugseeSymbolUploadInDebug)' == 'true')">
+          Condition="'$(BugseeMSBuildIsCore)' == 'true' and '$(IsCrossTargetingBuild)' != 'true' and '$(IsTestProject)' != 'true' and '$(BugseeUploadSymbols)' == 'true' and ('$(Configuration)' == 'Release' or '$(ArchiveOnBuild)' == 'true' or '$(BugseeSymbolUploadInDebug)' == 'true')">
     <PropertyGroup>
       <_BugseeUploadLog>$(BugseeSymbolUploadLog)</_BugseeUploadLog>
       <_BugseeUploadLog Condition="'$(_BugseeUploadLog)' == ''">$(IntermediateOutputPath)bugsee-symbols-upload.log</_BugseeUploadLog>
@@ -64,7 +68,7 @@
   <!-- Non-Core MSBuild (Visual Studio) or a Core MSBuild older than the .NET 8 SDK: say once why nothing was uploaded. -->
   <Target Name="BugseeSymbols_SkipNotCore"
           AfterTargets="Build"
-          Condition="'$(BugseeMSBuildIsCore)' != 'true' and '$(IsCrossTargetingBuild)' != 'true' and '$(BugseeUploadSymbols)' == 'true' and ('$(Configuration)' == 'Release' or '$(ArchiveOnBuild)' == 'true' or '$(BugseeSymbolUploadInDebug)' == 'true')">
+          Condition="'$(BugseeMSBuildIsCore)' != 'true' and '$(IsCrossTargetingBuild)' != 'true' and '$(IsTestProject)' != 'true' and '$(BugseeUploadSymbols)' == 'true' and ('$(Configuration)' == 'Release' or '$(ArchiveOnBuild)' == 'true' or '$(BugseeSymbolUploadInDebug)' == 'true')">
     <Message Importance="high" Condition="'$(_BugseeMSBuildTooOld)' == 'true'" Text="Bugsee symbol upload was skipped: this MSBuild ($(BugseeMSBuildVersion)) is older than 17.8 (the .NET 8 SDK) and cannot load the net8.0 upload task. Build with the .NET 8 SDK or later to upload symbols." />
     <Message Importance="high" Condition="'$(_BugseeMSBuildTooOld)' != 'true'" Text="Bugsee symbol upload was skipped: this MSBuild is not .NET Core MSBuild (Visual Studio). Build with 'dotnet build' to upload symbols." />
   </Target>

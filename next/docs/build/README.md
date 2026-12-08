@@ -123,7 +123,7 @@ task path (the tests do).
 |---|---|---|
 | `BugseeUploadSymbols` | `true` | master switch; with no token it only logs the skip line |
 | `BugseeSymbolKinds` | `pdb;dsym;mapping` | add `native` to opt in |
-| `BugseeSymbolRoots` | `$(OutDir)` | `;`-separated roots to search |
+| `BugseeSymbolRoots` | `$(OutDir)` | `;`-separated roots to search. The default includes the copy-local PDBs of referenced projects (crash stacks run through them). Every project that imports the targets uploads, except test projects (`IsTestProject=true`), which never do: in a solution where a library and the app both reference the package, set `BugseeUploadSymbols=false` in the library so its PDBs are sent once, with the app |
 | `BugseeSymbolUploadInDebug` | `false` | Debug builds do not upload (16.10); gate is Release or `ArchiveOnBuild=true` |
 | `BugseeSymbolUploadDryRun` | `false` | plan only, nothing sent, no token or endpoint needed |
 | `BugseeSymbolUploadWait` | `false` | `false`: the upload is a detached `bugsee-symbols upload` process, the build does not wait (16.12); `true`: wait, bounded by the timeout |
