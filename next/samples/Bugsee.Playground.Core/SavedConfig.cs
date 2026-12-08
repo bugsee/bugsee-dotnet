@@ -32,8 +32,8 @@ public sealed class SavedConfig
     public string IosToken { get; set; } = string.Empty;
     public string AndroidToken { get; set; } = string.Empty;
 
-    /// <summary>Empty means the Bugsee cloud.</summary>
-    public string? Endpoint { get; set; } = string.Empty;
+    /// <summary>Null means never set (a build-time endpoint may prefill the form); empty means the user chose the Bugsee cloud.</summary>
+    public string? Endpoint { get; set; }
 
     public CommonOptions Common { get; set; } = new();
 
@@ -90,7 +90,7 @@ public static class SavedConfigJson
             {
                 IosToken = Str(root["iosToken"]) ?? string.Empty,
                 AndroidToken = Str(root["androidToken"]) ?? string.Empty,
-                Endpoint = Str(root["endpoint"]) ?? string.Empty,
+                Endpoint = Str(root["endpoint"]),
                 AutoLaunchNextStart = Bool(root["autoLaunchNextStart"]) ?? false,
                 EverLaunched = Bool(root["everLaunched"]) ?? false,
             };
