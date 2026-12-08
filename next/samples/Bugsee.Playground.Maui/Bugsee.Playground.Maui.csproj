@@ -26,15 +26,28 @@
     <AndroidUseAapt2>true</AndroidUseAapt2>
   </PropertyGroup>
   <PropertyGroup Condition="$(TargetFramework.EndsWith('-android'))">
-    <SupportedOSPlatformVersion>$(BugseeAndroidMinSdkVersion).0</SupportedOSPlatformVersion>
+    <!-- 23, not the SDK's 21: the Google code scanner library (play-services-code-scanner) declares minSdk 23. The Bugsee SDK itself still supports 21. -->
+    <SupportedOSPlatformVersion>23.0</SupportedOSPlatformVersion>
   </PropertyGroup>
   <PropertyGroup Condition="$(TargetFramework.EndsWith('-ios'))">
     <SupportedOSPlatformVersion>$(BugseeIosDeploymentTarget)</SupportedOSPlatformVersion>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.Maui.Controls" Version="8.0.100" />
-    <!-- QR scanning. 0.4.0 is the newest stable that targets net7/net8 (0.5.0 and later need net9+); see docs/playground/building-pages.md. -->
-    <PackageReference Include="ZXing.Net.Maui.Controls" Version="0.4.0" />
+  </ItemGroup>
+  <!-- Android QR scanning: Google code scanner (Google Play services), no camera permission. Pinned; see docs/playground/building-pages.md. -->
+  <ItemGroup Condition="$(TargetFramework.EndsWith('-android'))">
+    <PackageReference Include="Xamarin.GooglePlayServices.Code.Scanner" Version="116.1.0.8" />
+    <!-- The scanner's androidx libraries (collection, lifecycle, activity, fragment at 1.4+/2.8+) contain the Kotlin extensions that MAUI 8.0.100's older
+         *.Ktx packages ship too; D8 fails with "defined multiple times". Lifting the Ktx packages to the same version as their base package fixes it. -->
+    <PackageReference Include="Xamarin.AndroidX.Collection.Ktx" Version="1.4.3.1" />
+    <PackageReference Include="Xamarin.AndroidX.Activity.Ktx" Version="1.9.2.1" />
+    <PackageReference Include="Xamarin.AndroidX.Fragment.Ktx" Version="1.8.3.1" />
+    <PackageReference Include="Xamarin.AndroidX.Lifecycle.LiveData" Version="2.8.5.1" />
+    <PackageReference Include="Xamarin.AndroidX.Lifecycle.LiveData.Core.Ktx" Version="2.8.5.1" />
+    <PackageReference Include="Xamarin.AndroidX.Lifecycle.Runtime.Ktx" Version="2.8.5.1" />
+    <PackageReference Include="Xamarin.AndroidX.Lifecycle.ViewModel.Ktx" Version="2.8.5.1" />
+    <PackageReference Include="Xamarin.AndroidX.SavedState.SavedState.Ktx" Version="1.2.1.13" />
   </ItemGroup>
   <!-- Optional build-time config (gitignored): copy bugsee.config.example.json to bugsee.config.json and fill in tokens. It prefills Setup. -->
   <ItemGroup Condition="Exists('bugsee.config.json')">

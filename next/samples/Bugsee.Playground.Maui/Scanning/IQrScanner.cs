@@ -1,14 +1,11 @@
+using Bugsee.Playground.Core;
+
 namespace BugseePlayground.Scanning;
 
-/// <summary>The result of one scan attempt: a payload, or the reason there is none (cancelled, permission denied, no camera).</summary>
-public sealed record ScanResult(string? Payload, string? Reason)
-{
-    public static ScanResult Cancelled { get; } = new(null, null);
-}
-
 /// <summary>
-/// Reads one QR code. Setup talks to this interface only, so it can be driven by a fake. The real one, <see cref="ZXingQrScanner"/>, shows
-/// <c>ScanPage</c>; on a device without a camera <see cref="IsAvailable"/> is false and Setup hides the Scan button (paste is the way in).
+/// Reads one QR code. Setup talks to this interface only, so it can be driven by a fake. The real ones are platform classes
+/// (<c>QrScanner</c> in Platforms/Android: Google code scanner; Platforms/iOS: AVFoundation). When <see cref="IsAvailable"/> is false Setup hides the Scan
+/// button and paste is the way in. The result handling (only <c>BGSAPT:uuid</c> is accepted) lives in <see cref="QrScanFlow"/> in Core.
 /// </summary>
 public interface IQrScanner
 {
