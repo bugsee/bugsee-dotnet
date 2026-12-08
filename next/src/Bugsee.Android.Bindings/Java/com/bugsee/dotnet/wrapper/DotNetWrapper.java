@@ -45,10 +45,12 @@ public final class DotNetWrapper implements BugseeWrapper {
     public static final String BOUNDED_REPORT_HANDLER_THREAD = "bugsee-report-handler-bounded";
 
     /**
-     * Native safety net for a managed reply that never comes. requestData must be answered within
-     * DataRequestTypes.VIEW_HIERARCHY_TIMEOUT_MS (500 ms, Android sync report 0.2/7.7; the SDK
-     * discards anything later), so the watchdog answers null at 400 ms, leaving 100 ms for the
-     * scheduler and the SDK's own hand-off.
+     * Native safety net for a managed reply that never comes. The SDK already answers null itself
+     * DataRequestTypes.VIEW_HIERARCHY_TIMEOUT_MS (500 ms) after requestData RETURNS
+     * (ViewHierarchyBuilder.requestAdditionalData, 7.6.1) and guards that answer, so this watchdog
+     * is a backstop that does not depend on the main looper (for example when managed code blocks
+     * main inside the call). It is armed before the delegate call at 400 ms, which trades about
+     * 100 ms of managed budget for that independence.
      */
     static final long REQUEST_DATA_WATCHDOG_MS = 400L;
 
