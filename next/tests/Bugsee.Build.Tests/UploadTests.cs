@@ -382,4 +382,22 @@ public class CliTransportTests
         var missing = await runner.RunAsync(new ProcessSpec("/nonexistent/bugsee-cli-fake", Array.Empty<string>(), new Dictionary<string, string>(), null), CancellationToken.None);
         Assert.False(missing.Started);
     }
+
+    [Fact]
+    public async Task The_real_runner_reports_the_exit_code_when_the_cli_exits_while_a_child_still_holds_its_output()
+    {
+        // A wrapper that exits while something it started keeps the redirected stdout open: the attempt is decided by
+        // the wrapper's exit, not by end-of-file on a pipe it no longer owns (that wait would only end in a timeout,
+        // after which the wrapper is gone and the retry runs beside the first uploader).
+        if (OperatingSystem.IsWindows()) return;
+        var runner = new SystemProcessRunner();
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(4));
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+
+        var r = await runner.RunAsync(new ProcessSpec("/bin/sh", new[] { "-c", "sleep 6 & exit 3" }, new Dictionary<string, string>(), null), cts.Token);
+
+        Assert.True(r.Started);
+        Assert.Equal(3, r.ExitCode);
+        Assert.True(clock.Elapsed < TimeSpan.FromSeconds(3), "took " + clock.Elapsed);
+    }
 }
