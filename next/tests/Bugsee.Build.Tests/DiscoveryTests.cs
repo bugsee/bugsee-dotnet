@@ -343,6 +343,25 @@ public class DiscoveryTests
     }
 
     [Fact]
+    public void An_explicitly_named_dsym_over_the_entry_cap_is_reported_as_an_explicit_skip()
+    {
+        // Truncated alone names no file: an explicitly named bundle that is dropped must be a file problem for the run.
+        using var t = new TempDir();
+        for (var i = 0; i < 20; i++)
+        {
+            t.WriteFile("Big.dSYM/Contents/Resources/DWARF/Part" + i.ToString("D2"), Builders.MachO(Builders.Uuid((byte)i)));
+        }
+
+        var r = SymbolDiscovery.Run(new DiscoveryOptions(Array.Empty<string>(), new[] { t.Combine("Big.dSYM") }, new HashSet<SymbolKind> { SymbolKind.AppleDsym }, MaxEntriesPerRoot: 10));
+
+        Assert.True(r.Truncated);
+        Assert.Empty(r.Included);
+        var s = Assert.Single(r.Skipped);
+        Assert.Equal("Big.dSYM", s.Name);
+        Assert.True(s.Explicit);
+    }
+
+    [Fact]
     public void Explicit_files_must_exist_and_be_a_known_kind()
     {
         using var t = new TempDir();
