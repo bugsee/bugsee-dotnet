@@ -456,13 +456,29 @@ public class SecureRegionRegistryTests
     // ---- fail closed on metrics failure ----
 
     [Fact]
-    public void MetricsFailureKeepsThePreviousSnapshotWhenNothingChanged()
+    public void MetricsFailureAfterAGoodSnapshotCoversEverythingEvenWithNoWrite()
     {
+        // No registry write is not evidence that the display did not change (rotation, resize, density): the old
+        // rectangles may be misplaced, so they are not reused.
         var (registry, metrics, main) = New();
         registry.Update(main, "a", 0, L(R(0, 0, 10, 10)));
         var good = registry.GetSnapshot(0);
         metrics.Throw = true;
-        Assert.Same(good, registry.GetSnapshot(0));
+        var failed = registry.GetSnapshot(0);
+        Assert.Equal(new[] { new IntRect(0, 0, int.MaxValue, int.MaxValue) }, failed.Rectangles.ToArray());
+        Assert.NotEqual(good.Version, failed.Version);
+        metrics.Throw = false;
+        Assert.Equal(new[] { new IntRect(0, 0, 10, 10) }, registry.GetSnapshot(0).Rectangles.ToArray());
+    }
+
+    [Fact]
+    public void UnusableGeometryMidRotationDoesNotReuseThePortraitRectangles()
+    {
+        var (registry, metrics, main) = New(NativeUnit.PhysicalPixels, 2.0);
+        registry.Update(main, "a", 0, L(R(10, 10, 20, 20)));
+        registry.GetSnapshot(0);
+        metrics.Set(0, new DisplayGeometry(0, 1000, 2.0)); // transient 0-width read while the window rotates
+        Assert.Equal(new[] { new IntRect(0, 0, int.MaxValue, int.MaxValue) }, registry.GetSnapshot(0).Rectangles.ToArray());
     }
 
     [Fact]
