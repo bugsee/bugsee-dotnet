@@ -5,8 +5,14 @@
   </PropertyGroup>
 
   <PropertyGroup>
-    <!-- Visual Studio builds with .NET Framework MSBuild, which cannot load the net8.0 task assembly (MSB4062). Only Core MSBuild (dotnet build) runs these targets. -->
-    <BugseeMSBuildIsCore Condition="'$(BugseeMSBuildIsCore)' == '' and '$(MSBuildRuntimeType)' == 'Core'">true</BugseeMSBuildIsCore>
+    <!--
+      Visual Studio builds with .NET Framework MSBuild, which cannot load the net8.0 task assembly (MSB4062). Only Core MSBuild (dotnet build) runs these targets,
+      and only from the .NET 8 SDK on (MSBuild 17.8): the .NET 6/7 SDKs are Core MSBuild too, but their runtime cannot load a net8.0 assembly.
+      BugseeMSBuildVersion exists because MSBuildVersion is reserved (the tests set it to simulate an older SDK).
+    -->
+    <BugseeMSBuildVersion Condition="'$(BugseeMSBuildVersion)' == ''">$(MSBuildVersion)</BugseeMSBuildVersion>
+    <_BugseeMSBuildTooOld Condition="'$(MSBuildRuntimeType)' == 'Core' and $([MSBuild]::VersionLessThan('$(BugseeMSBuildVersion)', '17.8'))">true</_BugseeMSBuildTooOld>
+    <BugseeMSBuildIsCore Condition="'$(BugseeMSBuildIsCore)' == '' and '$(MSBuildRuntimeType)' == 'Core' and '$(_BugseeMSBuildTooOld)' != 'true'">true</BugseeMSBuildIsCore>
     <BugseeMSBuildIsCore Condition="'$(BugseeMSBuildIsCore)' == ''">false</BugseeMSBuildIsCore>
   </PropertyGroup>
 
@@ -55,11 +61,12 @@
                          TimeoutSeconds="$(BugseeSymbolUploadTimeoutSeconds)" />
   </Target>
 
-  <!-- Non-Core MSBuild (Visual Studio): say once why nothing was uploaded. -->
+  <!-- Non-Core MSBuild (Visual Studio) or a Core MSBuild older than the .NET 8 SDK: say once why nothing was uploaded. -->
   <Target Name="BugseeSymbols_SkipNotCore"
           AfterTargets="Build"
           Condition="'$(BugseeMSBuildIsCore)' != 'true' and '$(IsCrossTargetingBuild)' != 'true' and '$(BugseeUploadSymbols)' == 'true' and ('$(Configuration)' == 'Release' or '$(ArchiveOnBuild)' == 'true' or '$(BugseeSymbolUploadInDebug)' == 'true')">
-    <Message Importance="high" Text="Bugsee symbol upload was skipped: this MSBuild is not .NET Core MSBuild (Visual Studio). Build with 'dotnet build' to upload symbols." />
+    <Message Importance="high" Condition="'$(_BugseeMSBuildTooOld)' == 'true'" Text="Bugsee symbol upload was skipped: this MSBuild ($(BugseeMSBuildVersion)) is older than 17.8 (the .NET 8 SDK) and cannot load the net8.0 upload task. Build with the .NET 8 SDK or later to upload symbols." />
+    <Message Importance="high" Condition="'$(_BugseeMSBuildTooOld)' != 'true'" Text="Bugsee symbol upload was skipped: this MSBuild is not .NET Core MSBuild (Visual Studio). Build with 'dotnet build' to upload symbols." />
   </Target>
 
   <!-- Explicit, on-demand: dotnet build -t:BugseeSymbols_Find (prints what would be uploaded; no network). -->

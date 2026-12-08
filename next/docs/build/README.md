@@ -201,7 +201,7 @@ lines contain the credential the process holds is refused.
 8. **The CLI's exit-code taxonomy** (so transient and permanent failures could be told apart).
 9. **Visual Studio on Windows** builds .NET Android/iOS with .NET Framework MSBuild, which cannot load a `net8.0` task
    assembly. The repo rule is net8.0 only, so the task DLL is `net8.0`: it works with `dotnet build`/`dotnet msbuild`, **not**
-   in VS's own build; the targets are guarded with `MSBuildRuntimeType == 'Core'` and a VS build logs one skip message instead of failing with MSB4062. A `netstandard2.0` task assembly (a deviation from the rule) is needed for VS; decision for the
+   in VS's own build; the targets are guarded with `MSBuildRuntimeType == 'Core'` and `MSBuildVersion >= 17.8` (the .NET 8 SDK; the .NET 6/7 SDKs are Core MSBuild but cannot load a `net8.0` assembly), and a VS build or an older SDK logs one skip message instead of failing with MSB4062. A `netstandard2.0` task assembly (a deviation from the rule) is needed for VS; decision for the
    orchestrator.
 10. **Target placement**: `AfterTargets="Build"` is proven on a plain console project only; the right hook for the Android
     package/aab and the iOS dSYM generation is unverified.
