@@ -99,6 +99,10 @@ public static class AttributeReadBack
             case sbyte or byte or short or ushort or int or uint or long or ulong:
                 result = new BigInteger(Convert.ToDecimal(v, CultureInfo.InvariantCulture));
                 return true;
+            case decimal m when m == decimal.Truncate(m):
+                // A decimal holds integers past 2^53 exactly; going through double would merge neighbours.
+                result = new BigInteger(m);
+                return true;
             default:
                 result = default;
                 return false;
