@@ -30,7 +30,7 @@ internal enum SkipReason
     /// <summary>Resolves outside the root the user named (symlink or traversal).</summary>
     OutsideRoot,
     TooLarge,
-    /// <summary>Over the per-run file count.</summary>
+    /// <summary>Over the per-run file count, or a dSYM whose DWARF entries exceed the per-root entry cap.</summary>
     TooMany,
     UnrecognizedExplicitFile,
     MissingExplicitFile,

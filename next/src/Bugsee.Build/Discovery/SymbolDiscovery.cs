@@ -237,6 +237,8 @@ internal static class SymbolDiscovery
                 if (!budget.TryTake())
                 {
                     result.Truncated = true;
+                    // Named, so an explicitly given bundle that is dropped is a file problem for the run.
+                    result.Skipped.Add(new SkippedItem(SymbolKind.AppleDsym, name, SkipReason.TooMany));
                     return;
                 }
                 files.Add(file);
