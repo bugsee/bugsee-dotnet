@@ -25,7 +25,14 @@ public sealed class AttachmentReservation : IDisposable
     private readonly AttachmentLimiter _owner;
     private int _state; // 0 pending, 1 committed, 2 released
 
-    internal AttachmentReservation(AttachmentLimiter owner) => _owner = owner;
+    internal AttachmentReservation(AttachmentLimiter owner, string? path = null)
+    {
+        _owner = owner;
+        Path = path;
+    }
+
+    /// <summary>For a file reservation: the path to hand to the native SDK.</summary>
+    public string? Path { get; }
 
     public void Commit() => System.Threading.Interlocked.CompareExchange(ref _state, 1, 0);
 
@@ -119,6 +126,13 @@ public sealed class AttachmentLimiter
             return null;
         }
         return TryReserve(size, out refusal);
+    }
+
+    /// <summary>File reservation whose <see cref="AttachmentReservation.Path"/> is what the native SDK reads.</summary>
+    public AttachmentReservation? TryReserveFile(string path, string snapshotDirectory, out AttachmentRefusal refusal)
+    {
+        var r = TryReserveFile(path, out refusal);
+        return r == null ? null : new AttachmentReservation(this, path);
     }
 
     internal void Release()

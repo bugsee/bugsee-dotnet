@@ -78,6 +78,30 @@ public class AttachmentLimiterTests
     }
 
     [Fact]
+    public void AFileThatGrowsAfterTheReservationCannotExceedTheCap()
+    {
+        // The native SDK reads the path later (at submit); a log still being written must not bypass the cap.
+        var dir = Path.Combine(Path.GetTempPath(), "bugsee-attach-" + System.Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        var path = Path.Combine(dir, "growing.log");
+        File.WriteAllBytes(path, new byte[16]);
+        try
+        {
+            var reservation = new AttachmentLimiter().TryReserveFile(path, dir, out var refusal);
+            Assert.Equal(AttachmentRefusal.None, refusal);
+            using (var grow = new FileStream(path, FileMode.Append))
+            {
+                grow.Write(new byte[AttachmentLimiter.MaxBytes + 1]);
+            }
+            Assert.Equal(16, new FileInfo(reservation!.Path!).Length);
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+        }
+    }
+
+    [Fact]
     public void FileVariantMeasuresTheFileAndNeverThrowsForMissingOrBadPaths()
     {
         var path = Path.Combine(Path.GetTempPath(), "bugsee-attach-" + System.Guid.NewGuid().ToString("N"));
