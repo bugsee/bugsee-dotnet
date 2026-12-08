@@ -432,4 +432,46 @@ public class DiscoveryTests
         Assert.Equal("Other.pdb", Assert.Single(r.Included).Name);
         Assert.Contains(r.Skipped, s => s.Name == "App.pdb" || s.Reason == SkipReason.UnreadableFile);
     }
+
+    // ---------------------------------------------------------------- one bad candidate must not abort the scan
+
+    [Fact]
+    public void A_link_loop_is_skipped_as_outside_the_root_and_the_other_files_are_still_found()
+    {
+        using var t = new TempDir();
+        t.WriteText("root/good/mapping.txt", Builders.Mapping("good"));
+        Directory.CreateDirectory(t.Combine("root", "loop"));
+        File.CreateSymbolicLink(t.Combine("root", "loop", "mapping.txt"), "other.txt");
+        File.CreateSymbolicLink(t.Combine("root", "loop", "other.txt"), "mapping.txt");
+
+        var r = SymbolDiscovery.Run(new DiscoveryOptions(new[] { t.Combine("root") }, Array.Empty<string>(), new HashSet<SymbolKind> { SymbolKind.AndroidMapping }));
+
+        Assert.Equal("good", Assert.Single(r.Included).DebugId);
+        Assert.Contains(r.Skipped, s => s.Name == "mapping.txt" && s.Reason == SkipReason.OutsideRoot);
+    }
+
+    [Fact]
+    public void A_dsym_whose_dwarf_directory_cannot_be_listed_is_unreadable_and_the_other_bundles_are_still_found()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return; // Unix permissions
+        }
+        using var t = new TempDir();
+        t.WriteFile("Good.dSYM/Contents/Resources/DWARF/Good", Builders.MachO(Builders.Uuid(1)));
+        t.WriteFile("Locked.dSYM/Contents/Resources/DWARF/Locked", Builders.MachO(Builders.Uuid(2)));
+        var dwarf = t.Combine("Locked.dSYM", "Contents", "Resources", "DWARF");
+        File.SetUnixFileMode(dwarf, UnixFileMode.None);
+        try
+        {
+            var r = SymbolDiscovery.Run(Opts(t, SymbolKind.AppleDsym));
+
+            Assert.Equal("Good.dSYM", Assert.Single(r.Included).Name);
+            Assert.Contains(r.Skipped, s => s.Name == "Locked.dSYM" && s.Reason == SkipReason.UnreadableFile);
+        }
+        finally
+        {
+            File.SetUnixFileMode(dwarf, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+    }
 }
