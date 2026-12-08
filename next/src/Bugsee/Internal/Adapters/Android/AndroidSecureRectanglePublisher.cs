@@ -1,0 +1,64 @@
+using System;
+using Bugsee.Internal.Privacy;
+using Bugsee.Internal.Safety;
+
+namespace Bugsee.Internal.Adapters.Droid;
+
+/// <summary>
+/// Publishes the registry's per-display union to the Java adapter (workbook 6). The SDK PULLS rectangles from the Java
+/// side on its capture thread, so the managed side only pushes a new immutable buffer when the served set changed:
+/// <see cref="SecureRegionRegistry.TryPublish"/> says "cross" for the first call per display (even when empty) and
+/// afterwards only when the version moved, so an unchanged set never crosses. Android takes PHYSICAL PIXELS; the registry
+/// is created with <see cref="NativeUnit.PhysicalPixels"/> and reads the geometry per display through
+/// <see cref="IAndroidDisplayMetrics"/>. When the geometry cannot be read the registry serves one all-covering rectangle
+/// (fail closed) and that is what is published.
+/// A display's density or size can change without a rectangle write (rotation, a window change): call
+/// <see cref="PublishAll"/> after such an event; the version then moves by itself.
+/// </summary>
+internal sealed class AndroidSecureRectanglePublisher
+{
+    private readonly SecureRegionRegistry _registry;
+    private readonly IAndroidWrapperNative _native;
+    private readonly IAndroidDisplayMetrics _displays;
+
+    public AndroidSecureRectanglePublisher(SecureRegionRegistry registry, IAndroidWrapperNative native, IAndroidDisplayMetrics displays)
+    {
+        _registry = registry ?? throw new ArgumentNullException(nameof(registry));
+        _native = native ?? throw new ArgumentNullException(nameof(native));
+        _displays = displays ?? throw new ArgumentNullException(nameof(displays));
+        if (registry.Unit != NativeUnit.PhysicalPixels)
+        {
+            throw new ArgumentException("Android takes physical pixels.", nameof(registry));
+        }
+    }
+
+    /// <summary>
+    /// Publishes one display if its served set changed. The registry takes the snapshot, crosses the bridge and records
+    /// the version under one publish lock, so an older buffer can never overwrite a newer one; a throwing native call
+    /// records nothing (and clears an earlier record), so the NEXT call crosses again, and the exception propagates (it
+    /// carries nothing that is kept).
+    /// </summary>
+    public bool Publish(int display) =>
+        _registry.TryPublish(display, snapshot =>
+            _native.PublishSecureRectangles(display, BufferEncoder.ToInt32Array(snapshot)));
+
+    /// <summary>Publishes every display the platform reports. Returns how many buffers crossed.</summary>
+    public int PublishAll()
+    {
+        var crossed = 0;
+        Exception? first = null;
+        foreach (var display in _displays.DisplayIds)
+        {
+            try
+            {
+                if (Publish(display)) crossed++;
+            }
+            catch (Exception error)
+            {
+                first ??= error; // one display failing must not stop the others
+            }
+        }
+        if (first != null) throw new InvalidOperationException(SafeError.Describe("Publishing secure rectangles", first));
+        return crossed;
+    }
+}
