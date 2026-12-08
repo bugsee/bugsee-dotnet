@@ -48,6 +48,9 @@ public sealed class ShopFlow
     public const string ProductsDomain = "shop.products";
     public const string PaymentDomain = "shop.payment";
 
+    /// <summary>Set on the declined-payment report by the report handler (LogException itself has no labels or severity).</summary>
+    public static readonly ExceptionReportTag DeclinedTag = new(PaymentDomain, new[] { "shop", "payment-declined" }, BugseeSeverityLevel.High);
+
     private readonly IShopBugsee _bugsee;
     private IBugseeTransaction? _transaction;
     private IBugseeSpan? _step;
@@ -113,7 +116,7 @@ public sealed class ShopFlow
                 Cart.Clear();
                 return ShopPayResult.Paid;
             case ShopPayment.Declined:
-                await _bugsee.LogException(new ShopPaymentDeclinedException(), PaymentDomain, null).ConfigureAwait(false);
+                await _bugsee.LogException(new ShopPaymentDeclinedException(), PaymentDomain, DeclinedTag).ConfigureAwait(false);
                 Finish(BugseeSpanStatus.Error);
                 return ShopPayResult.Declined;
             default:
@@ -151,7 +154,7 @@ public static class ShopNotes
             "With Flaky on, every third load returns HTTP 500: it shows here, appears in network capture and is reported as a handled exception (domain shop.products). Span: shop.products.",
         ShopStep.Product => "Add to cart sets the attribute cart_items to the number of items (see it in the report's attributes). Span: shop.product.",
         ShopStep.Checkout => "Card number, expiry and CVV are secure views: blacked out in the video. The shipping address is not, for comparison. " +
-            "Success ends the transaction Ok. Declined (HTTP 402) is reported as a handled exception (domain shop.payment, no labels: the facade has none) and the transaction ends Error. " +
+            "Success ends the transaction Ok. Declined (HTTP 402) is reported as a handled exception (domain shop.payment; the report carries the labels shop and payment-declined and severity High, set by a report handler) and the transaction ends Error. " +
             "Bug crashes the app on purpose: reopen the app to send the report, which carries the whole flow. Span: shop.checkout.",
         _ => throw new ArgumentOutOfRangeException(nameof(step)),
     };
