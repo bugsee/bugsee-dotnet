@@ -111,8 +111,9 @@ public class SecureRectConverterTests
     [Fact]
     public void OriginIsAddedBeforeRounding()
     {
-        // iOS modal origin can be fractional points: (0.4 + 10.3) floors to 10, not 0 + 10.
-        Assert.Equal(new IntRect(10, 20, 31, 41), Convert(new SecureRect(10, 20, 30.2, 40.2), NativeUnit.Points, D1, 0.4, 0.4 + 0.2));
+        // iOS modal origin can be fractional points: floor(10.7 + 0.4) = 11 and ceil(30.7 + 0.4) = 32, where rounding
+        // the local edge first would give floor(10.7) + 0.4 -> 10 and ceil(30.7) + 0.4 -> 31.
+        Assert.Equal(new IntRect(11, 20, 32, 41), Convert(new SecureRect(10.7, 20, 30.7, 40.2), NativeUnit.Points, D1, 0.4, 0.4 + 0.2));
     }
 
     [Fact]
