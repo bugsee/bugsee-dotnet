@@ -253,6 +253,15 @@ public class GlueSourceTests
     }
 
     [Fact]
+    public void KeepPreviousNeedsNoUnsafeCastBecauseTheDelegateAnswerIsDeclaredObject()
+    {
+        Assert.Contains("- (nullable id)secureRectanglesForDisplay:", Paths.ReadBinding("glue/include/BGSNetBridge.h"));
+        var api = Paths.ReadBinding("ApiDefinition.cs");
+        Assert.Matches(@"NSObject SecureRectangles \(nint display\);", api);
+        Assert.DoesNotMatch(@"NSData SecureRectangles", api);
+    }
+
+    [Fact]
     public void IdentityRefinementDropsNonStringContext()
     {
         var body = Method(@"\+\s*\(void\)refineIdentityWithBuild:");
