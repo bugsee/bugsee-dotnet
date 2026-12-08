@@ -76,14 +76,27 @@ public static class SymbolTool
 
     private static bool LogAliasesAnInput(Cli.ToolArguments a)
     {
-        var log = FileWalker.ResolveReal(a.LogFile!);
+        var log = TryResolveReal(a.LogFile!);
         if (log == null)
         {
             return false; // unresolvable: opening it fails on its own
         }
         var comparison = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
         var inputs = a.File != null ? a.Files.Append(a.File) : a.Files;
-        return inputs.Any(i => string.Equals(FileWalker.ResolveReal(i), log, comparison));
+        return inputs.Any(i => string.Equals(TryResolveReal(i), log, comparison));
+    }
+
+    /// <summary>An invalid path (empty, bad characters) aliases nothing; the command reports it inside its own boundary.</summary>
+    private static string? TryResolveReal(string path)
+    {
+        try
+        {
+            return FileWalker.ResolveReal(path);
+        }
+        catch (Exception e) when (e is ArgumentException || e is NotSupportedException)
+        {
+            return null;
+        }
     }
 
     /// <summary>
