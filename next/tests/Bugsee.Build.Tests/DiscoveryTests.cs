@@ -576,6 +576,32 @@ public class DiscoveryTests
     }
 
     [Fact]
+    public void A_directory_whose_listing_fails_part_way_is_skipped_and_the_rest_of_the_root_is_still_searched()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return; // Unix permissions
+        }
+        // Read but not search permission: the directory opens, but consuming its listing throws (each entry's status
+        // cannot be read). Walked first (the stack is LIFO), it must not end the scan of the root.
+        using var t = new TempDir();
+        t.WriteText("root/a/mapping.txt", Builders.Mapping("good"));
+        t.WriteText("root/z/sub/x.txt", "x");
+        var z = t.Combine("root", "z");
+        File.SetUnixFileMode(z, UnixFileMode.UserRead);
+        try
+        {
+            var r = SymbolDiscovery.Run(new DiscoveryOptions(new[] { t.Combine("root") }, Array.Empty<string>(), new HashSet<SymbolKind> { SymbolKind.AndroidMapping }));
+
+            Assert.Equal("good", Assert.Single(r.Included).DebugId);
+        }
+        finally
+        {
+            File.SetUnixFileMode(z, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+    }
+
+    [Fact]
     public void A_dsym_whose_dwarf_directory_cannot_be_listed_is_unreadable_and_the_other_bundles_are_still_found()
     {
         if (OperatingSystem.IsWindows())
