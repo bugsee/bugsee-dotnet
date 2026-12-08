@@ -139,6 +139,14 @@ Targets: `BugseeSymbols_Upload` (after `Build`, gated), `BugseeSymbols_Find` (on
 `BugseeSymbols_AddBlock` / `BugseeSymbols_RemoveBlock` (project-file edits, **only ever run on purpose**; a normal build never edits
 a file, and a test proves it). They only add or remove the marked block; to turn uploads off set `BugseeUploadSymbols=false`.
 
+Multi-targeting (`<TargetFrameworks>`, e.g. `net8.0-android;net8.0-ios`): `dotnet build` runs `Build` once in the
+cross-targeting outer build and once per TFM. `BugseeSymbols_Upload` (and the non-Core skip line) run only in the inner,
+per-TFM builds (`'$(IsCrossTargetingBuild)' != 'true'`): one upload (one detached process) per TFM, rooted at that TFM's
+`$(OutDir)`, and none from the outer build, whose `$(OutDir)` is the parent of every TFM's output. An integration test
+builds a two-TFM project and asserts exactly that. The on-demand targets are not guarded: `BugseeSymbols_AddBlock` /
+`RemoveBlock` run against the outer project edit the project file once; `BugseeSymbols_Find` run there lists every TFM's
+output (pass `-p:TargetFramework=<tfm>` to list one).
+
 ## The project-file editor (Part 17)
 
 For a .NET app the only customer file the wrapper has any reason to edit is the project file: a marked block that sets

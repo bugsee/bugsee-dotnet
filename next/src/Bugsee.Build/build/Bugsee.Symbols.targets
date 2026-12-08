@@ -22,9 +22,14 @@
     Where the files are is NOT assumed beyond OutDir: set BugseeSymbolRoots (';'-separated) for anything else
     (the Android mapping file and the iOS .dSYM locations are unverified; see docs/build/README.md).
   -->
+  <!--
+    Multi-targeting (<TargetFrameworks>): only the inner, per-TFM builds upload. The cross-targeting outer build also runs
+    Build, but its OutDir is the parent of every TFM's output, so uploading there would send every file a second time.
+    The on-demand targets below are not guarded: run on purpose against the outer project they act once, on the project file.
+  -->
   <Target Name="BugseeSymbols_Upload"
           AfterTargets="Build"
-          Condition="'$(BugseeMSBuildIsCore)' == 'true' and '$(BugseeUploadSymbols)' == 'true' and ('$(Configuration)' == 'Release' or '$(ArchiveOnBuild)' == 'true' or '$(BugseeSymbolUploadInDebug)' == 'true')">
+          Condition="'$(BugseeMSBuildIsCore)' == 'true' and '$(IsCrossTargetingBuild)' != 'true' and '$(BugseeUploadSymbols)' == 'true' and ('$(Configuration)' == 'Release' or '$(ArchiveOnBuild)' == 'true' or '$(BugseeSymbolUploadInDebug)' == 'true')">
     <PropertyGroup>
       <_BugseeUploadLog>$(BugseeSymbolUploadLog)</_BugseeUploadLog>
       <_BugseeUploadLog Condition="'$(_BugseeUploadLog)' == ''">$(IntermediateOutputPath)bugsee-symbols-upload.log</_BugseeUploadLog>
@@ -53,7 +58,7 @@
   <!-- Non-Core MSBuild (Visual Studio): say once why nothing was uploaded. -->
   <Target Name="BugseeSymbols_SkipNotCore"
           AfterTargets="Build"
-          Condition="'$(BugseeMSBuildIsCore)' != 'true' and '$(BugseeUploadSymbols)' == 'true' and ('$(Configuration)' == 'Release' or '$(ArchiveOnBuild)' == 'true' or '$(BugseeSymbolUploadInDebug)' == 'true')">
+          Condition="'$(BugseeMSBuildIsCore)' != 'true' and '$(IsCrossTargetingBuild)' != 'true' and '$(BugseeUploadSymbols)' == 'true' and ('$(Configuration)' == 'Release' or '$(ArchiveOnBuild)' == 'true' or '$(BugseeSymbolUploadInDebug)' == 'true')">
     <Message Importance="high" Text="Bugsee symbol upload was skipped: this MSBuild is not .NET Core MSBuild (Visual Studio). Build with 'dotnet build' to upload symbols." />
   </Target>
 
