@@ -17,7 +17,7 @@ namespace BugseePlugin.Internal.Facade.Exceptions
     /// raised inside the Java uncaught-exception chain, so an abort there would skip the platform default handler and any
     /// other crash reporter for no gain. The runtime ends the process as it would have.
     /// The abort itself pre-empts what would have run after this handler: later <c>UnhandledException</c> subscribers and, on Android, the rest of the
-    /// Java uncaught-exception chain. The app opts out with <see cref="BugseeExceptionHandlers.DoNotAbort"/> (the installer supplies the
+    /// Java uncaught-exception chain when the event was raised inside it. The app opts out with <see cref="BugseeExceptionHandlers.DoNotAbort"/> (the installer supplies the
     /// switch, read per exception): the exception is still recorded, the process is not aborted by us, and the runtime ends it as usual.</item>
     /// <item>Platform unhandled: record only. The AppDomain hook (or the runtime) ends the process.</item>
     /// <item>Unobserved task: an error report; the task is not marked observed and nothing is aborted.</item>

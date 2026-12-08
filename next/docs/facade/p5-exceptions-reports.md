@@ -57,7 +57,11 @@ consumer probes `tests/Bugsee.Consumer.Compile/Probe.{Exceptions,Reports}.cs`.
   (nothing was recorded); a record that was attempted but failed still aborts.
   **Cost of the abort (PR #10 P2, decided: documented plus an opt-out).** `abort()` runs synchronously inside the event, so it skips everything that would have
   run after Bugsee's handler: later `AppDomain.UnhandledException` subscribers (the app's logger, other reporters, a handler added after `LaunchAsync`) and, on Android,
-  where the event is raised inside the Java uncaught-exception chain, the platform default handler and Java-side reporters (Crashlytics and similar).
+  when the event is raised inside the Java uncaught-exception chain, the rest of that chain (platform default handler, Crashlytics and similar). Measured (docs/facade/verification.md,
+  "Abort hook"): an unhandled exception on a background managed thread on an Android emulator reaches the event WITHOUT entering a Java default uncaught handler, so there the
+  Java chain is not skipped (it was never entered); the Java-chain effect of the review finding is therefore NOT VERIFIED for any origin. Also measured there: on Android the default abort
+  leaves two crash issues for one incident (the managed record and a native "SIGABRT" one from our own abort), the opt-out one. Launch does not install the hooks in this branch
+  (request "To P2" in p5-requests.md is open), so the apps in the runs call `InstallExceptionHandlers` themselves.
   **Opt-out:** `InstallExceptionHandlers(BugseeExceptionHandlers.Default | BugseeExceptionHandlers.DoNotAbort)` (additive, also effective after the automatic launch install; `UninstallExceptionHandlers` forgets it).
   With it the crash is still recorded, nothing is aborted by us, later subscribers and the Java chain run, and the runtime ends the process;
   the price is that a signal-based reporter started after the CLR may not see the SIGABRT (dotnet/runtime#137726). Default is unchanged (abort). The router reads the

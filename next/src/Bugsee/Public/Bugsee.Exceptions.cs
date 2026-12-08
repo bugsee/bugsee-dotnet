@@ -55,14 +55,15 @@ namespace BugseePlugin
         /// (the CLR restores its start-up SIGABRT handler before it aborts, so a reporter that started later would otherwise never see
         /// the signal; dotnet/runtime#137726). That abort skips whatever would have run after Bugsee's handler: every
         /// <c>UnhandledException</c> subscriber added after it (your own logger, other reporters, a handler added after <c>LaunchAsync</c>) and, on Android,
-        /// where the event is raised inside the Java uncaught-exception chain, the platform default handler and other Java-side reporters
-        /// such as Crashlytics. Nothing is aborted when the SDK is not running, the state cannot be read, or the object is not an exception.
+        /// whenever the event is raised from inside the Java uncaught-exception chain, the rest of that chain (the platform default handler and other
+        /// Java-side reporters such as Crashlytics). A device run saw an unhandled exception on a background managed thread reach the event without
+        /// entering a Java default uncaught handler at all, so whether the Java chain is skipped depends on where the exception came from. Nothing is aborted when the SDK is not running, the state cannot be read, or the object is not an exception.
         /// </para>
         /// <para>
         /// To opt out, install <see cref="BugseeExceptionHandlers.DoNotAbort"/> (for example
         /// <c>InstallExceptionHandlers(BugseeExceptionHandlers.Default | BugseeExceptionHandlers.DoNotAbort)</c>; it also works after the
         /// automatic launch install and is additive, so only <see cref="UninstallExceptionHandlers"/> returns to the abort). The crash is still
-        /// recorded, later subscribers and the Java chain run, and the runtime ends the process; the cost is that a signal-based reporter
+        /// recorded, later subscribers (and any Java chain the event was raised in) run, and the runtime ends the process; the cost is that a signal-based reporter
         /// that started after the CLR may not see the abort signal.
         /// </para>
         /// </summary>

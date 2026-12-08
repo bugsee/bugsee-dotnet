@@ -1,0 +1,174 @@
+{
+ "android_emulator_api33_default": {
+  "steps": [
+   "start",
+   "launch-result",
+   "launched",
+   "version",
+   "abort-mode",
+   "java-marker-installed",
+   "throwing"
+  ],
+  "mock": [
+   [
+    1,
+    "POST",
+    "/v2/sessions"
+   ],
+   [
+    2,
+    "POST",
+    "/v2/issues",
+    "crash",
+    null
+   ],
+   [
+    3,
+    "PUT",
+    "/upload/1"
+   ],
+   [
+    4,
+    "POST",
+    "/v2/sessions"
+   ],
+   [
+    5,
+    "PUT",
+    "/upload/1"
+   ],
+   [
+    6,
+    "POST",
+    "/v2/issues",
+    "crash",
+    "Native crash: SIGABRT"
+   ],
+   [
+    7,
+    "PUT",
+    "/upload/2"
+   ],
+   [
+    8,
+    "PUT",
+    "/upload/1"
+   ],
+   [
+    9,
+    "PUT",
+    "/upload/2"
+   ]
+  ]
+ },
+ "android_emulator_api33_optout": {
+  "steps": [
+   "start",
+   "launch-result",
+   "launched",
+   "version",
+   "abort-mode",
+   "java-marker-installed",
+   "throwing",
+   "later-subscriber-ran"
+  ],
+  "mock": [
+   [
+    1,
+    "POST",
+    "/v2/sessions"
+   ],
+   [
+    2,
+    "POST",
+    "/v2/sessions"
+   ],
+   [
+    3,
+    "POST",
+    "/v2/issues",
+    "crash",
+    null
+   ],
+   [
+    4,
+    "PUT",
+    "/upload/1"
+   ],
+   [
+    5,
+    "PUT",
+    "/upload/1"
+   ]
+  ]
+ },
+ "ios_simulator_default": {
+  "steps": [
+   "start",
+   "launch-result",
+   "launched",
+   "version",
+   "abort-mode",
+   "throwing"
+  ]
+ },
+ "ios_simulator_optout": {
+  "steps": [
+   "start",
+   "launch-result",
+   "launched",
+   "version",
+   "abort-mode",
+   "throwing",
+   "later-subscriber-ran"
+  ]
+ },
+ "iphone16pro_default": {
+  "console_steps": [
+   "start",
+   "launch-result",
+   "launched",
+   "version",
+   "abort-mode",
+   "throwing"
+  ],
+  "ended": "App terminated due to signal 6"
+ },
+ "iphone16pro_optout": {
+  "console_steps": [
+   "start",
+   "launch-result",
+   "launched",
+   "version",
+   "abort-mode",
+   "throwing",
+   "later-subscriber-ran"
+  ],
+  "ended": "App terminated due to signal 6"
+ },
+ "iphone16pro_relaunch_mock": [
+  [
+   1,
+   "POST",
+   "/v2/sessions"
+  ],
+  [
+   2,
+   "POST",
+   "/v2/issues",
+   "crash",
+   ""
+  ],
+  [
+   3,
+   "PUT",
+   "/upload/1"
+  ],
+  [
+   4,
+   "PUT",
+   "/upload/1"
+  ]
+ ],
+ "iphone16pro_note": "the crash of the default run was uploaded by the next launch (the opt-out run), the opt-out crash by the idle relaunch: one crash issue each, same signature"
+}
