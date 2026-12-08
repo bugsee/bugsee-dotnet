@@ -157,4 +157,70 @@ public class ExceptionHandlerInstallerTests
         }
         Assert.Equal(BugseeExceptionHandlers.All, native.FakeHooks.Attached);
     }
+
+    [Fact]
+    public void ByDefaultTheInstalledAppDomainHookAbortsAfterRecording()
+    {
+        var native = new FakeNativeExceptions();
+        using (FacadeRuntime.Override(native.Runtime()))
+        {
+            Bugsee.InstallExceptionHandlers();
+            native.FakeHooks.Sink!.OnAppDomainUnhandled(new InvalidOperationException("x"), true);
+        }
+        Assert.Equal(1, native.FakeTerminator.Aborts);
+    }
+
+    [Fact]
+    public void DoNotAbortKeepsTheRecordButSkipsTheAbort()
+    {
+        var native = new FakeNativeExceptions();
+        using (FacadeRuntime.Override(native.Runtime()))
+        {
+            Bugsee.InstallExceptionHandlers(BugseeExceptionHandlers.Default | BugseeExceptionHandlers.DoNotAbort);
+            Assert.Equal(BugseeExceptionHandlers.Default | BugseeExceptionHandlers.DoNotAbort, native.FakeHooks.Attached);
+            native.FakeHooks.Sink!.OnAppDomainUnhandled(new InvalidOperationException("x"), true);
+        }
+        Assert.Single(native.Calls);
+        Assert.Equal(0, native.FakeTerminator.Aborts);
+    }
+
+    [Fact]
+    public void DoNotAbortInstalledAfterTheDefaultHooksTakesEffectOnTheHooksAlreadyAttached()
+    {
+        var native = new FakeNativeExceptions();
+        using (FacadeRuntime.Override(native.Runtime()))
+        {
+            Bugsee.InstallExceptionHandlers();
+            Bugsee.InstallExceptionHandlers(BugseeExceptionHandlers.DoNotAbort);
+            Assert.Equal(BugseeExceptionHandlers.Default | BugseeExceptionHandlers.DoNotAbort, native.FakeHooks.Attached);
+            native.FakeHooks.Sink!.OnAppDomainUnhandled(new InvalidOperationException("x"), true);
+        }
+        Assert.Equal(0, native.FakeTerminator.Aborts);
+    }
+
+    [Fact]
+    public void UninstallForgetsTheOptOutSoTheNextDefaultInstallAbortsAgain()
+    {
+        var native = new FakeNativeExceptions();
+        using (FacadeRuntime.Override(native.Runtime()))
+        {
+            Bugsee.InstallExceptionHandlers(BugseeExceptionHandlers.Default | BugseeExceptionHandlers.DoNotAbort);
+            Bugsee.UninstallExceptionHandlers();
+            Bugsee.InstallExceptionHandlers();
+            native.FakeHooks.Sink!.OnAppDomainUnhandled(new InvalidOperationException("x"), true);
+        }
+        Assert.Equal(1, native.FakeTerminator.Aborts);
+    }
+
+    [Fact]
+    public void DoNotAbortAloneAttachesNoHookAndIsNotRejected()
+    {
+        var native = new FakeNativeExceptions();
+        using var log = FacadeDiagnostics.Capture();
+        using (FacadeRuntime.Override(native.Runtime()))
+        {
+            Bugsee.InstallExceptionHandlers(BugseeExceptionHandlers.DoNotAbort);
+        }
+        Assert.DoesNotContain(log.Messages, m => m.Contains("'which'"));
+    }
 }

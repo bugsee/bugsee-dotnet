@@ -116,13 +116,47 @@ internal static class T
         => new BreadcrumbRecord("cat", "manual", message, level, null, ts);
 }
 
+/// <summary>
+/// Runs a body on its own dedicated thread. Unlike <c>Task.Run</c> it never waits for a thread-pool worker, so a pool
+/// kept busy by other tests (or other test assemblies on a small CI runner) cannot delay it. Concurrency tests use it
+/// for every "another thread does X" step so that their outcome depends only on the handshakes they set up.
+/// </summary>
+internal static class OffThread
+{
+    public static Task Run(Action body)
+    {
+        var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var thread = new System.Threading.Thread(() =>
+        {
+            try { body(); done.SetResult(); }
+            catch (Exception e) { done.SetException(e); }
+        }) { IsBackground = true, Name = "OffThread test step" };
+        thread.Start();
+        return done.Task;
+    }
+}
+
 internal static class Blocking
 {
-    /// <summary>Waits for a task on a worker-free path; used to prove "does not deadlock" with a timeout.</summary>
-#pragma warning disable xUnit1031
-    public static bool Within(Task task, int ms) => task.Wait(ms);
+    /// <summary>
+    /// Deadlock detector, not a time budget: a step that cannot finish (a lock held across a native call) would
+    /// otherwise hang the run forever. The passing path never comes close; nothing asserts how FAST a step is.
+    /// </summary>
+    public static readonly TimeSpan DeadlockGuard = TimeSpan.FromSeconds(60);
 
-    public static void Finish(Task task) => task.Wait();
+#pragma warning disable xUnit1031
+    /// <summary>Waits for a step to finish and rethrows its failure; fails only if it deadlocked.</summary>
+    public static void Completes(Task task, string because = "the step deadlocked")
+    {
+        if (!((IAsyncResult)task).AsyncWaitHandle.WaitOne(DeadlockGuard)) throw new Xunit.Sdk.XunitException(because);
+        task.GetAwaiter().GetResult(); // rethrows the step's own assertion failure unwrapped
+    }
+
+    /// <summary>Waits for a handshake signal; fails only if it never comes.</summary>
+    public static void Signalled(System.Threading.ManualResetEventSlim signal, string because = "the handshake never arrived")
+    {
+        if (!signal.Wait(DeadlockGuard)) throw new Xunit.Sdk.XunitException(because);
+    }
 #pragma warning restore xUnit1031
 }
 

@@ -90,6 +90,7 @@ BugseePlugin.BugseeExceptionHandlers
 BugseePlugin.BugseeExceptionHandlers.All = BugseePlugin.BugseeExceptionHandlers.UnobservedTask | BugseePlugin.BugseeExceptionHandlers.Default -> BugseePlugin.BugseeExceptionHandlers
 BugseePlugin.BugseeExceptionHandlers.AppDomain = 1 -> BugseePlugin.BugseeExceptionHandlers
 BugseePlugin.BugseeExceptionHandlers.Default = BugseePlugin.BugseeExceptionHandlers.AppDomain | BugseePlugin.BugseeExceptionHandlers.Platform -> BugseePlugin.BugseeExceptionHandlers
+BugseePlugin.BugseeExceptionHandlers.DoNotAbort = 8 -> BugseePlugin.BugseeExceptionHandlers
 BugseePlugin.BugseeExceptionHandlers.None = 0 -> BugseePlugin.BugseeExceptionHandlers
 BugseePlugin.BugseeExceptionHandlers.Platform = 4 -> BugseePlugin.BugseeExceptionHandlers
 BugseePlugin.BugseeExceptionHandlers.UnobservedTask = 2 -> BugseePlugin.BugseeExceptionHandlers

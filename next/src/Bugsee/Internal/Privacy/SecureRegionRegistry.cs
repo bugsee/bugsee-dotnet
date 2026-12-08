@@ -15,31 +15,34 @@ namespace BugseePlugin.Internal.Privacy;
 ///       display-size or origin change moves it too, not only a rectangle write). Versions start at 1 and skip 0,
 ///       which the SDK reserves as "unknown" (iOS BGSSecureRectanglesVersionUnknown).
 /// 6.4.1 a snapshot is immutable once published.
-/// 6.5.2 <see cref="TryTakePublication"/> says "cross the bridge" for the first call for a display (even when the set
-///       is empty) and afterwards only when the version moved. The union is the set union across owners: exact
+/// 6.5.2 <see cref="TryPublish"/> crosses the bridge for the first call for a display (even when the set is empty)
+///       and afterwards only when the version moved since the last crossing that succeeded. The union is the set union across owners: exact
 ///       duplicates collapse and the order is canonical, so reordering writes is not a change.
 /// 6.5.3 <see cref="RemoveOwner"/> removes only that owner's entries.
 /// 6.8.4 a lane that holds rectangles but whose origin is unknown is served as ONE display-bounds rectangle until the
 ///       origin is set (fail closed); <see cref="ForgetOrigin"/> makes it unknown again. A lane with no rectangles
 ///       serves nothing: there is nothing to misplace.
 /// 6.8.5 <see cref="ClaimLane"/> supersedes any earlier claim on the surface (dropping its rectangles and origin);
-///       writes with a released or superseded <see cref="LaneToken"/> are ignored.
+///       writes with a released or superseded <see cref="LaneToken"/>, or one issued by another registry, are ignored.
 /// 6.8.8 every served rectangle is clamped to the display, right/bottom included.
-/// If the display metrics cannot be read, the previous snapshot is kept only while no write happened since it was
-/// computed; otherwise (and with none yet) ONE rectangle covering everything is served (fail closed, 6.6.3).
-/// IDisplayMetrics is called OUTSIDE the registry lock, so it may block or hop threads. Nothing is ever logged here.
+/// If the display metrics cannot be read, ONE rectangle covering everything is served (fail closed, 6.6.3). The previous
+/// snapshot is never reused: no registry write does not mean the display did not rotate, resize or change density.
+/// IDisplayMetrics is called OUTSIDE the registry lock, so it may block or hop threads; a sample during which the
+/// registry was written is retaken, then failed closed. Nothing is ever logged here.
 ///
 /// Not public API; the facade will hide it.
 /// </summary>
 internal sealed class SecureRegionRegistry
 {
     private readonly object _gate = new();
+    private readonly object _publishGate = new(); // serialises crossings; never taken while holding _gate
     private readonly NativeUnit _unit;
     private readonly IDisplayMetrics _metrics;
     private readonly Dictionary<string, Lane> _lanes = new(StringComparer.Ordinal);
     private readonly Dictionary<int, DisplayState> _displays = new();
     private long _generation;
-    private long _changes; // bumped by every state-changing call; lets a metrics failure tell removals from additions
+    private long _changes; // bumped by every state-changing call; a geometry sample is valid only if it did not move
+    private const int MaxSampleAttempts = 3;
 
     public SecureRegionRegistry(NativeUnit unit, IDisplayMetrics metrics)
     {
@@ -56,9 +59,9 @@ internal sealed class SecureRegionRegistry
         lock (_gate)
         {
             _changes++;
-            var lane = new Lane(++_generation);
-            _lanes[surface] = lane;
-            return new LaneToken(surface, lane.Generation);
+            var token = new LaneToken(surface, ++_generation);
+            _lanes[surface] = new Lane(token);
+            return token;
         }
     }
 
@@ -187,40 +190,47 @@ internal sealed class SecureRegionRegistry
     }
 
     /// <summary>The current served set for a display; moves the version when it differs from the previous one.</summary>
-    public SecureSnapshot GetSnapshot(int display)
-    {
-        var seq = BeginRead(display);
-        var geometry = ReadGeometry(display); // outside the gate: the platform callback may block or hop threads
-        lock (_gate)
-        {
-            return RefreshLocked(display, seq, geometry);
-        }
-    }
+    public SecureSnapshot GetSnapshot(int display) => Sample(display);
 
     /// <summary>
-    /// True when the adapter must cross the bridge for this display now: the first call for the display (even when
-    /// empty) or a version change since the last crossing (6.5.2). Marks the returned snapshot as published.
+    /// Crosses the bridge for this display when needed (6.5.2): the first call for the display (even when empty) or a
+    /// version change since the last SUCCESSFUL crossing. <paramref name="cross"/> hands the snapshot to the native SDK.
+    /// The version is recorded as published only after <paramref name="cross"/> returns; if it throws, nothing is
+    /// recorded (an earlier record is cleared too, the native side may hold anything) and the exception propagates, so
+    /// the next call crosses again. Crossings are serialised (take, cross, record under one publish lock, which is NOT
+    /// the registry lock), so an older set can never land after a newer one. True when <paramref name="cross"/> ran.
     /// </summary>
-    public bool TryTakePublication(int display, out SecureSnapshot snapshot)
+    public bool TryPublish(int display, Action<SecureSnapshot> cross)
     {
-        var seq = BeginRead(display);
-        var geometry = ReadGeometry(display);
-        lock (_gate)
+        if (cross == null) throw new ArgumentNullException(nameof(cross));
+        lock (_publishGate)
         {
-            snapshot = RefreshLocked(display, seq, geometry);
-            var state = _displays[display];
-            if (state.Published && state.PublishedVersion == snapshot.Version)
+            var snapshot = Sample(display);
+            DisplayState state;
+            lock (_gate)
             {
-                return false;
+                state = _displays[display];
+                if (state.Published && state.PublishedVersion == snapshot.Version)
+                {
+                    return false;
+                }
+                state.Published = false;
             }
-            state.Published = true;
-            state.PublishedVersion = snapshot.Version;
+
+            cross(snapshot);
+
+            lock (_gate)
+            {
+                state.Published = true;
+                state.PublishedVersion = snapshot.Version;
+            }
             return true;
         }
     }
 
     private bool IsCurrentLocked(LaneToken token) =>
-        token != null && _lanes.TryGetValue(token.Surface, out var lane) && lane.Generation == token.Generation;
+        // Identity, not (surface, generation): another registry issues equal-looking tokens.
+        token != null && _lanes.TryGetValue(token.Surface, out var lane) && ReferenceEquals(lane.Token, token);
 
     private DisplayState StateLocked(int display)
     {
@@ -232,12 +242,38 @@ internal sealed class SecureRegionRegistry
         return state;
     }
 
+    /// <summary>
+    /// Reads the geometry OUTSIDE the gate (the platform callback may block or hop threads) and refreshes under it. The
+    /// served set must come from one geometry sample and one registry state: a write during the read (an origin the
+    /// platform measured after a density or layout change, a rectangle, a lane) may belong to a newer geometry than the
+    /// sample, so the sample is retaken; if writes keep racing the read, the display is served fail closed.
+    /// </summary>
+    private SecureSnapshot Sample(int display)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            var (seq, changes) = BeginRead(display);
+            var geometry = ReadGeometry(display);
+            lock (_gate)
+            {
+                if (changes == _changes)
+                {
+                    return RefreshLocked(display, seq, geometry);
+                }
+                if (attempt >= MaxSampleAttempts)
+                {
+                    return RefreshLocked(display, seq, null);
+                }
+            }
+        }
+    }
+
     /// <summary>Stamps a geometry read, taken BEFORE the (unlocked) read so a slow read is recognisably older.</summary>
-    private long BeginRead(int display)
+    private (long Seq, long Changes) BeginRead(int display)
     {
         lock (_gate)
         {
-            return ++StateLocked(display).ReadSeq;
+            return (++StateLocked(display).ReadSeq, _changes);
         }
     }
 
@@ -255,7 +291,7 @@ internal sealed class SecureRegionRegistry
             state.LastGeometry = geometry;
         }
 
-        var served = ComputeLocked(display, state, geometry);
+        var served = ComputeLocked(display, geometry);
         if (state.Snapshot != null && state.Snapshot.RawRects.AsSpan().SequenceEqual(served))
         {
             return state.Snapshot;
@@ -263,7 +299,6 @@ internal sealed class SecureRegionRegistry
 
         state.Version = state.Snapshot == null ? 1 : NextVersion(state.Version);
         state.Snapshot = new SecureSnapshot(display, state.Version, served);
-        state.ComputedAtChange = _changes;
         return state.Snapshot;
     }
 
@@ -280,15 +315,12 @@ internal sealed class SecureRegionRegistry
         }
     }
 
-    private IntRect[] ComputeLocked(int display, DisplayState state, DisplayGeometry? measured)
+    private IntRect[] ComputeLocked(int display, DisplayGeometry? measured)
     {
         if (measured is not { } geometry)
         {
-            // Fail closed (6.6.3). Keeping the last served set is only safe while nothing was added or moved since
-            // it was computed (a removal can only shrink what needs covering); otherwise cover everything.
-            return state.Snapshot != null && state.ComputedAtChange == _changes
-                ? state.Snapshot.RawRects
-                : new[] { new IntRect(0, 0, int.MaxValue, int.MaxValue) };
+            // Fail closed (6.6.3): the geometry the last set was computed for may no longer hold.
+            return new[] { new IntRect(0, 0, int.MaxValue, int.MaxValue) };
         }
 
         var all = new List<IntRect>();
@@ -338,8 +370,8 @@ internal sealed class SecureRegionRegistry
 
     private sealed class Lane
     {
-        public Lane(long generation) => Generation = generation;
-        public long Generation { get; }
+        public Lane(LaneToken token) => Token = token;
+        public LaneToken Token { get; }
         public bool OriginKnown;
         public double OriginX;
         public double OriginY;
@@ -353,7 +385,6 @@ internal sealed class SecureRegionRegistry
         public long AppliedSeq;
         public DisplayGeometry? LastGeometry;
         public SecureSnapshot? Snapshot;
-        public long ComputedAtChange;
         public bool Published;
         public int PublishedVersion;
     }

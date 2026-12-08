@@ -73,8 +73,9 @@ internal static class AttributeReadBack
 
         if (IsIntegral(sd) && IsIntegral(ad))
         {
-            // Integral on both sides: compare exactly (a double above 2^53 still converts exactly).
-            return new BigInteger(sd) == new BigInteger(ad) && ExactIntegerAgrees(sent, actual);
+            // Integral on both sides: compare exactly. A 64-bit integer keeps its exact value; a double is converted
+            // exactly, so a double that cannot represent the sent integer does not verify.
+            return ExactValue(sent, sd) == ExactValue(actual, ad);
         }
 
         if (sd == ad)
@@ -84,14 +85,9 @@ internal static class AttributeReadBack
         return widening && (double)(float)sd == ad;
     }
 
-    private static bool ExactIntegerAgrees(object sent, object actual)
+    private static BigInteger ExactValue(object v, double asDouble)
     {
-        // Two 64-bit integers that differ in the low bits must not compare equal through double rounding.
-        if (TryToBigInteger(sent, out var x) && TryToBigInteger(actual, out var y))
-        {
-            return x == y;
-        }
-        return true;
+        return TryToBigInteger(v, out var exact) ? exact : new BigInteger(asDouble);
     }
 
     private static bool IsIntegral(double d) => !double.IsNaN(d) && !double.IsInfinity(d) && Math.Floor(d) == d;
@@ -102,6 +98,10 @@ internal static class AttributeReadBack
         {
             case sbyte or byte or short or ushort or int or uint or long or ulong:
                 result = new BigInteger(Convert.ToDecimal(v, CultureInfo.InvariantCulture));
+                return true;
+            case decimal m when m == decimal.Truncate(m):
+                // A decimal holds integers past 2^53 exactly; going through double would merge neighbours.
+                result = new BigInteger(m);
                 return true;
             default:
                 result = default;

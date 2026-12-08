@@ -392,7 +392,8 @@ public class BugseeReportsCreateTests
             var kept = Assert.Single(native.UploadedReports).Data.Attachments;
             Assert.Equal(new[] { "text", "file", "b1", "b2", "b3" }, kept.Select(a => a.Name));
             Assert.Equal("hello", System.Text.Encoding.UTF8.GetString(kept[0].Data!));
-            Assert.Equal(path, kept[1].Path);
+            Assert.NotEqual(path, kept[1].Path); // the wrapper-owned snapshot crosses (ExtendedUploadSnapshotTests)
+            Assert.True(kept[1].Move);
             Assert.Equal("f.bin", kept[1].FileName);
             Assert.Contains(log.Messages, m => m.Contains("5 attachment(s)"));
             Assert.All(log.Messages, m => Assert.DoesNotContain("too-big", m));

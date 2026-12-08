@@ -18,14 +18,21 @@ internal enum AttachmentRefusal
 
 /// <summary>
 /// A claim on one attachment slot. Call <see cref="Commit"/> once the native add returned non-null; disposing an
-/// uncommitted reservation gives the slot back (the native SDK refused, or the add threw).
+/// uncommitted reservation gives the slot back (the native SDK refused, or the add threw) and deletes its file snapshot.
 /// </summary>
 internal sealed class AttachmentReservation : IDisposable
 {
     private readonly AttachmentLimiter _owner;
     private int _state; // 0 pending, 1 committed, 2 released
 
-    internal AttachmentReservation(AttachmentLimiter owner) => _owner = owner;
+    internal AttachmentReservation(AttachmentLimiter owner, string? path = null)
+    {
+        _owner = owner;
+        Path = path;
+    }
+
+    /// <summary>For a file reservation: the wrapper-owned snapshot to hand to the native SDK (with move = true).</summary>
+    public string? Path { get; }
 
     public void Commit() => System.Threading.Interlocked.CompareExchange(ref _state, 1, 0);
 
@@ -33,6 +40,7 @@ internal sealed class AttachmentReservation : IDisposable
     {
         if (System.Threading.Interlocked.CompareExchange(ref _state, 2, 0) == 0)
         {
+            AttachmentLimiter.DeleteQuietly(Path);
             _owner.Release();
         }
     }
@@ -100,8 +108,15 @@ internal sealed class AttachmentLimiter
         return new AttachmentReservation(this);
     }
 
-    /// <summary>Same as <see cref="TryReserve"/> for a file, measuring it first. Never throws for IO problems.</summary>
-    public AttachmentReservation? TryReserveFile(string path, out AttachmentRefusal refusal)
+    /// <summary>
+    /// Same as <see cref="TryReserve"/> for a file. The native SDK reads an attachment path later (at submit), so
+    /// measuring the caller's file would let one that is still being written (a log, a database) grow past the cap.
+    /// The file is therefore copied, reading at most <see cref="MaxBytes"/> + 1 bytes, into a wrapper-owned snapshot in
+    /// <paramref name="snapshotDirectory"/>; <see cref="AttachmentReservation.Path"/> names it. Hand that path to the
+    /// native add with <c>move = true</c> so the SDK takes it over; disposing an uncommitted reservation deletes it.
+    /// A copy that exceeds the cap is refused as <see cref="AttachmentRefusal.TooLarge"/>. Never throws for IO problems.
+    /// </summary>
+    public AttachmentReservation? TryReserveFile(string path, string snapshotDirectory, out AttachmentRefusal refusal)
     {
         long size;
         try
@@ -119,7 +134,76 @@ internal sealed class AttachmentLimiter
             refusal = AttachmentRefusal.SizeUnknown;
             return null;
         }
-        return TryReserve(size, out refusal);
+
+        // Reserve first (cheap refusals before any copy); the slot is given back if the copy fails.
+        var slot = TryReserve(size, out refusal);
+        if (slot == null)
+        {
+            return null;
+        }
+
+        string? snapshot = null;
+        try
+        {
+            snapshot = System.IO.Path.Combine(snapshotDirectory, "bugsee-attachment-" + Guid.NewGuid().ToString("N") + System.IO.Path.GetExtension(path));
+            long copied;
+            using (var source = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            using (var target = new FileStream(snapshot, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                copied = CopyAtMost(source, target, MaxBytes + 1);
+            }
+            if (copied > MaxBytes)
+            {
+                DeleteQuietly(snapshot);
+                slot.Dispose();
+                refusal = AttachmentRefusal.TooLarge;
+                return null;
+            }
+        }
+        catch (Exception)
+        {
+            DeleteQuietly(snapshot);
+            slot.Dispose();
+            refusal = AttachmentRefusal.SizeUnknown;
+            return null;
+        }
+
+        slot.Commit(); // the slot now belongs to the snapshot reservation
+        refusal = AttachmentRefusal.None;
+        return new AttachmentReservation(this, snapshot);
+    }
+
+    private static long CopyAtMost(Stream source, Stream target, long limit)
+    {
+        var buffer = new byte[81920];
+        long total = 0;
+        while (total < limit)
+        {
+            var read = source.Read(buffer, 0, (int)Math.Min(buffer.Length, limit - total));
+            if (read <= 0)
+            {
+                break;
+            }
+            target.Write(buffer, 0, read);
+            total += read;
+        }
+        return total;
+    }
+
+    internal static void DeleteQuietly(string? path)
+    {
+        if (path == null)
+        {
+            return;
+        }
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception)
+        {
+            // best effort: a leftover snapshot in the wrapper's own directory is not a leak of a user value
+        }
     }
 
     internal void Release()

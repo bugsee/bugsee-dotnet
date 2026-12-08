@@ -9,7 +9,8 @@ namespace BugseePlugin.Internal.Facade.Reports
 {
     /// <summary>
     /// <see cref="IBugseeReportProxy"/> over the platform's native proxy: severity by value (1..5, 0 is unset), labels by one
-    /// atomic replace, attachments within 5 x 3 MiB (<see cref="AttachmentLimiter"/>, slots returned when the SDK refuses),
+    /// atomic replace, attachments within 5 x 3 MiB (<see cref="AttachmentLimiter"/>, slots returned when the SDK refuses; a
+    /// file crosses as a wrapper-owned snapshot in the snapshot directory, default the temp directory, with move = true),
     /// no member throws, and after <see cref="Seal"/> (the SDK moved on) every edit is ignored.
     /// </summary>
     internal sealed class ReportProxy : IBugseeReportProxy
@@ -19,8 +20,11 @@ namespace BugseePlugin.Internal.Facade.Reports
         private int _sealed;
         private int _warnedSealed;
 
-        public ReportProxy(INativeReportProxy native)
+        private readonly string _snapshotDirectory;
+
+        public ReportProxy(INativeReportProxy native, string? snapshotDirectory = null)
         {
+            _snapshotDirectory = snapshotDirectory ?? System.IO.Path.GetTempPath();
             _native = native;
             var existing = 0;
             try
@@ -117,12 +121,19 @@ namespace BugseePlugin.Internal.Facade.Reports
                 {
                     return Guard.InvalidArgument("name", "AddAttachment");
                 }
-                using var reservation = Volatile.Read(ref _limiter).TryReserveFile(path, out _);
-                if (reservation == null || !_native.AddAttachmentFile(path, name, mimeType, move))
+                // The limiter copies the file (at most 3 MB + 1 byte) into a snapshot this wrapper owns; the SDK takes the
+                // snapshot over (move: true). A refused or throwing add disposes the reservation, which deletes the snapshot.
+                // The app's own file is removed only when it asked for a move, and only after the SDK accepted.
+                using var reservation = Volatile.Read(ref _limiter).TryReserveFile(path, _snapshotDirectory, out _);
+                if (reservation?.Path == null || !_native.AddAttachmentFile(reservation.Path, name, mimeType, move: true))
                 {
                     return false;
                 }
                 reservation.Commit();
+                if (move)
+                {
+                    AttachmentLimiter.DeleteQuietly(path);
+                }
                 return true;
             }, false, "AddAttachment");
 

@@ -218,6 +218,70 @@ public class IosReportAndDataTests
         Assert.False(proxy.AddAttachmentFile(Path.Combine(Path.GetTempPath(), "does-not-exist-" + Guid.NewGuid()), "f"));
     }
 
+    private static string TempFile(int length)
+    {
+        var path = Path.Combine(Path.GetTempPath(), "ios-att-" + Guid.NewGuid().ToString("N") + ".bin");
+        File.WriteAllBytes(path, new byte[length]);
+        return path;
+    }
+
+    [Fact]
+    public void FileAttachmentHandsTheSdkTheWrapperOwnedSnapshotWithMoveTrue()
+    {
+        var path = TempFile(10);
+        try
+        {
+            var native = new FakeIosReport();
+            Assert.True(new IosReportProxy(native).AddAttachmentFile(path, "f"));
+            var add = Assert.Single(native.FileAdds);
+            Assert.NotEqual(path, add.Path);
+            Assert.True(add.Move);
+            Assert.Equal(10, add.Length);
+            Assert.True(File.Exists(path)); // the caller's file is untouched
+            File.Delete(add.Path);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public void MoveRemovesTheCallersFileOnlyAfterTheSdkAccepted()
+    {
+        var path = TempFile(10);
+        var native = new FakeIosReport();
+        Assert.True(new IosReportProxy(native).AddAttachmentFile(path, "f", move: true));
+        Assert.False(File.Exists(path));
+        File.Delete(native.FileAdds[0].Path);
+    }
+
+    [Fact]
+    public void ARefusedFileAttachmentDeletesTheSnapshot()
+    {
+        var path = TempFile(10);
+        try
+        {
+            var native = new FakeIosReport { Refuse = true };
+            Assert.False(new IosReportProxy(native).AddAttachmentFile(path, "f"));
+            var add = Assert.Single(native.FileAdds);
+            Assert.NotEqual(path, add.Path);
+            Assert.False(File.Exists(add.Path));
+            Assert.True(File.Exists(path));
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public void AFileOverTheCapIsRefusedWithoutReachingTheSdk()
+    {
+        var path = TempFile(3 * 1024 * 1024 + 1);
+        try
+        {
+            var native = new FakeIosReport();
+            Assert.False(new IosReportProxy(native).AddAttachmentFile(path, "big"));
+            Assert.Empty(native.FileAdds);
+        }
+        finally { File.Delete(path); }
+    }
+
     // ---- requestData ----
 
     [Theory]

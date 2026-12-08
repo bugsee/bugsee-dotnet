@@ -107,6 +107,29 @@ public class IosSecureRectanglesTests
     }
 
     [Fact]
+    public void AFailedBufferCallIsAnsweredAgainByTheNextCall()
+    {
+        var calls = 0;
+        var bridge = new IosSecureRectanglesBridge(_ => ++calls == 1 ? throw new InvalidOperationException("boom") : new byte[] { 1 });
+        Assert.Equal(SecureRectanglesAnswerKind.KeepPrevious, bridge.Get(0).Kind);
+        Assert.Equal(new byte[] { 1 }, bridge.Get(0).Bytes);
+        Assert.Equal(2, calls);
+    }
+
+    [Fact]
+    public void EveryPullAnswersTheCurrentSetSoAnOlderSetNeverOutlivesANewerOne()
+    {
+        var (core, _, _, lane) = Make();
+        core.SecureRegions.Update(lane, "a", 0, new[] { new SecureRect(1, 1, 5, 5) });
+        var first = Ints(core.Callbacks.OnSecureRectangles(0).Bytes!);
+        core.SecureRegions.Update(lane, "a", 0, new[] { new SecureRect(2, 2, 9, 9) });
+        var second = Ints(core.Callbacks.OnSecureRectangles(0).Bytes!);
+        var again = Ints(core.Callbacks.OnSecureRectangles(0).Bytes!); // unchanged set still answers (pull API)
+        Assert.True(second[0] > first[0]);
+        Assert.Equal(second, again);
+    }
+
+    [Fact]
     public void ARegistryInPhysicalPixelsIsRefused()
     {
         var registry = new SecureRegionRegistry(NativeUnit.PhysicalPixels, new FakeIosMetricsForPixels());

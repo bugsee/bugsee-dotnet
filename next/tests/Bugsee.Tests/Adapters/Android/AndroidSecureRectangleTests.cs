@@ -115,6 +115,54 @@ public class AndroidSecureRectangleTests
     }
 
     [Fact]
+    public void AThrowingCrossingClearsAnEarlierRecordSoTheNextCallCrossesEvenWithoutAChange()
+    {
+        var h = new Harness();
+        Lane(h, R(0, 0, 10, 10));
+        Assert.True(h.Core.SecureRectangles.Publish(0));
+        h.Registry.Update(h.Registry.ClaimLane("other"), "o", 0, new[] { R(1, 1, 2, 2) });
+        h.Native.ThrowOnPublish = true;
+        Assert.Throws<InvalidOperationException>(() => h.Core.SecureRectangles.Publish(0));
+        h.Native.ThrowOnPublish = false;
+        Assert.True(h.Core.SecureRectangles.Publish(0));
+        Assert.False(h.Core.SecureRectangles.Publish(0));
+    }
+
+    [Fact]
+    public async System.Threading.Tasks.Task AnOlderSetCannotLandAfterANewerOne()
+    {
+        var h = new Harness();
+        var token = Lane(h, R(0, 0, 10, 10));
+        var hold = new System.Threading.ManualResetEventSlim();
+        var entered = new System.Threading.ManualResetEventSlim();
+        var first = true;
+        h.Native.OnPublish = (_, _) =>
+        {
+            if (!first) return;
+            first = false;
+            entered.Set();
+            hold.Wait(TimeSpan.FromSeconds(10)); // the slow crossing of the older set
+        };
+        var older = System.Threading.Tasks.Task.Run(() => h.Core.SecureRectangles.Publish(0));
+        System.Threading.Tasks.Task<bool>? newer = null;
+        try
+        {
+            Assert.True(entered.Wait(TimeSpan.FromSeconds(10)));
+            h.Registry.Update(token, "owner", 0, new[] { R(0, 0, 10, 10), R(20, 20, 30, 30) });
+            newer = System.Threading.Tasks.Task.Run(() => h.Core.SecureRectangles.Publish(0));
+            await System.Threading.Tasks.Task.WhenAny(newer, System.Threading.Tasks.Task.Delay(300));
+        }
+        finally
+        {
+            hold.Set();
+        }
+        Assert.True(await older);
+        Assert.True(await newer!);
+        Assert.Equal(new[] { 1, 2 }, h.Native.Published.Select(p => p.Buffer![0]));
+        Assert.Equal(2, h.Native.Published.Last().Buffer![0]);
+    }
+
+    [Fact]
     public void OneFailingDisplayDoesNotStopTheOthersAndTheErrorCarriesNoMessage()
     {
         var h = new Harness();

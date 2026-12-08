@@ -15,7 +15,10 @@ namespace BugseePlugin.Internal.Facade.Exceptions
     /// record itself failed. It does NOT happen when the SDK is not running (not launched, launch failed, stopped), when
     /// the state cannot be read, or when the object is not an exception: nothing was recorded, and on Android the event is
     /// raised inside the Java uncaught-exception chain, so an abort there would skip the platform default handler and any
-    /// other crash reporter for no gain. The runtime ends the process as it would have.</item>
+    /// other crash reporter for no gain. The runtime ends the process as it would have.
+    /// The abort itself pre-empts what would have run after this handler: later <c>UnhandledException</c> subscribers and, on Android, the rest of the
+    /// Java uncaught-exception chain when the event was raised inside it. The app opts out with <see cref="BugseeExceptionHandlers.DoNotAbort"/> (the installer supplies the
+    /// switch, read per exception): the exception is still recorded, the process is not aborted by us, and the runtime ends it as usual.</item>
     /// <item>Platform unhandled: record only. The AppDomain hook (or the runtime) ends the process.</item>
     /// <item>Unobserved task: an error report; the task is not marked observed and nothing is aborted.</item>
     /// <item>One exception object is recorded once per kind however many hooks see it.</item>
@@ -25,12 +28,14 @@ namespace BugseePlugin.Internal.Facade.Exceptions
     {
         private readonly ExceptionService _service;
         private readonly INativeExceptions _native;
+        private readonly Func<bool> _abortAfterRecord;
         private int _aborted;
 
-        public ExceptionHookRouter(ExceptionService service, INativeExceptions native)
+        public ExceptionHookRouter(ExceptionService service, INativeExceptions native, Func<bool>? abortAfterRecord = null)
         {
             _service = service;
             _native = native;
+            _abortAfterRecord = abortAfterRecord ?? (() => true);
         }
 
         public void OnAppDomainUnhandled(object? exceptionObject, bool isTerminating)
@@ -39,7 +44,7 @@ namespace BugseePlugin.Internal.Facade.Exceptions
             {
                 var observed = exceptionObject as Exception;
                 var attempted = observed != null && RecordUnhandled(observed, isTerminating);
-                if (isTerminating && attempted)
+                if (isTerminating && attempted && AbortWanted())
                 {
                     AbortOnce();
                 }
@@ -83,6 +88,20 @@ namespace BugseePlugin.Internal.Facade.Exceptions
                 }
             }, "RecordUnhandled");
             return attempted;
+        }
+
+        // The opt-out (BugseeExceptionHandlers.DoNotAbort) is read when the exception arrives; a failing read keeps the default (abort).
+        private bool AbortWanted()
+        {
+            try
+            {
+                return _abortAfterRecord();
+            }
+            catch (Exception error)
+            {
+                FacadeDiagnostics.Warn(SafeError.Describe("AbortOption", error));
+                return true;
+            }
         }
 
         private void AbortOnce()

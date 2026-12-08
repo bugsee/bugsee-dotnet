@@ -8,7 +8,7 @@ namespace SampleApp;
 /// <summary>The scenarios the device smoke tests drive. Every step posts evidence to the mock ingest.</summary>
 public static class Scenarios
 {
-    public static readonly string[] Names = { "smoke", "crash-managed-null", "crash-native", "secure", "vh", "idle", "facade" };
+    public static readonly string[] Names = { "smoke", "crash-managed-null", "crash-native", "secure", "vh", "idle", "facade", "crash-hook-default", "crash-hook-optout" };
 
     private static BugseeLaunchOptions Options(LaunchConfig cfg, bool crashScenario)
     {
@@ -60,6 +60,8 @@ public static class Scenarios
                 case "crash-native": await CrashNative(cfg).ConfigureAwait(false); break;
                 case "secure": await Secure(cfg).ConfigureAwait(false); break;
                 case "facade": await Facade(cfg).ConfigureAwait(false); break;
+                case "crash-hook-default": await CrashHook(cfg, optOut: false).ConfigureAwait(false); break;
+                case "crash-hook-optout": await CrashHook(cfg, optOut: true).ConfigureAwait(false); break;
                 case "vh": await ViewHierarchy(cfg).ConfigureAwait(false); break;
                 case "idle": await Launch(cfg, true).ConfigureAwait(false); await Task.Delay(TimeSpan.FromSeconds(25)).ConfigureAwait(false); break;
                 default: await Evidence.Post(cfg, "unknown-scenario", cfg.Scenario).ConfigureAwait(false); break;
@@ -104,6 +106,50 @@ public static class Scenarios
         }
         await Task.Delay(TimeSpan.FromSeconds(15)).ConfigureAwait(false);
     }
+
+    // The abort-hook scenario (PR #10 P2): after launch, a SECOND AppDomain.UnhandledException subscriber and (Android) a Java default uncaught handler
+    // marker are registered, then an unhandled managed exception is thrown on a background thread. Each marker posts evidence synchronously (the process is dying).
+    // The Java marker wraps the previous default handler and posts "java-before-previous" / "java-after-previous": "after" is what the abort would cut off.
+    private static async Task CrashHook(LaunchConfig cfg, bool optOut)
+    {
+        if (!await Launch(cfg, true).ConfigureAwait(false)) { return; }
+        // LaunchAsync does not install the hooks in this branch (docs/facade/p5-requests.md, "To P2"), so the scenario installs them itself, BEFORE its own later subscriber.
+        Bugsee.InstallExceptionHandlers(optOut ? BugseeExceptionHandlers.Default | BugseeExceptionHandlers.DoNotAbort : BugseeExceptionHandlers.Default);
+        await Evidence.Post(cfg, "abort-mode", optOut ? "optout" : "default").ConfigureAwait(false);
+        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+            Evidence.Post(cfg, "later-subscriber-ran", new { terminating = e.IsTerminating }).GetAwaiter().GetResult();
+#if ANDROID
+        var previous = Java.Lang.Thread.DefaultUncaughtExceptionHandler;
+        Java.Lang.Thread.DefaultUncaughtExceptionHandler = new JavaChainMarker(cfg, previous);
+        await Evidence.Post(cfg, "java-marker-installed", previous != null).ConfigureAwait(false);
+#endif
+        await Evidence.Post(cfg, "throwing", true).ConfigureAwait(false);
+        var worker = new System.Threading.Thread(() => throw new InvalidOperationException("abort-hook-verify")) { IsBackground = true };
+        worker.Start();
+        await Task.Delay(TimeSpan.FromSeconds(20)).ConfigureAwait(false);
+        await Evidence.Post(cfg, "process-survived", true).ConfigureAwait(false);
+    }
+
+#if ANDROID
+    private sealed class JavaChainMarker : Java.Lang.Object, Java.Lang.Thread.IUncaughtExceptionHandler
+    {
+        private readonly LaunchConfig _cfg;
+        private readonly Java.Lang.Thread.IUncaughtExceptionHandler? _previous;
+
+        public JavaChainMarker(LaunchConfig cfg, Java.Lang.Thread.IUncaughtExceptionHandler? previous)
+        {
+            _cfg = cfg;
+            _previous = previous;
+        }
+
+        public void UncaughtException(Java.Lang.Thread? t, Java.Lang.Throwable? e)
+        {
+            Evidence.Post(_cfg, "java-before-previous", true).GetAwaiter().GetResult();
+            _previous?.UncaughtException(t!, e!);
+            Evidence.Post(_cfg, "java-after-previous", true).GetAwaiter().GetResult();
+        }
+    }
+#endif
 
     private static async Task CrashManagedNull(LaunchConfig cfg)
     {

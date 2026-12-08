@@ -111,7 +111,9 @@ namespace BugseePlugin.Internal.Facade.Reports
                     if (!writer.AddAttachment(attachment))
                     {
                         refused++;
+                        return;
                     }
+                    attachment.Reservation?.Commit(); // the SDK took the snapshot over
                 });
             }
             if (refused > 0)

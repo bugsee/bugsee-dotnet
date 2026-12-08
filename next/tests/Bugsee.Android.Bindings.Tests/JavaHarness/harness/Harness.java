@@ -13,7 +13,9 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Collections;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Runs the Java adapter on a host JVM, with no Android runtime. args[0] = the expected wrapper
@@ -95,7 +97,15 @@ public final class Harness {
     }
 
     static final class Replies implements DataRequestResultCallback {
-        final List<String> values = new ArrayList<>();
+        // written by the watchdog thread, read by the main thread: synchronized list
+        final List<String> values = Collections.synchronizedList(new ArrayList<String>());
+
+        void awaitSize(final int n, final long timeoutMs) throws InterruptedException {
+            final long end = System.currentTimeMillis() + timeoutMs;
+            while (values.size() < n && System.currentTimeMillis() < end) {
+                Thread.sleep(5);
+            }
+        }
 
         @Override
         public void onResult(final String data) {
@@ -104,11 +114,19 @@ public final class Harness {
     }
 
     static class Counter implements Runnable {
-        int runs;
+        // incremented by the watchdog thread, read by the main thread
+        private volatile int runs;
 
         @Override
-        public void run() {
-            runs++;
+        public synchronized void run() {
+            runs = runs + 1;
+        }
+
+        void awaitRuns(final int n, final long timeoutMs) throws InterruptedException {
+            final long end = System.currentTimeMillis() + timeoutMs;
+            while (runs < n && System.currentTimeMillis() < end) {
+                Thread.sleep(5);
+            }
         }
     }
 
@@ -264,7 +282,7 @@ public final class Harness {
         Replies sr = new Replies();
         w.requestData(viewHierarchy, sr);
         check(sr.values.isEmpty(), "silent delegate: no reply yet");
-        Thread.sleep(500);
+        sr.awaitSize(1, 5000);
         check(sr.values.equals(Arrays.asList("null")), "silent requestData is answered null by the watchdog; got " + sr.values);
         d.lastCallback.onResult("late");
         check(sr.values.equals(Arrays.asList("null")), "a late managed reply after the watchdog is a no-op; got " + sr.values);
@@ -275,29 +293,29 @@ public final class Harness {
         check(sr.values.equals(Arrays.asList("tree")), "an in-time reply is not followed by a watchdog null; got " + sr.values);
 
         d.mode = "silent";
-        final String[] runThread = {null};
+        final AtomicReference<String> runThread = new AtomicReference<String>();
         final Counter sc = new Counter() {
             @Override
             public void run() {
+                runThread.set(Thread.currentThread().getName());
                 super.run();
-                runThread[0] = Thread.currentThread().getName();
             }
         };
         w.onBeforeReportCreated(report, false, sc);
         check(sc.runs == 0, "silent report hook: not completed immediately");
-        Thread.sleep(600);
+        sc.awaitRuns(1, 5000);
         check(sc.runs == 1, "silent report hook is completed by the watchdog; got " + sc.runs);
-        check(runThread[0] != null && runThread[0].equals("bugsee-dotnet-watchdog"), "the watchdog completes off the calling thread; got " + runThread[0]);
+        check("bugsee-dotnet-watchdog".equals(runThread.get()), "the watchdog completes off the calling thread; got " + runThread.get());
         d.lastCompletion.run();
         check(sc.runs == 1, "a late managed completion after the watchdog is a no-op; got " + sc.runs);
         final Counter sa = new Counter();
         w.onAfterReportCreated(report, false, sa);
-        Thread.sleep(600);
+        sa.awaitRuns(1, 5000);
         check(sa.runs == 1, "silent onAfter hook is completed by the watchdog; got " + sa.runs);
         // late (not never): managed code replies after the bound from another thread, exactly once overall
         final Counter lc = new Counter();
         w.onBeforeReportCreated(report, false, lc);
-        Thread.sleep(600);
+        lc.awaitRuns(1, 5000);
         final Runnable pending = d.lastCompletion;
         pending.run();
         pending.run();

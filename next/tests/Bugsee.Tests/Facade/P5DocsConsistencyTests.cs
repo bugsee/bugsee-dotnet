@@ -75,4 +75,29 @@ public class P5DocsConsistencyTests
             .Select(p => Path.GetFileName(p)).ToList();
         Assert.True(found.Count == 0, "public delegate types trip the ApiSurface guards (generated ctor/BeginInvoke members): " + string.Join(", ", found));
     }
+
+    private static string Source(params string[] parts) =>
+        File.ReadAllText(Path.Combine(new[] { RepoPaths.NextRoot, "src", "Bugsee", "Public" }.Concat(parts).ToArray()));
+
+    [Fact]
+    public void TheInstallDocStatesTheAbortWhatItSkipsAndTheOptOut()
+    {
+        var xml = Source("Bugsee.Exceptions.cs");
+        var doc = xml.Substring(xml.IndexOf("Installs global hooks", StringComparison.Ordinal), xml.IndexOf("public static void InstallExceptionHandlers", StringComparison.Ordinal) - xml.IndexOf("Installs global hooks", StringComparison.Ordinal));
+        Assert.Contains("abort()", doc, StringComparison.Ordinal);
+        Assert.Contains("later", doc, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Java", doc, StringComparison.Ordinal);
+        Assert.Contains("BugseeExceptionHandlers.DoNotAbort", doc, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheOptOutFlagIsDocumentedOnTheEnumAndInTheP5Doc()
+    {
+        var enumSource = Source("Exceptions", "BugseeExceptionHandlers.cs");
+        Assert.DoesNotContain("Not yet implemented", enumSource, StringComparison.Ordinal);
+        var flag = enumSource.Substring(enumSource.IndexOf("DoNotAbort", StringComparison.Ordinal) - 700);
+        Assert.Contains("abort", flag, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("DoNotAbort", Doc(), StringComparison.Ordinal);
+        Assert.Contains("opt-out", Doc(), StringComparison.OrdinalIgnoreCase);
+    }
 }

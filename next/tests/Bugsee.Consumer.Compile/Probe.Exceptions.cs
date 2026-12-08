@@ -29,6 +29,7 @@ namespace MyApp
             Bugsee.InstallExceptionHandlers();
             Bugsee.InstallExceptionHandlers(BugseeExceptionHandlers.All);
             Bugsee.InstallExceptionHandlers(BugseeExceptionHandlers.AppDomain | BugseeExceptionHandlers.UnobservedTask);
+            Bugsee.InstallExceptionHandlers(BugseeExceptionHandlers.Default | BugseeExceptionHandlers.DoNotAbort);
             Bugsee.UninstallExceptionHandlers();
             _ = handling;
 

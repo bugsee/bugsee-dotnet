@@ -7,8 +7,15 @@ namespace BugseePlugin.Internal.Facade.Reports
     /// <summary>A report to show or upload without a handle: what the app gave, already validated.</summary>
     internal sealed record ReportRequest(string Summary, string Description, int? Severity, IReadOnlyList<string> Labels);
 
-    /// <summary>One attachment, resolved to a file path or to bytes, already within the limits.</summary>
-    internal sealed record ReportAttachment(string Name, string? FileName, string? Path, byte[]? Data);
+    /// <summary>
+    /// One attachment, resolved to a file path or to bytes, already within the limits. <paramref name="Move"/>: the path is a
+    /// wrapper-owned snapshot the SDK takes over (Android passes it as <c>move</c>; iOS deletes it once its bytes were read).
+    /// </summary>
+    internal sealed record ReportAttachment(string Name, string? FileName, string? Path, byte[]? Data, bool Move = false)
+    {
+        /// <summary>The limiter's reservation behind a snapshot: committed once the SDK accepted, disposed (snapshot deleted) otherwise.</summary>
+        public AttachmentReservation? Reservation { get; init; }
+    }
 
     /// <summary>The fields of an extended report, in managed types.</summary>
     internal sealed class ExtendedReportData
