@@ -145,9 +145,12 @@ public sealed class BugseeUploadSymbols : Microsoft.Build.Utilities.Task, ICance
         // after discovery, so a kind with no file on disk (dsym in a pdb-only project) needs no type. Its refusal is in
         // the child's log, whose path the build log prints.
 
-        var logFile = string.IsNullOrWhiteSpace(LogFile) ? PrivateTempLog("bugsee-symbols-upload.log") : System.IO.Path.GetFullPath(LogFile);
-        try { var logDir = System.IO.Path.GetDirectoryName(logFile); if (!string.IsNullOrEmpty(logDir)) System.IO.Directory.CreateDirectory(logDir); }
-        catch (Exception e) when (e is System.IO.IOException || e is UnauthorizedAccessException || e is NotSupportedException) { } // the child falls back to a temp-dir log
+        var logFile = ResolveLog(string.IsNullOrWhiteSpace(LogFile) ? PrivateTempLog("bugsee-symbols-upload.log") : System.IO.Path.GetFullPath(LogFile));
+        if (logFile == null)
+        {
+            log.Warn("The symbol upload was not started: no log file could be opened for it (set BugseeSymbolUploadLog, or BugseeSymbolUploadWait=true to upload from the build itself).");
+            return true;
+        }
         var args = new List<string> { "upload", "--allow-empty", "--log-file", logFile, "--max-bytes", MaxFileBytes.ToString(System.Globalization.CultureInfo.InvariantCulture),
             "--timeout-seconds", Math.Max(1, TimeoutSeconds).ToString(System.Globalization.CultureInfo.InvariantCulture), "--cli", CliPath };
         foreach (var r in Roots) { args.Add("--root"); args.Add(System.IO.Path.GetFullPath(r.ItemSpec)); }
@@ -170,6 +173,17 @@ public sealed class BugseeUploadSymbols : Microsoft.Build.Utilities.Task, ICance
         }
         log.Info("Symbol upload started in the background; the build does not wait for it. Its log: " + logFile);
         return true;
+    }
+
+    /// <summary>
+    /// The log the child will write, decided HERE with the child's own rules (<see cref="SymbolTool.OpenLog"/>: the path,
+    /// else a sibling when an earlier upload still holds it, else a fresh private temp directory), so the path the build
+    /// log prints is the file the upload writes. The probe creates the file and releases it; the child opens that path.
+    /// </summary>
+    private static string? ResolveLog(string path)
+    {
+        using var probe = SymbolTool.OpenLog(path);
+        return probe == null ? null : ((System.IO.FileStream)probe.BaseStream).Name;
     }
 
     /// <summary>A file in a freshly created, unpredictably named directory (mode 0700 on Unix), never a fixed name in the shared temp folder.</summary>
