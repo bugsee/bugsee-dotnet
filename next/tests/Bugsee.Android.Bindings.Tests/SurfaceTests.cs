@@ -38,12 +38,24 @@ public class SurfaceTests
         Assert.Equal(documented, BoundTypes());
     }
 
+    private static string[] ReasonRows(string doc) =>
+        Regex.Matches(Section(doc, "## Bound types"), @"^\| `com\.[A-Za-z0-9_.]+` \| (.+) \|$", RegexOptions.Multiline)
+            .Select(m => m.Groups[1].Value).ToArray();
+
+    [Fact]
+    public void ReasonRowsAreFoundInADocWithCrlfLineEndings()
+    {
+        var lf = "## Bound types\n\n| Type | Why |\n|---|---|\n| `com.a.B` | a reason that is long enough |\n";
+        Assert.Equal(ReasonRows(lf), ReasonRows(lf.Replace("\n", "\r\n")));
+        Assert.Single(ReasonRows(lf.Replace("\n", "\r\n")));
+    }
+
     [Fact]
     public void EveryDocumentedTypeHasAOneLineReason()
     {
-        var rows = Regex.Matches(Section(Doc(), "## Bound types"), @"^\| `com\.[A-Za-z0-9_.]+` \| (.+) \|$", RegexOptions.Multiline);
+        var rows = ReasonRows(Doc());
         Assert.NotEmpty(rows);
-        Assert.All(rows.Select(m => m.Groups[1].Value), reason => Assert.True(reason.Trim().Length > 15, "reason too short: " + reason));
+        Assert.All(rows, reason => Assert.True(reason.Trim().Length > 15, "reason too short: " + reason));
     }
 
     [Fact]
