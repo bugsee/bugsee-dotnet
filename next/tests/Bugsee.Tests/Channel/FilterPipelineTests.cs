@@ -115,10 +115,10 @@ public class FilterPipelineTests
         var (p, _, _, d) = Make();
         Action<Item?>? decide = null;
         var item = new Item();
-        var returned = Task.Run(() => p.Run(item, (i, dec) => decide = dec, d.Add, TimeSpan.FromSeconds(9)));
-        Assert.True(Blocking.Within(returned, 2000), "Run waited for the decision");
+        var returned = OffThread.Run(() => p.Run(item, (i, dec) => decide = dec, d.Add, TimeSpan.FromSeconds(9)));
+        Blocking.Completes(returned, "Run waited for the decision"); // the decision is only made below, after Run returned
         Assert.Empty(d);
-        Blocking.Finish(Task.Run(() => decide!(item)));
+        Blocking.Completes(OffThread.Run(() => decide!(item)));
         Assert.Single(d);
     }
 
@@ -130,12 +130,12 @@ public class FilterPipelineTests
         var innerDone = false;
         p.Run(new Item(), (i, dec) =>
         {
-            Assert.True(Blocking.Within(Task.Run(() =>
+            Blocking.Completes(OffThread.Run(() =>
             {
                 p.Run(new Item(), ManagedFilters.FromSync<Item>(x => x), d.Add, TimeSpan.FromSeconds(9));
                 _ = p.PendingCount;
                 innerDone = true;
-            }), 2000));
+            }), "the pipeline held a lock while the filter ran");
             dec(i);
         }, d.Add, TimeSpan.FromSeconds(9));
         Assert.True(innerDone);

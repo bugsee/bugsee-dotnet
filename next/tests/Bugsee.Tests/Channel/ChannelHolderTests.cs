@@ -98,7 +98,7 @@ public class ChannelHolderTests
         Assert.Equal(1, sched.Pending);               // one drain job at a time
         var drainThread = -1;
         ch.OnCall = _ => drainThread = Environment.CurrentManagedThreadId;
-        Assert.True(Blocking.Within(Task.Run(() => sched.RunAll()), 5000));
+        Blocking.Completes(OffThread.Run(() => sched.RunAll()));
         Assert.Equal(new[] { "log4:1", "log4:2", "log4:3" }, ch.Calls);
         Assert.NotEqual(Environment.CurrentManagedThreadId, drainThread);
     }
@@ -199,19 +199,32 @@ public class ChannelHolderTests
     public void OnChannelAvailableTakesNoLockSoNativeRegistrationCannotDeadlock()
     {
         var h = new ChannelHolder(scheduler: new InlineScheduler());
-        var release = new ManualResetEventSlim();
-        var inSend = new ManualResetEventSlim();
-        var blocker = new FakeChannel { OnCall = _ => { inSend.Set(); release.Wait(5000); } };
+        using var release = new ManualResetEventSlim();
+        using var inSend = new ManualResetEventSlim();
+        // The send parks until the test releases it: no timeout, so it cannot leave the channel on its own.
+        var blocker = new FakeChannel { OnCall = _ => { inSend.Set(); release.Wait(); } };
         h.OnChannelAvailable(blocker);
         h.SetStatus(SdkStatus.Launched);
-        var t = Task.Run(() => Put(h, "slow"));
-        Assert.True(inSend.Wait(5000));
-        // a send is in flight on another thread; the callback, reads, status and queries must all complete
-        var other = new FakeChannel();
-        Assert.True(Blocking.Within(Task.Run(() => h.OnChannelAvailable(other)), 2000));
-        Assert.True(Blocking.Within(Task.Run(() => { _ = h.Current; _ = h.Status; _ = h.BufferedCount(SubmissionKind.Log); Put(h, "queued"); }), 2000));
-        release.Set();
-        Assert.True(Blocking.Within(t, 5000));
+        var t = OffThread.Run(() => Put(h, "slow"));
+        try
+        {
+            Blocking.Signalled(inSend, "the slow send never reached the channel");
+            // a send is in flight on another thread; the callback, reads, status and queries must all complete
+            var other = new FakeChannel();
+            Blocking.Completes(OffThread.Run(() => h.OnChannelAvailable(other)), "OnChannelAvailable blocked behind the in-flight send");
+            Blocking.Completes(OffThread.Run(() => { _ = h.Current; _ = h.Status; _ = h.BufferedCount(SubmissionKind.Log); Put(h, "queued"); }),
+                "a read or submit blocked behind the in-flight send");
+            // the overlap is proven by the handshake, not by a clock: the slow send is still parked in the channel
+            Assert.False(t.IsCompleted);
+            Assert.Same(other, h.Current);
+            Assert.Equal(new[] { "log4:queued" }, other.Calls);
+        }
+        finally
+        {
+            release.Set();
+        }
+        Blocking.Completes(t);
+        Assert.Equal(new[] { "log4:slow" }, blocker.Calls);
     }
 
     [Fact]
@@ -228,22 +241,29 @@ public class ChannelHolderTests
         var blocker = new FakeChannel();
         blocker.OnCall = _ =>
         {
-            if (!inSend.IsSet) { inSend.Set(); release.Wait(5000); }
+            if (!inSend.IsSet) { inSend.Set(); release.Wait(); }
         };
         h.OnChannelAvailable(blocker);
         h.SetStatus(SdkStatus.Launched);
-        var a = Task.Run(() => Put(h, "A"));
-        Assert.True(inSend.Wait(5000));
-        int bThread = 0, sentOn = -1;
-        var b = Task.Run(() =>
+        var a = OffThread.Run(() => Put(h, "A"));
+        try
         {
-            bThread = Environment.CurrentManagedThreadId;
-            h.Submit(SubmissionKind.Log, c => { sentOn = Environment.CurrentManagedThreadId; c.Log(null, "B", null, LogSource.Custom); });
-            Assert.Equal(bThread, sentOn); // reached the channel on B's thread before Submit returned
-        });
-        Assert.True(Blocking.Within(b, 2000));
-        release.Set();
-        Assert.True(Blocking.Within(a, 5000));
+            Blocking.Signalled(inSend, "A never reached the channel");
+            int bThread = 0, sentOn = -1;
+            var b = OffThread.Run(() =>
+            {
+                bThread = Environment.CurrentManagedThreadId;
+                h.Submit(SubmissionKind.Log, c => { sentOn = Environment.CurrentManagedThreadId; c.Log(null, "B", null, LogSource.Custom); });
+                Assert.Equal(bThread, sentOn); // reached the channel on B's thread before Submit returned
+            });
+            Blocking.Completes(b, "B blocked behind A's in-flight send");
+            Assert.False(a.IsCompleted); // B finished while A was still parked in the channel
+        }
+        finally
+        {
+            release.Set();
+        }
+        Blocking.Completes(a);
     }
 
     [Fact]

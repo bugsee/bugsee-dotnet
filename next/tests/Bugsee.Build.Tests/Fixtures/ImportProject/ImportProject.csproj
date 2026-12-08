@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Fixture: a plain net8.0 console project that imports the Bugsee symbol props/targets the way the package will. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <UseAppHost>false</UseAppHost>
+    <ImplicitUsings>disable</ImplicitUsings>
+  </PropertyGroup>
+  <Import Project="$(BugseeSymbolsDir)Bugsee.Symbols.props" />
+  <Import Project="$(BugseeSymbolsDir)Bugsee.Symbols.targets" />
+</Project>
