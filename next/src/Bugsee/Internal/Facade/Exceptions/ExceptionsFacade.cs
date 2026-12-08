@@ -57,7 +57,7 @@ namespace BugseePlugin.Internal.Facade.Exceptions
 
         public static void Install(FacadeRuntime runtime, BugseeExceptionHandlers which)
         {
-            if ((which & ~BugseeExceptionHandlers.All) != 0)
+            if ((which & ~(BugseeExceptionHandlers.All | BugseeExceptionHandlers.DoNotAbort)) != 0)
             {
                 Guard.InvalidArgument("which", nameof(Bugsee.InstallExceptionHandlers));
                 return;

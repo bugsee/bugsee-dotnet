@@ -12,9 +12,9 @@ consumer probes `tests/Bugsee.Consumer.Compile/Probe.{Exceptions,Reports}.cs`.
 | `static Task<bool> LogException(Exception, string? domain = null)` | `void LogException(Exception)` | Completes when the SDK took the report or after 10 s, never faulted. **Source note:** an old call `Bugsee.LogException(e);` inside an `async` method now warns CS4014; write `_ = Bugsee.LogException(e);`. |
 | `static Task<bool> LogUnhandledException(Exception)` | none | Files a crash report without ending the process. |
 | `static void Assert(bool, string description = "", string location = "")` | same | Files a handled report when false; description and location are the app's own text and travel as the explicit reason. |
-| `InstallExceptionHandlers(BugseeExceptionHandlers which = Default)`, `UninstallExceptionHandlers()` | none | Additive installs. `Default = AppDomain | Platform`; `UnobservedTask` is opt-in. Launch installs `Default` after a successful launch when `CrashReport` is on (P2, see requests); call it to add `UnobservedTask` or to reinstall after `Uninstall`. |
+| `InstallExceptionHandlers(BugseeExceptionHandlers which = Default)`, `UninstallExceptionHandlers()` | none | Additive installs. `Default = AppDomain | Platform`; `UnobservedTask` is opt-in. Launch installs `Default` after a successful launch when `CrashReport` is on (P2, see requests); call it to add `UnobservedTask` or to reinstall after `Uninstall`. `DoNotAbort` opts out of the AppDomain hook's `abort()` (see Hooks). |
 | `static bool HandleTaskExceptions {get;set;}` | same | Maps to the `UnobservedTask` hook only. |
-| `[Flags] enum BugseeExceptionHandlers { None, AppDomain, UnobservedTask, Platform, Default, All }` | none | |
+| `[Flags] enum BugseeExceptionHandlers { None, AppDomain, UnobservedTask, Platform, DoNotAbort, Default, All }` | none | `DoNotAbort = 8` is a modifier, not a hook; not in `Default` or `All`. |
 | `ShowReport(string? summary = null, string? description = null, BugseeSeverityLevel? severity = null, IReadOnlyList<string>? labels = null)` | `string` defaults were `""` | `""` and `null` are the same. |
 | `Upload(string? summary = null, ...same...)`, `Upload(IBugseeExtendedReport)` | same | Plan G2 wrote `string summary`; kept optional so `Bugsee.Upload()` keeps compiling. |
 | `CreateReport(Action<IBugseeExtendedReport?>)`, `Task<IBugseeExtendedReport?> CreateReportAsync(TimeSpan? timeout = null, CancellationToken = default)` | old: `CreateReport(BugseeExtendedReportCreationHandler)`; lambdas and method groups still compile, see "Deviations" | The handler runs exactly once, with null on failure, before launch, without a native SDK, or after a 10 s deadline. See "Deviations". |
@@ -54,7 +54,15 @@ consumer probes `tests/Bugsee.Consumer.Compile/Probe.{Exceptions,Reports}.cs`.
 * **Hooks.** `AppDomain.UnhandledException`: record as unhandled (crash), then, when `isTerminating`, call libc `abort()` once
   (`IProcessTerminator`) because CoreCLR restores the startup-time SIGABRT handler before it aborts, so a reporter that started later
   never sees the signal (dotnet/runtime#137726; Mono's host aborts anyway). Order is record, then abort. There is no abort when the SDK is not running, when state is unreadable, or when the object is not an `Exception`
-  (nothing was recorded); a record that was attempted but failed still aborts. `Platform` hook: record only,
+  (nothing was recorded); a record that was attempted but failed still aborts.
+  **Cost of the abort (PR #10 P2, decided: documented plus an opt-out).** `abort()` runs synchronously inside the event, so it skips everything that would have
+  run after Bugsee's handler: later `AppDomain.UnhandledException` subscribers (the app's logger, other reporters, a handler added after `LaunchAsync`) and, on Android,
+  where the event is raised inside the Java uncaught-exception chain, the platform default handler and Java-side reporters (Crashlytics and similar).
+  **Opt-out:** `InstallExceptionHandlers(BugseeExceptionHandlers.Default | BugseeExceptionHandlers.DoNotAbort)` (additive, also effective after the automatic launch install; `UninstallExceptionHandlers` forgets it).
+  With it the crash is still recorded, nothing is aborted by us, later subscribers and the Java chain run, and the runtime ends the process;
+  the price is that a signal-based reporter started after the CLR may not see the SIGABRT (dotnet/runtime#137726). Default is unchanged (abort). The router reads the
+  switch per exception (`Func<bool>` from the installer); a failing read keeps the abort. The flag is in the public XML docs of `InstallExceptionHandlers` and of the enum member.
+  `Platform` hook: record only,
   never abort. `UnobservedTask`: error report with the `AggregateException`, the task is not marked observed. One incident, one
   report: an `IncidentRegistry` keeps exceptions weakly by identity and kind (handled / unhandled); automatic hooks skip an
   exception already reported as that kind (by another hook or by the app's own `LogException` / `LogUnhandledException`).

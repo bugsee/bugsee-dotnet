@@ -49,6 +49,22 @@ namespace BugseePlugin
         /// After a successful launch with the <c>CrashReport</c> option on, <c>LaunchAsync</c> installs <see cref="BugseeExceptionHandlers.Default"/> for you (the previous
         /// SDK captured unhandled managed exceptions without any setup, and so does this one). Call this yourself to add the
         /// opt-in <see cref="BugseeExceptionHandlers.UnobservedTask"/> hook, or to install again after <see cref="UninstallExceptionHandlers"/>.
+        /// <para>
+        /// What the <see cref="BugseeExceptionHandlers.AppDomain"/> hook does when the exception is terminating and the SDK is running:
+        /// it records the crash, then calls libc <c>abort()</c> once, synchronously, inside the <c>AppDomain.UnhandledException</c> event
+        /// (the CLR restores its start-up SIGABRT handler before it aborts, so a reporter that started later would otherwise never see
+        /// the signal; dotnet/runtime#137726). That abort skips whatever would have run after Bugsee's handler: every
+        /// <c>UnhandledException</c> subscriber added after it (your own logger, other reporters, a handler added after <c>LaunchAsync</c>) and, on Android,
+        /// where the event is raised inside the Java uncaught-exception chain, the platform default handler and other Java-side reporters
+        /// such as Crashlytics. Nothing is aborted when the SDK is not running, the state cannot be read, or the object is not an exception.
+        /// </para>
+        /// <para>
+        /// To opt out, install <see cref="BugseeExceptionHandlers.DoNotAbort"/> (for example
+        /// <c>InstallExceptionHandlers(BugseeExceptionHandlers.Default | BugseeExceptionHandlers.DoNotAbort)</c>; it also works after the
+        /// automatic launch install and is additive, so only <see cref="UninstallExceptionHandlers"/> returns to the abort). The crash is still
+        /// recorded, later subscribers and the Java chain run, and the runtime ends the process; the cost is that a signal-based reporter
+        /// that started after the CLR may not see the abort signal.
+        /// </para>
         /// </summary>
         /// <param name="which">The hooks to install; defaults to the AppDomain and the platform hook.</param>
         /// <remarks>Without a native SDK: the choice is remembered (<see cref="HandleTaskExceptions"/> reads it back) and nothing is hooked. Never throws.</remarks>

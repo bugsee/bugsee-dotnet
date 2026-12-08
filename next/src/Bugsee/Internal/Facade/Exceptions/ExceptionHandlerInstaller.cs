@@ -18,7 +18,7 @@ namespace BugseePlugin.Internal.Facade.Exceptions
         public ExceptionHandlerInstaller(INativeExceptions native, ExceptionService service)
         {
             _native = native;
-            _sink = new ExceptionHookRouter(service, native);
+            _sink = new ExceptionHookRouter(service, native, () => (Installed & BugseeExceptionHandlers.DoNotAbort) == 0);
         }
 
         public BugseeExceptionHandlers Installed
