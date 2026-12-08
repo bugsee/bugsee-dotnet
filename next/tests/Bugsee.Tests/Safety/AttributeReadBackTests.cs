@@ -44,6 +44,14 @@ public class AttributeReadBackTests
     }
 
     [Fact]
+    public void ADoubleThatCannotRepresentTheSentIntegerDoesNotVerify()
+    {
+        Assert.False(AttributeReadBack.Verify("k", 9007199254740993L, () => 9007199254740992.0).Verified);
+        Assert.False(AttributeReadBack.Verify("k", 9007199254740992.0, () => 9007199254740993L).Verified);
+        Assert.True(AttributeReadBack.Verify("k", 9007199254740992L, () => 9007199254740992.0).Verified);
+    }
+
+    [Fact]
     public void AndroidFloatWideningIsAcceptedOnlyWhenAskedFor()
     {
         var widened = (double)(float)0.1; // 0.10000000149011612
