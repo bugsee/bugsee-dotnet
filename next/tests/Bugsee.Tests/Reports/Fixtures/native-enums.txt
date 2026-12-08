@@ -1,8 +1,8 @@
 # Native enum values, extracted by script from the pinned SDK sources (never hand-written; workbook 8.5, 9.6).
 # Format: <platform> <native enum> <member>=<value>   (expressions such as 1 << 3 and ALL = A | B are evaluated).
-# android: git tag v7.6.1: library/.../contracts/options/IssueSeverity.java (constructor argument per constant);
+# android: git tag v7.7.0: library/.../contracts/options/IssueSeverity.java (constructor argument per constant);
 #          ndk/.../contracts/options/CrashSignals.java (public static final int constants).
-# ios: SDK 7.1.0 shipped header Bugsee.xcframework/ios-arm64/Bugsee.framework/Headers/BugseeConstants.h
+# ios: SDK 7.2.0 shipped header Bugsee.xcframework/ios-arm64/Bugsee.framework/Headers/BugseeConstants.h
 #      (BugseeSeverityLevel, BugseeCrashSignals NS_OPTIONS, BugseeCrashHandlerType). The member names drop the Bugsee<Enum> prefix.
 android IssueSeverity VeryLow=1
 android IssueSeverity Medium=2

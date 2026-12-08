@@ -307,3 +307,24 @@ Scenario crash-native SIGSEGV with the default `CrashSignals` (sample argument `
 ### Leftover NOT VERIFIED after this pass
 
 Pixel privacy on the 16 KB images; video privacy on API 25 (no video) and API 29 (undecodable video); 16 KB compatibility of the packaged app (Mono runtime libraries unaligned, Release APK not built, "Unknown error" for the Bugsee libraries unexplained); scenario `facade` on the new AVDs; real native SEGV with the P7 gate active; everything that needs a physical iPhone or Android phone; iOS crash filing.
+
+## SDK 7.7.0 / 7.2.0 adoption (branch `next-gen-sdk-7x`, 2026-12-08)
+
+What changed and why: `docs/sdk-upgrade/7.7.0-7.2.0.md`. Digest of the runs (no device ids): `docs/facade/evidence/sdk-7x/digest.md`; raw run directories are scratch.
+
+### Build and tests
+
+* `dotnet build Bugsee.Next.sln -c Release`: 0 warnings, 0 errors. `dotnet build samples/Bugsee.Sample.Maui` for `net8.0-android` and for `net8.0-ios -p:RuntimeIdentifier=iossimulator-arm64`: 0 warnings, 0 errors.
+* `dotnet test Bugsee.Next.sln -c Release`: Bugsee.Tests 2479, Android bindings 67, iOS bindings 123, ApiSurface 149, Device.Smoke 115 (9 `DeviceFact` skipped without `BUGSEE_DEVICE_SMOKE`), Maui 52, Extensions.Logging 25, all passing. Baseline before this branch: 2476 / 66 / 120 (3 skipped without the iOS native) / 149 / 115 / 52 / 25.
+* Python: `tools/mock-ingest` 22 tests, `scripts/device` 121 tests, all passing. Glue host test (`scripts/test-glue-host.sh`): all passed, including the new `reportHandlerCompletionAwaited` checks.
+
+### Android emulator Pixel_7_Pro (API 33, arm64), native SDK 7.7.0 (ground truth: the SDK reports `native: 7.7.0`, build `8af0df222`)
+
+VERIFIED by running (Device.Smoke `DeviceFact` over the run directories, `BUGSEE_DEVICE_SMOKE=1`): `Smoke`, `Facade`, `View_hierarchy`, `Secure_view`, `Managed_null_is_not_a_crash`, `Native_segv_is_reported`, `Native_abort_is_reported` (the two crash scenarios with their relaunch uploads). 122 of 124 tests pass in that run.
+The facade scenario also shows the attachment limits end to end on 7.7.0: results `[true, false, true, true, true, true, false]` (3 MiB accepted, 3 MiB + 1 refused, four small accepted, the sixth refused), and one `POST /v2/issues` + the bundle `PUT`s at the loopback mock.
+NOT VERIFIED: `Secure_pixels` and `Secure_video` (they need the dedicated pixel/video experiments that were not run in this pass; the two tests fail on missing analysis, not on a measured leak); the new `AppExit::MemoryLimit` report (needs an Android 17 emulator with the Memory Limiter, none available); `createReport` after `Stop()` returning null on the native side (unit-tested facade behaviour only); other API levels and the 16 KB images (only API 33 was run).
+
+### iOS simulator iPhone 16 Pro Max (iOS 18.4), native SDK 7.2.0, Xcode 27.1
+
+VERIFIED by running: the app builds, links and launches; `Version.NativeSdkVersion` is `7.2.0`; scenarios `smoke`, `vh`, `secure`, `facade` each launch (`Launched`), reach `POST /v2/sessions` and one `POST /v2/issues` at the mock; `crash-managed-null` launches and survives. `Bugsee.AddBreadcrumb` now returns `true` in the smoke scenario (it returned `false` on 7.1.0, cause was not investigated then and not investigated now: the change coincides with the pin move, not a tested claim).
+NOT VERIFIED: the live/recovered report-handler classification at runtime. The sample's facade scenario uses `Bugsee.Upload(summary, ...)`, which on iOS 7.2.0 goes `processAndUploadReportingRequest:` without calling report handlers (read in `Bugsee.m` at tag 7.2.0), so no handler ran and no `attach-results` was posted on iOS (it is posted on Android). A handler reached through the report dialog or a handled exception was not exercised (the simulator files no logged exceptions, and the dialog needs UI driving). The behaviour is proven by the unit tests, the glue host test and the SDK's header contract only. A hang report on a device, and the `logUnhandledException` fixes, are not exercised either. iOS crash capture (physical iPhone only) was not attempted. Pixel privacy of the iOS screenshot/video was not re-measured.

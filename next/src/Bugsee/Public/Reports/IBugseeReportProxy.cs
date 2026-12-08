@@ -37,7 +37,7 @@ namespace BugseePlugin
         IReadOnlyDictionary<string, object> Attributes { get; }
 
         /// <summary>
-        /// Attaches a file. At most 5 attachments of 3 MiB each per report; the SDK itself does not limit them, this library does.
+        /// Attaches a file. At most 5 attachments of 3 MiB each per report; this library checks the limits before the SDK does (the pinned SDKs, Android 7.7.0 and iOS 7.2.0, enforce the same ones).
         /// </summary>
         /// <param name="path">Full path of an existing file.</param>
         /// <param name="name">The attachment name.</param>

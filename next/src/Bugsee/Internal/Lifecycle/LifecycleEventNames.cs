@@ -5,8 +5,8 @@ namespace BugseePlugin.Internal.Lifecycle
     /// <summary>
     /// The native lifecycle event names. Both SDKs dispatch by name with the prefix
     /// <see cref="Prefix"/> (workbook 4.1). The 16 names below are the Android
-    /// <c>LifecycleEvents.java</c> (v7.6.1) set. The iOS sync report counts only 15 <c>BGSLifecycleEvent*</c>
-    /// constants in <c>BugseeSPI.h</c> (7.1.0); which one is missing is unverified. A test pins this list against a copy of that extraction;
+    /// <c>LifecycleEvents.java</c> (v7.7.0) set. The iOS sync report counts only 15 <c>BGSLifecycleEvent*</c>
+    /// constants in <c>BugseeSPI.h</c> (7.2.0); which one is missing is unverified. A test pins this list against a copy of that extraction;
     /// an optional test compares it with the live SDK sources when pointed at them.
     /// </summary>
     internal static class LifecycleEventNames
@@ -41,7 +41,7 @@ namespace BugseePlugin.Internal.Lifecycle
 
         /// <summary>
         /// Events whose <c>data</c> is the report id (workbook 4.5). <c>Before/AfterReportShown</c>
-        /// are deliberately NOT here: iOS 7.1.0 passes nil, Android may pass a request id.
+        /// are deliberately NOT here: iOS 7.2.0 passes nil, Android may pass a request id.
         /// </summary>
         public static readonly IReadOnlyList<string> ReportIdCarrying = new[]
         {

@@ -10,7 +10,7 @@ namespace BugseePlugin.Tests.Facade.Appearance;
 
 /// <summary>
 /// The name tables are not hand-typed (design rule 7): they are checked in both directions against fixtures extracted from the
-/// pinned SDKs (Android 7.6.1 source, iOS 7.1.0 BugseeTheme.h) and against the public interfaces.
+/// pinned SDKs (Android 7.7.0 source, iOS 7.2.0 BugseeTheme.h) and against the public interfaces.
 /// </summary>
 public class AppearanceTableTests
 {
@@ -20,7 +20,7 @@ public class AppearanceTableTests
     {
         var rows = new List<(string, string, string)>();
         var section = "";
-        foreach (var raw in File.ReadAllLines(Path.Combine(Fixtures, "android-7.6.1-appearance-keys.txt")))
+        foreach (var raw in File.ReadAllLines(Path.Combine(Fixtures, "android-7.7.0-appearance-keys.txt")))
         {
             var line = raw.Trim();
             if (line.Length == 0 || line[0] == '#') continue;
@@ -32,7 +32,7 @@ public class AppearanceTableTests
     }
 
     private static IReadOnlyList<(string Property, string Kind, bool Applied)> IosFixture() =>
-        File.ReadAllLines(Path.Combine(Fixtures, "ios-7.1.0-appearance-properties.txt"))
+        File.ReadAllLines(Path.Combine(Fixtures, "ios-7.2.0-appearance-properties.txt"))
             .Select(l => l.Trim()).Where(l => l.Length > 0 && l[0] != '#')
             .Select(l => l.Split(' ')).Select(p => (p[0], p[1], p[2] == "applied")).ToList();
 

@@ -1,4 +1,4 @@
-// Binding contract for the Bugsee iOS SDK 7.1.0, ONLY what the next-generation .NET SDK needs.
+// Binding contract for the Bugsee iOS SDK 7.2.0, ONLY what the next-generation .NET SDK needs.
 // The list, with a justification per type and what is deliberately left out, is
 // docs/binding-surface.md; a test keeps the two in step. Everything is [Internal]: the customer API
 // is the Bugsee assembly (InternalsVisibleTo), never these types.
@@ -147,6 +147,11 @@ interface BGSNetBridge
 	[return: NullAllowed]
 	[Export ("appearanceValueForName:")]
 	NSObject GetAppearanceValue (string name);
+
+	// iOS 7.2.0 +[Bugsee reportHandlerCompletionAwaited] (BugseeSPI.h), through the glue: read synchronously inside the report hook.
+	[Static]
+	[Export ("reportHandlerCompletionAwaited")]
+	bool ReportHandlerCompletionAwaited { get; }
 
 	[Static]
 	[Export ("mainSyncTimeoutSeconds")]
@@ -332,7 +337,7 @@ interface BGSBreadcrumb : BGSEvent
 	void SetDataValue ([NullAllowed] NSObject value, string key);
 }
 
-/// <summary>Only the breadcrumb factory methods. createNetworkEvent... is deliberately NOT bound: it returns nil in 7.1.0.</summary>
+/// <summary>Only the breadcrumb factory methods. createNetworkEvent... is deliberately NOT bound: it returns nil in 7.2.0.</summary>
 [Internal]
 [Protocol (Name = "BGSBugseeExchangeFactory")]
 [BaseType (typeof (NSObject))]

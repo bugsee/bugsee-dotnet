@@ -7,7 +7,7 @@ namespace BugseePlugin
     /// Hooks into report creation (register with <see cref="Bugsee.SetReportHandler"/>). Both methods are given a
     /// <see cref="CancellationToken"/> that fires at the SDK's deadline; the SDK is released at the latest then, whatever the
     /// task does. They are never called for a report of a dying process (an uncaught crash on Android) and may run on an SDK
-    /// thread: on iOS live reports on the main thread, so do not block. A task that throws or is canceled is dropped and the
+    /// thread: not on the main thread for a live report on either platform (iOS 7.2.0 calls live handlers on one serial background queue shared by all reports, and a hang report is handled while the main thread is blocked): do not block, and hop to the UI thread asynchronously if you need it. A task that throws or is canceled is dropped and the
     /// report continues unchanged.
     /// </summary>
     public interface IBugseeReportHandler

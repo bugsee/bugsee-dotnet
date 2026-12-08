@@ -17,7 +17,7 @@ public class NativePinTests
 
     private static string PinString(string name) => Pin().GetProperty(name).GetString()!;
 
-    private static string FixturePackageSwift() => File.ReadAllText(Path.Combine(Paths.Fixtures, "spm-Package.swift.7.1.0"));
+    private static string FixturePackageSwift() => File.ReadAllText(Path.Combine(Paths.Fixtures, "spm-Package.swift.7.2.0"));
 
     [Fact]
     public void NativeJsonVersionIsTheVersionPin()
@@ -44,10 +44,10 @@ public class NativePinTests
     [Fact]
     public void PackageSwiftFixtureIsTheFileOfTheTag()
     {
-        // The fixture is a verbatim copy of Package.swift at tag 7.1.0. Its git blob id was read from the tag
-        // (git rev-parse 7.1.0:Package.swift in a clone of github.com/bugsee/spm) and is recorded in native.json,
+        // The fixture is a verbatim copy of Package.swift at tag 7.2.0. Its git blob id was read from the tag
+        // (git rev-parse 7.2.0:Package.swift in a clone of github.com/bugsee/spm) and is recorded in native.json,
         // so an edited fixture no longer hashes to it.
-        var bytes = File.ReadAllBytes(Path.Combine(Paths.Fixtures, "spm-Package.swift.7.1.0"));
+        var bytes = File.ReadAllBytes(Path.Combine(Paths.Fixtures, "spm-Package.swift.7.2.0"));
         var header = Encoding.ASCII.GetBytes("blob " + bytes.Length + "\0");
         var all = new byte[header.Length + bytes.Length];
         header.CopyTo(all, 0);

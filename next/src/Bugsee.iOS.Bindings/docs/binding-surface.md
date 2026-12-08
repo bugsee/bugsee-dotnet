@@ -1,6 +1,6 @@
 # What the iOS binding exposes, and why
 
-Pinned SDK: Bugsee iOS 7.1.0 (`native.json`). The rule is "bind only what the new SDK requires".
+Pinned SDK: Bugsee iOS 7.2.0 (`native.json`). The rule is "bind only what the new SDK requires".
 `tests/Bugsee.iOS.Bindings.Tests/BindingSurfaceTests.cs` parses this file: the **Bound types** and
 **Block types** tables must list exactly the interfaces and delegates in `ApiDefinition*.cs`, and
 nothing under **Deliberately not bound** may appear there. Every type is `[Internal]`; the customer
@@ -27,7 +27,7 @@ customer-facing API forwards to.
 | `BGSEvent` | `BGSEvent` | public (BugseeExchange.h) | Parent protocol of `BGSBreadcrumb` (`timestamp`, epoch milliseconds) |
 | `BGSBreadcrumb` | `BGSBreadcrumb` | public (BugseeExchange.h) | The breadcrumb object the channel and the user breadcrumb filter take |
 | `BGSBugseeExchangeFactory` | `BGSBugseeExchangeFactory` | public (BugseeExchange.h) | Only to construct breadcrumbs (`+getExchangeFactory`). Construction is not an exchange with the SDK |
-| `BugseeNetworkEvent` | `BugseeNetworkEvent` | public | The only usable network event type in 7.1.0 (the factory's `createNetworkEvent` returns nil); built by the wrapper for the channel, handed to the user network filter |
+| `BugseeNetworkEvent` | `BugseeNetworkEvent` | public | The only usable network event type in 7.2.0 (the factory's `createNetworkEvent` returns nil); built by the wrapper for the channel, handed to the user network filter |
 | `BugseeNetworkSanitizer` | `BugseeNetworkSanitizer` | public | A user network filter turns the built-in redaction off; the facade calls `defaultNetworkSanitizer` inside it to keep it |
 | `BugseeLogEvent` | `BugseeLogEvent` | public | Parameter of the user log filter |
 | `BugseeAttachment` | `BugseeAttachment` | public | Attachment for the customer's `createReport` / upload flow |
@@ -111,6 +111,7 @@ thread and an asynchronous hop otherwise; appearance is the one synchronous exce
 | `addSecureWebView:` | main (async off main) | K4 secure views (group 2) | Adds privacy interception to a WKWebView |
 | `setAppearanceValue:forName:` | main, bounded sync | H1 appearance (group 2) | Sets a `report*` or `feedback*` theme property by name; sync so set then get agree |
 | `appearanceValueForName:` | main, bounded sync | H1 appearance (group 2) | Reads one theme property |
+| `reportHandlerCompletionAwaited` | `+[Bugsee reportHandlerCompletionAwaited]` (BugseeSPI.h, 7.2.0) | report hooks | YES while the calling thread is inside a report-handler call whose completion the SDK waits for (live). Live handlers no longer run on main (7.2.0), so this, not the thread, tells live from recovered |
 | `mainSyncTimeoutSeconds` | none | H1 appearance (group 2) | Bound of the synchronous hop, default 2 s, clamped to 0.05 ... 10 |
 | `setMainSyncTimeoutSeconds:` | none | H1 appearance (group 2) | Setter of the bound (tests and tuning) |
 
@@ -136,11 +137,11 @@ thread and an asynchronous hop otherwise; appearance is the one synchronous exce
 - `BGSBugseeWrapper` / `BugseeWrapper`: implemented in the glue (Objective-C), not in managed code. Managed code sees `BGSNetWrapperDelegate`. Keeping it out of C# also keeps the SPI contract out of the managed API.
 - `+[Bugsee setWrapper:]`, `+[Bugsee registerExt:]`: called only by the glue, before launch.
 - `BGSExtension`, `BGSDataRequestProvider`, `BGSDataRequestResultCallback`, `BGSReportHandler`: the glue adapts them (the reply is a block, once-guarded).
-- `BGSNetworkEventContract`, `createNetworkEventWithTimestamp:...` on the factory: `createNetworkEvent` returns nil in 7.1.0 (iOS report 3.3). Use `BugseeNetworkEvent`. Never call it.
+- `BGSNetworkEventContract`, `createNetworkEventWithTimestamp:...` on the factory: `createNetworkEvent` returns nil in 7.2.0 (unchanged since 7.1.0; iOS report 3.3). Use `BugseeNetworkEvent`. Never call it.
 - `+[Bugsee launchWithToken:...]`, `+[Bugsee stop:]`, `+[Bugsee showReportDialog...]`, `+[Bugsee deleteCollectedDataOnDevice:...]`: reachable only through `BGSNetBridge`, so the main-thread hop cannot be bypassed. `relaunch*` likewise: the glue's `+relaunchWithOptions:crashSignals:started:` is the only way in, so a relaunch keeps `wrapper_info`.
 - `BugseeOptions`, `BugseeTheme`, `BugseeDelegate`, `+[Bugsee setReportHandler:]`, `BugseeReport`, `BugseeReportHandler`: options travel as an `NSDictionary` (keys from `BugseeOptionKeys`); the customer's report handler is served by the wrapper's own report hook, which runs first; the app delegate would be stolen from the app (workbook 4.6).
 - `BugseeCrashHandlerType`: no requirement to pick a handler type yet; the key `BugseeOptionCaptureCrashHandlerType` is bound and takes a number.
-- `BugseeOptionConfigDataEncryption`: exported symbol and registered option, but absent from the 7.1.0 public headers and not marked deprecated. Open question (ios-sync-report 6.7); not bound until answered.
+- `BugseeOptionConfigDataEncryption`: exported symbol and registered option, but absent from the 7.2.0 public headers and not marked deprecated. Open question (ios-sync-report 6.7); not bound until answered.
 - `BugseeLogger`, `BugseeLifecycleEventType`, `BugseeStatus`, `BugseeStyle`, `BugseeFrameRate`, `BugseeVideoQuality`: app-delegate / UI types; status comes from lifecycle events (workbook 4.6).
 - The wrapper's own submit paths on the public API (`+addNetworkEvent:`, `+addBreadcrumb:requiresFiltering:`, `+log:level:requiresFiltering:`): the wrapper's own data goes through the channel, never through these. (The customer's `+log:level:` and `+addBreadcrumb:` are bound, see below.)
 - The manual secure rectangles (`+addSecureRectangle:` ...: served by the wrapper registry, plan K2), `logError:` and the `NSException` forms of `logException`/`logUnhandledException` (the carrier is name and reason strings), `BugseeTheme` as a bound type (the glue reaches its properties by name), `testCrash`, video preview, `ext:`.

@@ -21,8 +21,8 @@ internal enum HandlerThread
 {
     /// <summary>Android dedicated report-handler thread, never main.</summary>
     DedicatedHandlerThread,
-    /// <summary>iOS live handlers run on the main thread.</summary>
-    Main,
+    /// <summary>iOS 7.2.0: live handlers run on one serial background queue of the SDK (never main, one call at a time across all reports).</summary>
+    SerialBackgroundQueue,
     /// <summary>iOS recovered reports run off main (possibly the launch thread).</summary>
     OffMain,
     /// <summary>Android bounded thread; may run inline on main inside Application.onCreate.</summary>
@@ -61,7 +61,7 @@ internal sealed record ReportHandlerPolicyRow(
 /// <summary>
 /// Workbook 8.1 as DATA, so the platform adapters decide whether to round-trip to managed code (8.4.7) from one table
 /// instead of from scattered conditionals. Sources, per row, are the sync reports (read from the pinned sources:
-/// Android 7.6.1, iOS 7.1.0): constants 30 s per handler (ReportHandlerCallbackTimeout default 30), 60 s per chain
+/// Android 7.7.0, iOS 7.2.0): constants 30 s per handler (ReportHandlerCallbackTimeout default 30), 60 s per chain
 /// (ReportHandlerChain.HANDLER_CHAIN_CAP_MILLIS / kBGSReportHandlerChainTimeoutSeconds), 3 s bounded cap
 /// (TERMINATING_HANDLER_CAP_MILLIS 3000 / kBGSBoundedReportHandlerCapSeconds 3.0). Corrections from the iOS sync
 /// report applied: the iOS recovered-report onAfter race is FIXED in 7.0.0-beta6 (SDK commit 18fbad44, source-read,
@@ -96,9 +96,9 @@ internal static class ReportHandlerPolicy
         new ReportHandlerPolicyRow(NativePlatform.Android, ReportPath.DyingProcess, true, HandlerThread.DyingProcessThread,
             Bounded, null, false, EditDelivery.NotApplicable, false,
             "Only for an uncaught Java exception: onBefore only, 3 s cap; onAfter runs on the next launch. Synchronous native work only."),
-        new ReportHandlerPolicyRow(NativePlatform.Ios, ReportPath.Live, false, HandlerThread.Main,
+        new ReportHandlerPolicyRow(NativePlatform.Ios, ReportPath.Live, false, HandlerThread.SerialBackgroundQueue,
             Live, Chain, true, EditDelivery.WaitedFor, true,
-            "Main thread. Cannot run while a hang report's main thread is stuck."),
+            "Serial background queue of the SDK (iOS 7.2.0, bugsee-cocoa#135; 7.1.0 used main). A hang report's handler runs while main is blocked; a handler that hops to main synchronously waits out its 30 s bound and holds every other report's handlers behind it. Tell live from recovered by +[Bugsee reportHandlerCompletionAwaited] (YES = the SDK waits), never by the thread."),
         new ReportHandlerPolicyRow(NativePlatform.Ios, ReportPath.Recovered, false, HandlerThread.OffMain,
             Bounded, null, false, EditDelivery.WithinCapOnly, true,
             "Off main, 3 s cap, completion not waited for. Since 7.0.0-beta6 the drain holds the recovered report until the handlers settle (bounded) and a late completion re-persists until the bundle is assembled: edits inside the window count (source-read, not measured on a device); late or after-the-process-ends edits are lost."),

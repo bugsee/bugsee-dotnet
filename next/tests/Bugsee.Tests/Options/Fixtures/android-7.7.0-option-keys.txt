@@ -1,4 +1,4 @@
-# Android SDK 7.6.1 option keys and value types. NOT hand-written: extracted from the pinned source (git tag v7.6.1 of the Android SDK repo).
+# Android SDK 7.7.0 option keys and value types. NOT hand-written: extracted from the pinned source (git tag v7.7.0 of the Android SDK repo).
 # Format: "<key> <type>" per line, grouped by section. type: boolean | int | float | string | enum | map.
 # [core]   keys: every String constant in library/src/main/java/com/bugsee/library/contracts/options/Options.java;
 #          types: the createAndRegister(Options.X, T.class, ...) descriptor in library/.../options/OptionsDescriptors.java
@@ -51,6 +51,7 @@ com.bugsee.option.detect.exit.bg_low_memory_as_error boolean
 com.bugsee.option.detect.exit.dependency_died boolean
 com.bugsee.option.detect.exit.excessive_resource_usage boolean
 com.bugsee.option.detect.exit.low_memory boolean
+com.bugsee.option.detect.exit.memory_limit boolean
 com.bugsee.option.detect.exit.not_responding boolean
 com.bugsee.option.detect.exit.not_responding.as_crash boolean
 com.bugsee.option.detect.exit.other boolean

@@ -384,6 +384,10 @@ static BGSNetWrapper *BGSNetSharedWrapper(void) {
 
 #pragma mark Appearance
 
++ (BOOL)reportHandlerCompletionAwaited {
+    return Bugsee.reportHandlerCompletionAwaited;
+}
+
 + (NSTimeInterval)mainSyncTimeoutSeconds {
     return atomic_load(&gBGSNetMainSyncTimeout);
 }

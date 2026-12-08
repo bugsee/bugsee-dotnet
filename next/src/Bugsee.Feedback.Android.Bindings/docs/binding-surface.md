@@ -1,6 +1,6 @@
 # Android feedback binding surface
 
-Project: `src/Bugsee.Feedback.Android.Bindings` (net8.0-android). Pin: `com.bugsee:bugsee-android-feedback` **7.6.1**, read from
+Project: `src/Bugsee.Feedback.Android.Bindings` (net8.0-android). Pin: `com.bugsee:bugsee-android-feedback` **7.7.0**, read from
 `${BugseeAndroidFeedbackSdkVersion}` in `build/Versions.props` (mirror of `versions.json` `android.feedbackSdk`); it ships together with
 the core of the same version, and a test holds the two equal. The AAR is downloaded from Maven Central only, to a `.partial` name,
 verified against the SHA-256 in `maven-pins.json` (and Central's `.sha1`, which only detects corruption), then moved into place; a cached
