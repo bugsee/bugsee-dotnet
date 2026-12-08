@@ -125,20 +125,38 @@ public class ExceptionReportTaggerTests
     }
 
     [Fact]
-    public async Task LogAsync_announces_for_the_duration_of_the_call_and_returns_its_result()
+    public async Task LogAsync_keeps_the_announcement_after_a_successful_call_because_the_handler_runs_after_it_completes()
+    {
+        var t = new ExceptionReportTagger();
+        var result = await t.LogAsync(Tag, () => Task.FromResult(true));
+        Assert.True(result);
+        var p = new Proxy();
+        await t.OnAfterReportCreatedAsync(p, CancellationToken.None);
+        Assert.Equal(BugseeSeverityLevel.High, p.Severity);
+        Assert.Equal(new[] { "pg-errors", "handled" }, p.Labels);
+    }
+
+    [Fact]
+    public async Task LogAsync_also_tags_a_report_that_arrives_while_the_call_is_running()
     {
         var t = new ExceptionReportTagger();
         var p = new Proxy();
-        var result = await t.LogAsync(Tag, async () =>
+        await t.LogAsync(Tag, async () =>
         {
             await t.OnAfterReportCreatedAsync(p, CancellationToken.None);
             return true;
         });
-        Assert.True(result);
         Assert.Equal(BugseeSeverityLevel.High, p.Severity);
-        var late = new Proxy { Id = "late" };
-        await t.OnAfterReportCreatedAsync(late, CancellationToken.None);
-        Assert.Empty(late.Labels);
+    }
+
+    [Fact]
+    public async Task LogAsync_ends_the_announcement_when_the_sdk_did_not_take_the_report()
+    {
+        var t = new ExceptionReportTagger();
+        Assert.False(await t.LogAsync(Tag, () => Task.FromResult(false)));
+        var p = new Proxy();
+        await t.OnAfterReportCreatedAsync(p, CancellationToken.None);
+        Assert.Empty(p.Labels);
     }
 
     [Fact]
@@ -149,6 +167,42 @@ public class ExceptionReportTaggerTests
         var p = new Proxy();
         await t.OnAfterReportCreatedAsync(p, CancellationToken.None);
         Assert.Empty(p.Labels);
+    }
+
+    [Fact]
+    public async Task An_announcement_that_nobody_claimed_expires()
+    {
+        var now = DateTimeOffset.UnixEpoch;
+        var t = new ExceptionReportTagger(lifetime: TimeSpan.FromSeconds(30), now: () => now);
+        await t.LogAsync(Tag, () => Task.FromResult(true));
+        now += TimeSpan.FromSeconds(31);
+        var p = new Proxy();
+        await t.OnAfterReportCreatedAsync(p, CancellationToken.None);
+        Assert.Empty(p.Labels);
+        Assert.Null(p.Severity);
+    }
+
+    [Fact]
+    public async Task An_announcement_inside_its_lifetime_still_applies()
+    {
+        var now = DateTimeOffset.UnixEpoch;
+        var t = new ExceptionReportTagger(lifetime: TimeSpan.FromSeconds(30), now: () => now);
+        await t.LogAsync(Tag, () => Task.FromResult(true));
+        now += TimeSpan.FromSeconds(29);
+        var p = new Proxy();
+        await t.OnAfterReportCreatedAsync(p, CancellationToken.None);
+        Assert.Equal(BugseeSeverityLevel.High, p.Severity);
+    }
+
+    [Fact]
+    public async Task A_claimed_announcement_is_used_once()
+    {
+        var t = new ExceptionReportTagger();
+        await t.LogAsync(Tag, () => Task.FromResult(true));
+        await t.OnAfterReportCreatedAsync(new Proxy { Id = "a" }, CancellationToken.None);
+        var second = new Proxy { Id = "b" };
+        await t.OnAfterReportCreatedAsync(second, CancellationToken.None);
+        Assert.Empty(second.Labels);
     }
 
     [Fact]

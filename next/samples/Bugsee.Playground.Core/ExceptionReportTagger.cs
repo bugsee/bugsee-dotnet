@@ -23,7 +23,7 @@ public sealed class ExceptionReportTagger : IBugseeReportHandler
     private readonly Dictionary<string, ExceptionReportTag> _claimed = new();
     private readonly Queue<string> _claimedOrder = new();
 
-    public ExceptionReportTagger(Func<IBugseeReportHandler?>? inner = null, Action<string>? log = null)
+    public ExceptionReportTagger(Func<IBugseeReportHandler?>? inner = null, Action<string>? log = null, TimeSpan? lifetime = null, Func<DateTimeOffset>? now = null)
     {
         _inner = inner ?? (() => null);
         _log = log ?? (_ => { });
