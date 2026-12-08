@@ -41,11 +41,13 @@ internal static class ElfReader
                 return new ElfInfo(true, true, false, false, null);
             }
 
-            var table = new byte[shentsize * shnum];
-            if (shoff < 0 || shoff > s.Length)
+            // Checked against the file length before allocating: a crafted header could otherwise ask for a
+            // ~256 MB table (65535 * 4096) from a file of a few hundred bytes.
+            if (shoff > s.Length || (long)shentsize * shnum > s.Length - shoff)
             {
                 return new ElfInfo(true, false, false, false, null);
             }
+            var table = new byte[shentsize * shnum];
             s.Position = shoff;
             if (s.Read(table, 0, table.Length) != table.Length)
             {
@@ -61,7 +63,7 @@ internal static class ElfReader
             }
 
             var str = Section(shstrndx);
-            if (str.Size <= 0 || str.Size > MaxNameTableBytes || str.Offset <= 0 || str.Offset > s.Length)
+            if (str.Size <= 0 || str.Size > MaxNameTableBytes || str.Offset <= 0 || str.Offset > s.Length || str.Size > s.Length - str.Offset)
             {
                 return new ElfInfo(true, true, false, false, null);
             }

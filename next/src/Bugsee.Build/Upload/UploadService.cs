@@ -255,7 +255,7 @@ internal static class UploadService
         foreach (var s in d.Skipped)
         {
             var text = "Skipped " + s.Kind + " '" + s.Name + "': " + s.Reason + ".";
-            if (IsFileProblem(s)) { log.Warn(text); } else { log.Info(text); }
+            if (IsFileProblem(s)) { log.Warn(text); } else { log.Detail(text); }
         }
         if (d.Truncated)
         {

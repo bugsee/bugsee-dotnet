@@ -27,6 +27,10 @@ internal sealed class MsBuildLog : IToolLog
 
     public void Info(string message) => _log.LogMessage(MessageImportance.High, message);
 
+    // Low: the default root is $(OutDir), so every dependency without a symbol file is an ordinary skip; at High each
+    // one would print a line into the normal output of every Release build.
+    public void Detail(string message) => _log.LogMessage(MessageImportance.Low, message);
+
     public void Warn(string message)
     {
         if (_quietWarnings)

@@ -45,6 +45,7 @@ internal sealed class ListLog : IToolLog
 {
     public List<string> Lines { get; } = new();
     public void Info(string message) => Lines.Add("I:" + message);
+    public void Detail(string message) => Lines.Add("D:" + message);
     public void Warn(string message) => Lines.Add("W:" + message);
     public void Error(string message) => Lines.Add("E:" + message);
     public string All => string.Join("\n", Lines);

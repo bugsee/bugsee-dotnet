@@ -5,6 +5,8 @@ namespace Bugsee.Build.Safety;
 internal interface IToolLog
 {
     void Info(string message);
+    /// <summary>Routine detail (an ordinary skip): kept out of the normal build output.</summary>
+    void Detail(string message);
     void Warn(string message);
     void Error(string message);
 }
@@ -22,6 +24,7 @@ internal sealed class RedactingLog : IToolLog
     }
 
     public void Info(string message) => _inner.Info(Clean(message));
+    public void Detail(string message) => _inner.Detail(Clean(message));
     public void Warn(string message) => _inner.Warn(Clean(message));
     public void Error(string message) => _inner.Error(Clean(message));
 
@@ -41,6 +44,7 @@ internal sealed class TextWriterLog : IToolLog
     }
 
     public void Info(string message) => _out.WriteLine(message);
+    public void Detail(string message) => _out.WriteLine(message);
     public void Warn(string message) => _err.WriteLine("warning: " + message);
     public void Error(string message) => _err.WriteLine("error: " + message);
 }
