@@ -177,7 +177,8 @@ namespace BugseePlugin.Platforms.Droid
             IAttachment? added = null;
             if (attachment.Path != null)
             {
-                added = _report.AddAttachment(new Java.IO.File(attachment.Path), attachment.Name, null, false);
+                // A snapshot (Move) is the wrapper's own copy: the SDK takes it over.
+                added = _report.AddAttachment(new Java.IO.File(attachment.Path), attachment.Name, null, attachment.Move);
             }
             else if (attachment.Data != null)
             {

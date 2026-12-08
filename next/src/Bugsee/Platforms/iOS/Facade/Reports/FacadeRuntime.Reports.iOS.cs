@@ -160,6 +160,11 @@ namespace BugseePlugin.Platforms.Ios
                 return false;
             }
             _report.SetAttachment(native);
+            if (attachment.Move && attachment.Path != null)
+            {
+                // The extended report takes bytes, read above: the wrapper's snapshot is no longer needed.
+                AttachmentLimiter.DeleteQuietly(attachment.Path);
+            }
             return true;
         }
 

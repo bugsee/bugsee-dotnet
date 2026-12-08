@@ -131,7 +131,19 @@ namespace BugseePlugin.Internal.Facade.Reports
             }
 
             data.Attachments = LimitedAttachments(report.Attachments, _snapshotDirectory);
-            return _native.UploadReport(report.Handle, data);
+            try
+            {
+                return _native.UploadReport(report.Handle, data);
+            }
+            finally
+            {
+                // A snapshot the SDK accepted was committed by the applier; every other one (refused, threw, never
+                // reached the SDK) is deleted here.
+                foreach (var attachment in data.Attachments)
+                {
+                    attachment.Reservation?.Dispose();
+                }
+            }
         }
 
         /// <summary>Non-blank labels, duplicates collapsed, order kept; <paramref name="dropped"/> counts the blank ones.</summary>
@@ -178,8 +190,10 @@ namespace BugseePlugin.Internal.Facade.Reports
                 ReportAttachment? entry;
                 if (!string.IsNullOrEmpty(attachment.DataPath))
                 {
+                    // A bounded copy the wrapper owns: the app's file may still grow, the snapshot cannot.
                     reservation = limiter.TryReserveFile(attachment.DataPath!, snapshotDirectory, out _);
-                    entry = new ReportAttachment(name, attachment.FileName, attachment.DataPath, null);
+                    entry = reservation?.Path == null ? null
+                        : new ReportAttachment(name, attachment.FileName, reservation.Path, null, Move: true) { Reservation = reservation };
                 }
                 else if (attachment.DataBytes != null)
                 {
@@ -200,10 +214,14 @@ namespace BugseePlugin.Internal.Facade.Reports
 
                 if (reservation == null || entry == null)
                 {
+                    reservation?.Dispose();
                     refused++;
                     continue;
                 }
-                reservation.Commit();
+                if (entry.Reservation == null)
+                {
+                    reservation.Commit(); // bytes: nothing to clean up, the slot is simply taken
+                }
                 kept.Add(entry);
             }
             if (refused > 0)
