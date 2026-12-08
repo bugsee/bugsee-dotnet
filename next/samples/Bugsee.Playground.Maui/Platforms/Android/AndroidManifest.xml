@@ -4,7 +4,6 @@
   <application android:allowBackup="false" android:supportsRtl="true" android:usesCleartextTraffic="true" android:extractNativeLibs="true"></application>
   <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
   <uses-permission android:name="android.permission.INTERNET" />
-  <!-- The camera is used only to scan the app token QR code; the app still installs on devices without one. -->
-  <uses-permission android:name="android.permission.CAMERA" />
+  <!-- QR scanning uses the Google code scanner (Play services), which has its own camera UI: no camera permission here. -->
   <uses-feature android:name="android.hardware.camera" android:required="false" />
 </manifest>

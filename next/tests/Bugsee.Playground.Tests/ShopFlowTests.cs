@@ -32,14 +32,14 @@ public class ShopFlowTests
         public readonly Dictionary<string, object> Attributes = new();
         public readonly List<(string Message, string Category)> Crumbs = new();
         public readonly List<(string Name, IDictionary<string, object>? Data)> Events = new();
-        public readonly List<(Exception Error, string? Domain)> Logged = new();
+        public readonly List<(Exception Error, string? Domain, ExceptionReportTag? Tag)> Logged = new();
         public Func<BugseeNetworkEventInfo, BugseeNetworkEventInfo?>? Filter;
         public IBugseeTransaction StartTransaction(string name, string operation) { TransactionName = name; return Transaction = new Span(operation); }
         public void SetUserIdentifier(string? id) => User = id;
         public bool SetAttribute(string name, object value) { Attributes[name] = value; return true; }
         public void AddBreadcrumb(string message, string category) => Crumbs.Add((message, category));
         public bool Event(string name, IDictionary<string, object>? data) { Events.Add((name, data)); return true; }
-        public Task<bool> LogException(Exception error, string? domain) { Logged.Add((error, domain)); return Task.FromResult(true); }
+        public Task<bool> LogException(Exception error, string? domain, ExceptionReportTag? tag) { Logged.Add((error, domain, tag)); return Task.FromResult(true); }
         public void SetNetworkEventFilter(Func<BugseeNetworkEventInfo, BugseeNetworkEventInfo?>? filter) => Filter = filter;
     }
 
@@ -163,6 +163,10 @@ public class ShopFlowTests
         Assert.IsType<ShopPaymentDeclinedException>(logged.Error);
         Assert.Contains("402", logged.Error.Message);
         Assert.Equal("shop.payment", logged.Domain);
+        Assert.NotNull(logged.Tag);
+        Assert.Equal("shop.payment", logged.Tag!.Domain);
+        Assert.Equal(new[] { "shop", "payment-declined" }, logged.Tag.Labels);
+        Assert.Equal(BugseeSeverityLevel.High, logged.Tag.Severity);
         Assert.Equal(BugseeSpanStatus.Error, f.Transaction!.Status);
         Assert.Equal(BugseeSpanStatus.Error, f.Transaction.Children.Single().Status);
     }
