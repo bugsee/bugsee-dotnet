@@ -46,6 +46,12 @@ class SimctlLaunch(unittest.TestCase):
 
 
 class FacadeScenario(unittest.TestCase):
+    def test_abort_hook_scenarios_are_allowed(self):
+        for name in ("crash-hook-default", "crash-hook-optout"):
+            a = s.am_start_args(PKG, {"scenario": name, "endpoint": "http://127.0.0.1:8196", "nonce": "abc123"})
+            self.assertIn(name, a)
+            self.assertIn(name, s.simctl_launch_args("booted", "com.bugsee.sample.maui", {"scenario": name, "endpoint": "http://127.0.0.1:8196"}))
+
     def test_facade_scenario_is_allowed(self):
         a = s.am_start_args(PKG, {"scenario": "facade", "endpoint": "http://127.0.0.1:8196", "nonce": "abc123"})
         self.assertIn("facade", a)
