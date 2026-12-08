@@ -232,7 +232,7 @@ internal static class SymbolDiscovery
             // Every DWARF entry is charged to the root's cap BEFORE it is collected, so a huge bundle is neither listed
             // in full nor published half measured: it truncates the root like any other over-cap directory.
             var files = new List<FileInfo>();
-            foreach (var file in new DirectoryInfo(dwarf).EnumerateFiles())
+            foreach (var entry in new DirectoryInfo(dwarf).EnumerateFileSystemInfos())
             {
                 if (!budget.TryTake())
                 {
@@ -241,7 +241,10 @@ internal static class SymbolDiscovery
                     result.Skipped.Add(new SkippedItem(SymbolKind.AppleDsym, name, SkipReason.TooMany));
                     return;
                 }
-                files.Add(file);
+                if (entry is FileInfo file)
+                {
+                    files.Add(file);
+                }
             }
             files.Sort((a, b) => string.CompareOrdinal(a.Name, b.Name));
             foreach (var file in files)
