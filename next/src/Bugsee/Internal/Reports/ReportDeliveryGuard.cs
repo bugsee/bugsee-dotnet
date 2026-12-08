@@ -82,6 +82,58 @@ internal sealed class ReportDeliveryGuard
         return DeliveryOutcome.Applied;
     }
 
+    /// <summary>
+    /// Two-phase variant for work that finishes asynchronously: claims the key now, and the caller marks it applied
+    /// only when the work really completed (<see cref="DeliveryTicket.Succeed"/>) or releases it
+    /// (<see cref="DeliveryTicket.Abandon"/>) so a re-delivery retries. <paramref name="ticket"/> is non-null only for
+    /// <see cref="DeliveryOutcome.Applied"/>, which here means "claimed, you own it".
+    /// </summary>
+    public DeliveryOutcome Begin(string key, out DeliveryTicket? ticket)
+    {
+        if (key == null) throw new ArgumentNullException(nameof(key));
+        ticket = null;
+        lock (_gate)
+        {
+            if (_applied.Contains(key)) return DeliveryOutcome.AlreadyApplied;
+            if (!_running.Add(key)) return DeliveryOutcome.InProgress;
+        }
+        ticket = new DeliveryTicket(this, key);
+        return DeliveryOutcome.Applied;
+    }
+
+    private void Finish(string key, bool ok)
+    {
+        lock (_gate)
+        {
+            _running.Remove(key);
+            if (!ok) return;
+            _applied.Add(key);
+            _order.Enqueue(key);
+            while (_order.Count > _capacity)
+            {
+                _applied.Remove(_order.Dequeue());
+            }
+        }
+    }
+
+    /// <summary>One claim on a key; the first of Succeed/Abandon wins, later calls do nothing.</summary>
+    internal sealed class DeliveryTicket
+    {
+        private readonly ReportDeliveryGuard _owner;
+        private readonly string _key;
+        private int _done;
+
+        internal DeliveryTicket(ReportDeliveryGuard owner, string key)
+        {
+            _owner = owner;
+            _key = key;
+        }
+
+        public void Succeed() { if (System.Threading.Interlocked.Exchange(ref _done, 1) == 0) _owner.Finish(_key, true); }
+
+        public void Abandon() { if (System.Threading.Interlocked.Exchange(ref _done, 1) == 0) _owner.Finish(_key, false); }
+    }
+
     public bool HasApplied(string key)
     {
         lock (_gate)
