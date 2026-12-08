@@ -49,8 +49,9 @@ internal static class MachOReader
                 ReadThin(s, 0, uuids);
             }
         }
-        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is ArgumentException || e is OverflowException)
+        catch (Exception e) when (e is ArgumentException || e is OverflowException)
         {
+            // Malformed content is "no id". An I/O or access failure is NOT caught: the caller reports the file unreadable.
         }
         return uuids;
     }
