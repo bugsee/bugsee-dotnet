@@ -14,7 +14,7 @@ namespace Bugsee.Android.Bindings.Tests;
 /// </summary>
 public class WrapperBehaviourTests
 {
-    private static (int exit, string output) Run(string file, string args, string? workDir = null)
+    internal static (int exit, string output) Run(string file, string args, string? workDir = null, int timeoutMs = 120_000)
     {
         var psi = new ProcessStartInfo(file, args)
         {
@@ -24,8 +24,26 @@ public class WrapperBehaviourTests
         using var p = Process.Start(psi)!;
         var stdout = p.StandardOutput.ReadToEndAsync();
         var stderr = p.StandardError.ReadToEndAsync();
-        Assert.True(p.WaitForExit(120_000), "process timed out: " + file);
+        Assert.True(p.WaitForExit(timeoutMs), "process timed out: " + file);
         return (p.ExitCode, stdout.Result + stderr.Result);
+    }
+
+    [Fact]
+    public void ATimedOutChildProcessIsKilled()
+    {
+        if (OperatingSystem.IsWindows()) { return; }
+        var pidFile = Path.Combine(Path.GetTempPath(), "bugsee-pid-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            Assert.ThrowsAny<Exception>(() => Run("/bin/sh", $"-c \"echo $$ > '{pidFile}'; exec sleep 60\"", timeoutMs: 1500));
+            var pid = int.Parse(File.ReadAllText(pidFile).Trim());
+            System.Threading.Thread.Sleep(300);
+            var alive = true;
+            try { Process.GetProcessById(pid); } catch (ArgumentException) { alive = false; }
+            if (alive) { try { Process.GetProcessById(pid).Kill(); } catch (Exception) { } }
+            Assert.False(alive, "child process " + pid + " still running after the timeout");
+        }
+        finally { try { File.Delete(pidFile); } catch (IOException) { } }
     }
 
     [Fact]
