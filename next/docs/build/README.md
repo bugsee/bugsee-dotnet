@@ -66,7 +66,7 @@ Discovery only ever looks under the roots (and explicit files) the caller named.
 | `native` | `*.so` (ELF, little endian) | GNU build id | **pre-stripped** (no `.symtab` and no `.debug_info`: 16.6, never claimed symbolicated) |
 
 Safety limits: directory links are never followed; every link is resolved (realpath: file links AND directory links at any path component) and a candidate whose real path is outside its root is skipped; size and the de-duplication key come from the resolved target, never the link; `..` in a root
-does not widen the search (the root is canonicalised first); depth 8, 50 000 entries per root, 200 files per run, and a
+does not widen the search (the root is canonicalised first); depth 8, 50 000 entries per root (the files inside a dSYM's `DWARF` directory count too; a bundle that does not fit truncates the root and is not published half measured), 200 files per run, and a
 512 MiB per-file cap (**our own safety cap, not a server limit**: the workbook states none). Directory items (dSYM) cannot be
 sent by the HTTP transport (no archive format is specified): they come back as "contract open", not improvised.
 

@@ -12,6 +12,24 @@ internal static class FileWalker
 {
     internal sealed record Entry(string FullPath, bool IsDirectory);
 
+    /// <summary>The per-root entry cap, shared by the walk and by whatever inspects inside a directory item (a dSYM).</summary>
+    internal sealed class EntryBudget
+    {
+        private int _remaining;
+
+        public EntryBudget(int max) => _remaining = max;
+
+        public bool TryTake()
+        {
+            if (_remaining <= 0)
+            {
+                return false;
+            }
+            _remaining--;
+            return true;
+        }
+    }
+
     public static string Canonical(string path)
     {
         var full = Path.GetFullPath(path);
@@ -120,9 +138,8 @@ internal static class FileWalker
         }
     }
 
-    public static IEnumerable<Entry> Walk(string root, int maxDepth, int maxEntries, Action onTruncated, Func<string, bool>? skipDescent = null)
+    public static IEnumerable<Entry> Walk(string root, int maxDepth, EntryBudget budget, Action onTruncated, Func<string, bool>? skipDescent = null)
     {
-        var count = 0;
         var stack = new Stack<(string Dir, int Depth)>();
         stack.Push((Canonical(root), 0));
         while (stack.Count > 0)
@@ -142,7 +159,7 @@ internal static class FileWalker
             sorted.Sort((a, b) => string.CompareOrdinal(a.Name, b.Name));
             foreach (var child in sorted)
             {
-                if (++count > maxEntries)
+                if (!budget.TryTake())
                 {
                     onTruncated();
                     yield break;

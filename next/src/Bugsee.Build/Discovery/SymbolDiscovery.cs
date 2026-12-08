@@ -26,11 +26,12 @@ internal static class SymbolDiscovery
                 continue;
             }
             var intermediate = IsIntermediate(canonicalRoot);
-            foreach (var entry in FileWalker.Walk(canonicalRoot, options.MaxDepth, options.MaxEntriesPerRoot,
+            var budget = new FileWalker.EntryBudget(options.MaxEntriesPerRoot);
+            foreach (var entry in FileWalker.Walk(canonicalRoot, options.MaxDepth, budget,
                          () => result.Truncated = true,
                          name => name.EndsWith(".dSYM", StringComparison.OrdinalIgnoreCase)))
             {
-                Classify(entry.FullPath, entry.IsDirectory, canonicalRoot, options.Kinds, result, seen, intermediate, explicitFile: false);
+                Classify(entry.FullPath, entry.IsDirectory, canonicalRoot, options.Kinds, result, seen, intermediate, explicitFile: false, budget);
             }
         }
 
@@ -45,7 +46,8 @@ internal static class SymbolDiscovery
             }
             var parent = Path.GetDirectoryName(full) ?? full;
             var before = result.Skipped.Count;
-            Classify(full, isDir, parent, options.Kinds, result, seen, IsIntermediate(parent), explicitFile: true);
+            Classify(full, isDir, parent, options.Kinds, result, seen, IsIntermediate(parent), explicitFile: true,
+                new FileWalker.EntryBudget(options.MaxEntriesPerRoot));
             for (var i = before; i < result.Skipped.Count; i++)
             {
                 result.Skipped[i] = result.Skipped[i] with { Explicit = true };
@@ -70,7 +72,7 @@ internal static class SymbolDiscovery
     }
 
     private static void Classify(string path, bool isDirectory, string root, IReadOnlySet<SymbolKind> kinds,
-        DiscoveryResult result, HashSet<string> seen, bool intermediate, bool explicitFile)
+        DiscoveryResult result, HashSet<string> seen, bool intermediate, bool explicitFile, FileWalker.EntryBudget budget)
     {
         var name = Path.GetFileName(path);
         bool Wants(SymbolKind k) => explicitFile || kinds.Contains(k);
@@ -79,7 +81,7 @@ internal static class SymbolDiscovery
         {
             if (name.EndsWith(".dSYM", StringComparison.OrdinalIgnoreCase) && Wants(SymbolKind.AppleDsym))
             {
-                AddDsym(path, root, result, seen);
+                AddDsym(path, root, result, seen, budget);
             }
             else if (explicitFile)
             {
@@ -198,7 +200,7 @@ internal static class SymbolDiscovery
         }
     }
 
-    private static void AddDsym(string dir, string root, DiscoveryResult result, HashSet<string> seen)
+    private static void AddDsym(string dir, string root, DiscoveryResult result, HashSet<string> seen, FileWalker.EntryBudget budget)
     {
         var name = Path.GetFileName(dir);
         if (!FileWalker.IsInside(FileWalker.ResolveReal(root), FileWalker.ResolveReal(dir)) || new DirectoryInfo(dir).LinkTarget != null)
@@ -227,7 +229,20 @@ internal static class SymbolDiscovery
         var ids = new List<string>();
         try
         {
-            foreach (var file in new DirectoryInfo(dwarf).EnumerateFiles().OrderBy(f => f.Name, StringComparer.Ordinal))
+            // Every DWARF entry is charged to the root's cap BEFORE it is collected, so a huge bundle is neither listed
+            // in full nor published half measured: it truncates the root like any other over-cap directory.
+            var files = new List<FileInfo>();
+            foreach (var file in new DirectoryInfo(dwarf).EnumerateFiles())
+            {
+                if (!budget.TryTake())
+                {
+                    result.Truncated = true;
+                    return;
+                }
+                files.Add(file);
+            }
+            files.Sort((a, b) => string.CompareOrdinal(a.Name, b.Name));
+            foreach (var file in files)
             {
                 if (file.LinkTarget != null)
                 {
