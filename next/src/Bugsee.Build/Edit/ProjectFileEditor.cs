@@ -20,7 +20,8 @@ internal sealed record FileEditOutcome(EditStatus Status, bool Written, string N
 /// Reads, transforms and (unless dry-run) safely replaces ONE project file the user named. Safety rules:
 ///  - only .csproj/.props/.targets, never a symlink, never read-only, UTF-8 only (a BOM is preserved);
 ///  - the new bytes are written to a temp file beside the original and swapped in only if the original is still
-///    byte-for-byte what was read (a concurrent edit is never clobbered), keeping the file's Unix mode;
+///    byte-for-byte what was read, re-checked just before the rename (an edit saved meanwhile is detected; one landing
+///    between that check and the rename cannot be, as no platform offers a conditional rename), keeping the Unix mode;
 ///  - nothing is written when the result equals the input (idempotence), and a dry run never writes;
 ///  - a token can never be written: the recipe has no free-text field, and as a second check the output is refused if
 ///    it contains the credential the caller holds (workbook 17, and the rule that a token never lands in a tracked file).

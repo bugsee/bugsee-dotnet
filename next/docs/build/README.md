@@ -177,8 +177,10 @@ Gradle plugin does not apply. If a Gradle host project is ever generated, a Grad
 | 17.9 Locale-insensitive | ordinal comparisons throughout; a test runs under `tr-TR` after asserting the runtime really has the Turkish rules |
 
 Writing is conservative: only `.csproj`/`.props`/`.targets`; never a symlink, never read-only, UTF-8 only (BOM kept), no NUL; a
-temp file next to the original, swapped in only if the original is still byte-for-byte what was read (a concurrent edit is
-never clobbered), Unix mode kept; `--dry-run` prints the exact `+`/`-` lines and writes nothing. The recipe has **no free-text
+temp file next to the original (created owner-only), swapped in only if the original is still byte-for-byte what was read
+just before the rename (an edit saved while the tool works is detected and nothing is written; a save landing in the instant
+between that last check and the rename cannot be detected, because no platform offers a compare-and-rename for arbitrary
+editors), Unix mode kept; `--dry-run` prints the exact `+`/`-` lines and writes nothing. The recipe has **no free-text
 field** (kinds come from a closed vocabulary), so a token cannot be written through it; as a second check an edit whose added
 lines contain the credential the process holds is refused.
 
