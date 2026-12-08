@@ -131,7 +131,17 @@ internal static class ProjectFileEditor
         var temp = Path.Combine(dir, ".bugsee-edit-" + Guid.NewGuid().ToString("N") + ".tmp");
         try
         {
-            File.WriteAllBytes(temp, newBytes);
+            // Created new and owner-only: the full project is in this file before the original's mode is applied, so
+            // it must not be readable by others meanwhile (a 0600 project would otherwise be staged as 0644).
+            var stage = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, Share = FileShare.None };
+            if (!OperatingSystem.IsWindows())
+            {
+                stage.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+            }
+            using (var staged = new FileStream(temp, stage))
+            {
+                staged.Write(newBytes, 0, newBytes.Length);
+            }
             afterStage?.Invoke(temp); // test seam: the staged copy, before its final mode is applied
             if (!OperatingSystem.IsWindows())
             {
