@@ -333,7 +333,7 @@ public class CliEntryPointTests
         t.WriteText("mapping.txt", Builders.Mapping("lf2"));
         var log = t.Combine("run.log");
         var env = new DictionaryEnvironment().Set("BUGSEE_APP_TOKEN", Fake.Token).Set("BUGSEE_ENDPOINT", Fake.Endpoint).Set("BUGSEE_TOOL_DEAD_ENDPOINT_ONLY", "1");
-        using (new FileStream(log, FileMode.Create, FileAccess.Write, FileShare.Read)) // the first, still running, upload
+        using (new FileStream(log, FileMode.Create, FileAccess.Write, FileShare.None)) // the first, still running, upload (None: Unix does not enforce Read; Windows denies both)
         {
             var (exit, o, e) = Run(env, null, "upload", "--root", t.Path, "--dry-run", "--kind", "mapping", "--type", "mapping=tp", "--log-file", log);
             Assert.Equal(ToolExit.Ok, exit);
