@@ -362,6 +362,27 @@ public class DiscoveryTests
     }
 
     [Fact]
+    public void An_elf_whose_section_table_runs_past_the_end_of_the_file_is_rejected_before_the_table_is_allocated()
+    {
+        // A crafted header (shentsize 65535, shnum 4096) asks for a ~256 MB section table from a file of a few hundred bytes.
+        using var t = new TempDir();
+        var bad = Builders.Elf(true, true, "0102030405060708");
+        Assert.Equal(2, bad[4]); // the fixture is ELF64
+        BitConverter.TryWriteBytes(bad.AsSpan(0x3A), ushort.MaxValue); // e_shentsize
+        BitConverter.TryWriteBytes(bad.AsSpan(0x3C), (ushort)4096);    // e_shnum
+        var path = t.WriteFile("libhuge.so", bad);
+        ElfReader.Read(path); // JIT and first-call allocations out of the way
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var info = ElfReader.Read(path);
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.True(info.IsElf);
+        Assert.False(info.Supported);
+        Assert.True(allocated < 1 << 20, "ElfReader allocated " + allocated + " bytes for a " + bad.Length + "-byte file");
+    }
+
+    [Fact]
     public void A_dsym_whose_contents_directory_is_a_link_out_of_the_root_is_skipped()
     {
         using var t = new TempDir();

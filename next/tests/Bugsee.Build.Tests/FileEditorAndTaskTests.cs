@@ -169,6 +169,7 @@ public class ProjectFileEditorTests
 internal sealed class FakeEngine : IBuildEngine
 {
     public List<string> Messages { get; } = new();
+    public List<(MessageImportance Importance, string Text)> ImportedMessages { get; } = new();
     public List<string> Warnings { get; } = new();
     public List<string> Errors { get; } = new();
     public string All => string.Join("\n", Messages.Concat(Warnings).Concat(Errors));
@@ -178,7 +179,11 @@ internal sealed class FakeEngine : IBuildEngine
     public string ProjectFileOfTaskNode => "fake.proj";
     public void LogCustomEvent(CustomBuildEventArgs e) { }
     public void LogErrorEvent(BuildErrorEventArgs e) => Errors.Add(e.Code + ": " + e.Message);
-    public void LogMessageEvent(BuildMessageEventArgs e) => Messages.Add(e.Message ?? "");
+    public void LogMessageEvent(BuildMessageEventArgs e)
+    {
+        Messages.Add(e.Message ?? "");
+        ImportedMessages.Add((e.Importance, e.Message ?? ""));
+    }
     public void LogWarningEvent(BuildWarningEventArgs e) => Warnings.Add(e.Code + ": " + e.Message);
     public bool BuildProjectFile(string projectFileName, string[] targetNames, IDictionary globalProperties, IDictionary targetOutputs) => true;
 }
@@ -270,6 +275,24 @@ public class MsBuildTaskTests
 
         Assert.True(Upload(engine, t, GoodEnv(), runner).Execute());
         Assert.Empty(engine.Errors);
+    }
+
+    [Fact]
+    public void An_ordinary_skip_is_a_low_importance_message_not_a_high_one()
+    {
+        // The default root is $(OutDir): every dependency without a symbol file is an ordinary skip, and at High
+        // importance each one would print a line into the normal build output of every Release build.
+        using var t = new TempDir();
+        t.WriteText("out/mapping.txt", Builders.Mapping("s1"));
+        t.WriteText("other/mapping.txt", "this is not a mapping file at all\n");
+        var engine = new FakeEngine();
+        var runner = new FakeRunner();
+
+        Assert.True(Upload(engine, t, GoodEnv(), runner).Execute());
+
+        var skip = Assert.Single(engine.ImportedMessages, m => m.Text.Contains("Skipped AndroidMapping", StringComparison.Ordinal));
+        Assert.Equal(MessageImportance.Low, skip.Importance);
+        Assert.Empty(engine.Warnings);
     }
 
     [Fact]
