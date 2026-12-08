@@ -15,8 +15,8 @@ namespace Bugsee.Internal.Privacy;
 ///       display-size or origin change moves it too, not only a rectangle write). Versions start at 1 and skip 0,
 ///       which the SDK reserves as "unknown" (iOS BGSSecureRectanglesVersionUnknown).
 /// 6.4.1 a snapshot is immutable once published.
-/// 6.5.2 <see cref="TryTakePublication"/> says "cross the bridge" for the first call for a display (even when the set
-///       is empty) and afterwards only when the version moved. The union is the set union across owners: exact
+/// 6.5.2 <see cref="TryPublish"/> crosses the bridge for the first call for a display (even when the set is empty)
+///       and afterwards only when the version moved since the last crossing that succeeded. The union is the set union across owners: exact
 ///       duplicates collapse and the order is canonical, so reordering writes is not a change.
 /// 6.5.3 <see cref="RemoveOwner"/> removes only that owner's entries.
 /// 6.8.4 a lane that holds rectangles but whose origin is unknown is served as ONE display-bounds rectangle until the
@@ -35,6 +35,7 @@ namespace Bugsee.Internal.Privacy;
 public sealed class SecureRegionRegistry
 {
     private readonly object _gate = new();
+    private readonly object _publishGate = new(); // serialises crossings; never taken while holding _gate
     private readonly NativeUnit _unit;
     private readonly IDisplayMetrics _metrics;
     private readonly Dictionary<string, Lane> _lanes = new(StringComparer.Ordinal);
@@ -192,34 +193,39 @@ public sealed class SecureRegionRegistry
     public SecureSnapshot GetSnapshot(int display) => Sample(display);
 
     /// <summary>
-    /// True when the adapter must cross the bridge for this display now: the first call for the display (even when
-    /// empty) or a version change since the last crossing (6.5.2). Marks the returned snapshot as published.
+    /// Crosses the bridge for this display when needed (6.5.2): the first call for the display (even when empty) or a
+    /// version change since the last SUCCESSFUL crossing. <paramref name="cross"/> hands the snapshot to the native SDK.
+    /// The version is recorded as published only after <paramref name="cross"/> returns; if it throws, nothing is
+    /// recorded (an earlier record is cleared too, the native side may hold anything) and the exception propagates, so
+    /// the next call crosses again. Crossings are serialised (take, cross, record under one publish lock, which is NOT
+    /// the registry lock), so an older set can never land after a newer one. True when <paramref name="cross"/> ran.
     /// </summary>
-    public bool TryTakePublication(int display, out SecureSnapshot snapshot)
-    {
-        snapshot = Sample(display);
-        lock (_gate)
-        {
-            var state = _displays[display];
-            if (state.Published && state.PublishedVersion == snapshot.Version)
-            {
-                return false;
-            }
-            state.Published = true;
-            state.PublishedVersion = snapshot.Version;
-            return true;
-        }
-    }
-
-    /// <summary>Takes a publication and hands it to <paramref name="cross"/>.</summary>
     public bool TryPublish(int display, Action<SecureSnapshot> cross)
     {
-        if (!TryTakePublication(display, out var snapshot))
+        if (cross == null) throw new ArgumentNullException(nameof(cross));
+        lock (_publishGate)
         {
-            return false;
+            var snapshot = Sample(display);
+            DisplayState state;
+            lock (_gate)
+            {
+                state = _displays[display];
+                if (state.Published && state.PublishedVersion == snapshot.Version)
+                {
+                    return false;
+                }
+                state.Published = false;
+            }
+
+            cross(snapshot);
+
+            lock (_gate)
+            {
+                state.Published = true;
+                state.PublishedVersion = snapshot.Version;
+            }
+            return true;
         }
-        cross(snapshot);
-        return true;
     }
 
     private bool IsCurrentLocked(LaneToken token) =>

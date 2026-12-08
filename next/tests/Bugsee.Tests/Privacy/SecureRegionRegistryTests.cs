@@ -197,25 +197,27 @@ public class SecureRegionRegistryTests
     public void FirstPublishForADisplayCrossesEvenWhenEmpty()
     {
         var (registry, _, _) = New();
-        Assert.True(registry.TryTakePublication(0, out var first));
-        Assert.Equal(0, first.Count);
-        Assert.False(registry.TryTakePublication(0, out _));
+        SecureSnapshot? first = null;
+        Assert.True(registry.TryPublish(0, x => first = x));
+        Assert.Equal(0, first!.Count);
+        Assert.False(registry.TryPublish(0, _ => { }));
     }
 
     [Fact]
     public void CrossesOnlyWhenTheDisplayUnionActuallyChanges()
     {
         var (registry, _, main) = New();
-        Assert.True(registry.TryTakePublication(0, out _));
+        Assert.True(registry.TryPublish(0, _ => { }));
         registry.Update(main, "a", 0, L(R(0, 0, 10, 10)));
-        Assert.True(registry.TryTakePublication(0, out var s));
-        Assert.Equal(1, s.Count);
+        SecureSnapshot? s = null;
+        Assert.True(registry.TryPublish(0, x => s = x));
+        Assert.Equal(1, s!.Count);
         registry.Update(main, "a", 0, L(R(0, 0, 10, 10))); // no-op
-        Assert.False(registry.TryTakePublication(0, out _));
+        Assert.False(registry.TryPublish(0, _ => { }));
         registry.Update(main, "b", 0, L(R(0, 0, 10, 10))); // same union
-        Assert.False(registry.TryTakePublication(0, out _));
+        Assert.False(registry.TryPublish(0, _ => { }));
         registry.Update(main, "b", 0, L(R(20, 20, 30, 30))); // real change
-        Assert.True(registry.TryTakePublication(0, out _));
+        Assert.True(registry.TryPublish(0, _ => { }));
     }
 
     [Fact]
@@ -223,10 +225,11 @@ public class SecureRegionRegistryTests
     {
         var (registry, _, main) = New();
         registry.Update(main, "a", 0, L(R(0, 0, 10, 10)));
-        Assert.True(registry.TryTakePublication(0, out _));
+        Assert.True(registry.TryPublish(0, _ => { }));
         registry.Update(main, "a", 0, L());
-        Assert.True(registry.TryTakePublication(0, out var clear));
-        Assert.Equal(0, clear.Count);
+        SecureSnapshot? clear = null;
+        Assert.True(registry.TryPublish(0, x => clear = x));
+        Assert.Equal(0, clear!.Count);
     }
 
     [Fact]
@@ -234,8 +237,8 @@ public class SecureRegionRegistryTests
     {
         var (registry, metrics, _) = New();
         metrics.Set(1, new DisplayGeometry(500, 500, 1.0));
-        Assert.True(registry.TryTakePublication(0, out _));
-        Assert.True(registry.TryTakePublication(1, out _));
+        Assert.True(registry.TryPublish(0, _ => { }));
+        Assert.True(registry.TryPublish(1, _ => { }));
     }
 
     [Fact]
