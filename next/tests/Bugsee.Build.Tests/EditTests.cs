@@ -161,6 +161,25 @@ public class SymbolsRecipeTests
     }
 
     [Fact]
+    public void A_customer_property_added_after_our_block_stops_the_block_from_being_rewritten()
+    {
+        // Our block is in; the customer then declares the property themselves. A later apply with other options must
+        // leave the file alone (17.5), not rewrite our block around their declaration.
+        var ours = SymbolsRecipe.Apply(Template, new SymbolsOptions(true, "pdb")).Text;
+        var theirs = ours.Replace("  <PropertyGroup>\n    <TargetFramework>", "  <PropertyGroup>\n    <BugseeUploadSymbols>false</BugseeUploadSymbols>\n    <TargetFramework>");
+        Assert.NotEqual(ours, theirs);
+
+        var r = SymbolsRecipe.Apply(theirs, new SymbolsOptions(true, "pdb;dsym"));
+
+        Assert.Equal(EditStatus.Unchanged, r.Status);
+        Assert.Equal(theirs, r.Text);
+        // Same options as the block already has: still nothing to do.
+        Assert.Equal(EditStatus.Unchanged, SymbolsRecipe.Apply(theirs, new SymbolsOptions(true, "pdb")).Status);
+        // And with no customer declaration, changed options still rewrite our block in place.
+        Assert.Equal(EditStatus.Updated, SymbolsRecipe.Apply(ours, new SymbolsOptions(true, "pdb;dsym")).Status);
+    }
+
+    [Fact]
     public void A_commented_out_customer_property_is_not_a_declaration()
     {
         var text = Template.Replace("</Project>", "  <!-- <BugseeUploadSymbols>false</BugseeUploadSymbols> -->\n</Project>");
