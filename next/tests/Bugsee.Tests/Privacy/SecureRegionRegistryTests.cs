@@ -77,6 +77,35 @@ public class SecureRegionRegistryTests
         Assert.Equal(fresh.Version, stale.Version);
     }
 
+    [Fact]
+    public async System.Threading.Tasks.Task AGeometrySampleTakenBeforeAnOriginChangeIsNotServedWithTheNewOrigin()
+    {
+        // The read samples density 1; meanwhile the density becomes 2 and the platform sets the origin it measured at
+        // density 2. Serving density 1 with the new origin leaves [120,140) uncovered.
+        var metrics = new SteppedMetrics();
+        var registry = new SecureRegionRegistry(NativeUnit.PhysicalPixels, metrics);
+        var main = registry.ClaimLane("main");
+        registry.SetOrigin(main, 0, 0);
+        registry.Update(main, "a", 0, L(R(10, 10, 20, 20)));
+        var hold = new System.Threading.ManualResetEventSlim();
+        var entered = new System.Threading.ManualResetEventSlim();
+        metrics.Enqueue(new DisplayGeometry(1000, 2000, 1), hold, entered); // sampled before the change
+        metrics.Enqueue(new DisplayGeometry(1000, 2000, 2));                // what a fresh read sees
+        var read = System.Threading.Tasks.Task.Run(() => registry.GetSnapshot(0));
+        try
+        {
+            Assert.True(entered.Wait(System.TimeSpan.FromSeconds(10)));
+            registry.SetOrigin(main, 100, 0);
+        }
+        finally
+        {
+            hold.Set();
+        }
+        var served = (await read).Rectangles.Single();
+        Assert.Equal(120, served.Left);
+        Assert.Equal(140, served.Right);
+    }
+
     // ---- 6.2 version contract ----
 
     [Fact]
