@@ -315,6 +315,19 @@ public class MsBuildIntegrationTests : IDisposable
     }
 
     [Fact]
+    public void A_test_project_does_not_upload_in_a_release_build()
+    {
+        // A solution-level `dotnet test -c Release` must not start one upload per test project that references the package.
+        if (OperatingSystem.IsWindows()) return; // the stand-in tool below is a Unix binary; CI runs on macOS
+        var env = new Dictionary<string, string?> { ["BUGSEE_APP_TOKEN"] = Fake.Token, ["BUGSEE_ENDPOINT"] = Fake.Endpoint };
+        var (exit, output) = Dotnet(Fixture("tests"), env, "-p:Configuration=Release", "-p:IsTestProject=true", "-p:BugseeSymbolKinds=pdb",
+            "-p:BugseeUploadCliTokenVariable=FAKE_T", "-p:BugseeUploadCliEndpointVariable=FAKE_E", "-p:BugseeSymbolsTool=/usr/bin/true");
+        Assert.True(exit == 0, output);
+        Assert.Equal(0, Count(output, "Symbol upload started in the background"));
+        Assert.Equal(0, Count(output, "Bugsee symbol upload was skipped"));
+    }
+
+    [Fact]
     public void A_multi_targeted_project_on_non_core_msbuild_says_skipped_once_per_target_framework_and_not_for_the_outer_build()
     {
         var env = new Dictionary<string, string?> { ["BUGSEE_APP_TOKEN"] = Fake.Token, ["BUGSEE_ENDPOINT"] = Fake.Endpoint };
