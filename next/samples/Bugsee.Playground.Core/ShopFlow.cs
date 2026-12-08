@@ -32,7 +32,7 @@ public interface IShopBugsee
     bool SetAttribute(string name, object value);
     void AddBreadcrumb(string message, string category);
     bool Event(string name, IDictionary<string, object>? parameters);
-    Task<bool> LogException(Exception error, string? domain);
+    Task<bool> LogException(Exception error, string? domain, ExceptionReportTag? tag);
     void SetNetworkEventFilter(Func<BugseeNetworkEventInfo, BugseeNetworkEventInfo?>? filter);
 }
 
@@ -101,7 +101,7 @@ public sealed class ShopFlow
         return count;
     }
 
-    public Task ProductsFailedAsync(Exception error) => _bugsee.LogException(error, ProductsDomain);
+    public Task ProductsFailedAsync(Exception error) => _bugsee.LogException(error, ProductsDomain, null);
 
     /// <summary>Records how Pay ended. <see cref="ShopPayment.Bug"/> returns <see cref="ShopPayResult.Crash"/> and leaves everything open for the crash.</summary>
     public async Task<ShopPayResult> CompletePaymentAsync(ShopPayment outcome)
@@ -113,7 +113,7 @@ public sealed class ShopFlow
                 Cart.Clear();
                 return ShopPayResult.Paid;
             case ShopPayment.Declined:
-                await _bugsee.LogException(new ShopPaymentDeclinedException(), PaymentDomain).ConfigureAwait(false);
+                await _bugsee.LogException(new ShopPaymentDeclinedException(), PaymentDomain, null).ConfigureAwait(false);
                 Finish(BugseeSpanStatus.Error);
                 return ShopPayResult.Declined;
             default:
