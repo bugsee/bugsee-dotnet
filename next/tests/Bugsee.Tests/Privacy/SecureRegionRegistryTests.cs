@@ -238,6 +238,51 @@ public class SecureRegionRegistryTests
         Assert.True(registry.TryTakePublication(1, out _));
     }
 
+    [Fact]
+    public void AFailedCrossingIsNotRecordedAsPublished()
+    {
+        // The native call throws once (SDK mid-launch); the screen then stays unchanged, so the version never moves.
+        var (registry, _, main) = New();
+        registry.Update(main, "password", 0, L(R(0, 0, 10, 10)));
+        Assert.Throws<System.InvalidOperationException>(() =>
+            registry.TryPublish(0, _ => throw new System.InvalidOperationException()));
+        SecureSnapshot? crossed = null;
+        Assert.True(registry.TryPublish(0, s => crossed = s));
+        Assert.Equal(new[] { new IntRect(0, 0, 10, 10) }, crossed!.Rectangles.ToArray());
+        Assert.False(registry.TryPublish(0, _ => { }));
+    }
+
+    [Fact]
+    public async System.Threading.Tasks.Task CrossingsAreSerialisedSoAnOlderSetCannotLandLast()
+    {
+        var (registry, _, main) = New();
+        var landed = new System.Collections.Concurrent.ConcurrentQueue<int>();
+        var hold = new System.Threading.ManualResetEventSlim();
+        var entered = new System.Threading.ManualResetEventSlim();
+        var first = System.Threading.Tasks.Task.Run(() => registry.TryPublish(0, s =>
+        {
+            entered.Set();
+            hold.Wait(System.TimeSpan.FromSeconds(10)); // the slow crossing of the older set
+            landed.Enqueue(s.Version);
+        }));
+        System.Threading.Tasks.Task<bool>? second = null;
+        try
+        {
+            Assert.True(entered.Wait(System.TimeSpan.FromSeconds(10)));
+            registry.Update(main, "a", 0, L(R(0, 0, 10, 10)));
+            second = System.Threading.Tasks.Task.Run(() => registry.TryPublish(0, s => landed.Enqueue(s.Version)));
+            // unserialised, the newer set lands now, before the older one
+            await System.Threading.Tasks.Task.WhenAny(second, System.Threading.Tasks.Task.Delay(300));
+        }
+        finally
+        {
+            hold.Set();
+        }
+        Assert.True(await first);
+        Assert.True(await second!);
+        Assert.Equal(registry.GetSnapshot(0).Version, landed.Last());
+    }
+
     // ---- 6.5.1 / 6.5.3 owners ----
 
     [Fact]

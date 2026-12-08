@@ -211,6 +211,17 @@ public sealed class SecureRegionRegistry
         }
     }
 
+    /// <summary>Takes a publication and hands it to <paramref name="cross"/>.</summary>
+    public bool TryPublish(int display, Action<SecureSnapshot> cross)
+    {
+        if (!TryTakePublication(display, out var snapshot))
+        {
+            return false;
+        }
+        cross(snapshot);
+        return true;
+    }
+
     private bool IsCurrentLocked(LaneToken token) =>
         // Identity, not (surface, generation): another registry issues equal-looking tokens.
         token != null && _lanes.TryGetValue(token.Surface, out var lane) && ReferenceEquals(lane.Token, token);
