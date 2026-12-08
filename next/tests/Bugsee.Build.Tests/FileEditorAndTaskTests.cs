@@ -490,6 +490,26 @@ public class MsBuildTaskTests
     }
 
     [Fact]
+    public void A_detached_log_that_is_a_symbol_input_is_refused_before_it_is_opened()
+    {
+        // Opening the log truncates it: the task's own probe must not empty the mapping file it was asked to upload.
+        using var t = new TempDir();
+        var map = t.WriteText("out/mapping.txt", Builders.Mapping("in"));
+        var bytes = File.ReadAllBytes(map);
+        var engine = new FakeEngine();
+        var launcher = new FakeLauncher { Succeeds = false };
+        var task = Detached(engine, t, GoodEnv(), launcher, new FakeRunner());
+        task.Roots = Array.Empty<ITaskItem>();
+        task.Files = Items(map);
+        task.LogFile = map;
+
+        Assert.True(task.Execute());
+
+        Assert.Equal(bytes, File.ReadAllBytes(map));
+        Assert.Empty(launcher.Started);
+    }
+
+    [Fact]
     public void The_printed_detached_log_is_the_file_the_upload_writes_when_the_configured_directory_cannot_be_created()
     {
         using var t = new TempDir();
