@@ -230,6 +230,16 @@ public class IosReportAndDataTests
     }
 
     [Fact]
+    public void MoveRemovesTheCallersFileOnlyAfterTheSdkAccepted()
+    {
+        var path = TempFile(10);
+        var native = new FakeIosReport();
+        Assert.True(new IosReportProxy(native).AddAttachmentFile(path, "f", move: true));
+        Assert.False(File.Exists(path));
+        File.Delete(native.FileAdds[0].Path);
+    }
+
+    [Fact]
     public void ARefusedFileAttachmentDeletesTheSnapshot()
     {
         var path = TempFile(10);
