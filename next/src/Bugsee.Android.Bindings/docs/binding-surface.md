@@ -1,6 +1,6 @@
 # Android binding surface
 
-Project: `src/Bugsee.Android.Bindings` (net8.0-android). Pins: Android SDK **7.6.1** (core and NDK), read from
+Project: `src/Bugsee.Android.Bindings` (net8.0-android). Pins: Android SDK **7.7.0** (core and NDK), read from
 `${BugseeAndroidSdkVersion}` in `build/Versions.props`, which `tests/Bugsee.Tests` ties to `versions.json`.
 
 `Transforms/Metadata.xml` removes every package, then keeps only what is listed here. The test project
@@ -127,12 +127,12 @@ Every type here appears in the trimmed API. `Bugsee` is further trimmed to the m
 | `com.bugsee.library.contracts.options.LogLevel` | Argument of `Bugsee.log` and the channel's `log`. |
 | `com.bugsee.library.contracts.options.NdkOptions` | NDK artefact. Holds the `capture.crash-signals` option key, extracted rather than typed. |
 | `com.bugsee.library.contracts.options.OptionsContainer` | Return of `Bugsee.getLaunchOptions` (facade A8): read side only (`toMap`, `hasOption`, `getDefaults`); the generic `getOption<T>`, Parcelable and serialisation members are removed. |
+| `com.bugsee.library.contracts.options.ReportOptions` | 7.7.0. Keys of the per-call options map (`domain`, `skipFrames`, `videoIncluded`), extracted from the SDK. Replaces the deprecated `reporting.ExceptionOptions` (no new keys). Bound so the keys are never retyped; nothing sends the map yet |
 | `com.bugsee.library.contracts.options.Options` | The `com.bugsee.option.*` keys (workbook 9.1), extracted from the SDK. |
 | `com.bugsee.library.contracts.performance.Span` | A span handle (facade J1, group 2): fluent setters, child spans, `finish`; the wrapper registry owns the lifetime. |
 | `com.bugsee.library.contracts.performance.SpanStatus` | The SDK's span status values (OK, ERROR, TIMEOUT, CANCELLED, DEADLINE_EXCEEDED, UNKNOWN), mapped by name, never retyped. |
 | `com.bugsee.library.contracts.performance.Transaction` | Root span returned by `startTransaction` (`getName`, `isSampled`). |
 | `com.bugsee.library.contracts.reporting.Attachment` | Return of `Report.addAttachment`. |
-| `com.bugsee.library.contracts.reporting.ExceptionOptions` | Keys of the exception map (`domain`, `skipFrames`). |
 | `com.bugsee.library.contracts.reporting.Report` | `createReport`, `upload(Report)` and what report handlers edit. |
 | `com.bugsee.library.contracts.reporting.ReportCreationListener` | Argument of `createReport`. |
 | `com.bugsee.library.contracts.reporting.ReportHandler` | Argument of `setReportHandler` (the app's own handler; the wrapper's hooks are on the adapter). |
@@ -167,8 +167,8 @@ they are SDK-internal. The manual rectangle API (`addSecureRectangle`...) stays 
 - `Bugsee.setWrapper`. Registration is native only (provider). Managed re-registration is the late-registration trap in workbook 2.1.
 - `Bugsee.addNetworkEvent`. A public submit path the wrapper must not use; the wrapper submits through the channel. A customer who
   wants to submit one can be added later.
-- `launch(String)` (needs the global context; the Context overloads are kept), and the deprecated
-  `logException(Throwable, Map)` (only `domain` and `skipFrames` were ever read).
+- `launch(String)` (needs the global context; the Context overloads are kept), and and
+  `logException(Throwable, Map)` and `upload(String, String, IssueSeverity, List, Map)` (7.7.0 reads `ReportOptions`: `domain`, `skipFrames`, `videoIncluded`; the former is no longer deprecated). Not bound: the facade has no per-call video option yet (opportunity, docs/sdk-upgrade/7.7.0-7.2.0.md).
 - `LaunchResult`, `RelaunchResult`, `StopResult`: no public overload returns them.
 - The rectangle half of the secure-area methods (`addSecureRectangle`, `removeSecureRectangle`, `getAllSecureRectangles`, `removeAllSecureRectangles`, `addSecureViews`),
   `getVideoFrameConsumer`, `ext`/`registerExt`, `testCrash`, `onUncaughtException`, `resetVideoCapturePermission`.
@@ -202,4 +202,4 @@ the environment reads the wrapper on demand), and any timing claim.
 1. Hold: decided on by default, currently off until the facade calls `notifyWrapperReady()`. Open: the managed early-release option and the MSBuild property (facade and packaging phase).
 2. Wrapper type string: decided, lowercase `dotnet` (`WrapperIdentity.TYPE`). iOS `wrapper_info.type` stays upper-case `DOTNET`.
 3. `BugseeWrapperVersion` is a placeholder (`0.1.0`) until the package version is defined; it should be fed from there.
-4. Attachments: decided 5 per report, 3 MB (3 * 1024 * 1024 bytes, the same constant the unreleased SDK change uses) each. Android 7.6.1 enforces neither (bugsee-android #867 open); the managed layer enforces it.
+4. Attachments: decided 5 per report, 3 MB (3 * 1024 * 1024 bytes, the same constant the unreleased SDK change uses) each. Android 7.7.0 enforces the same limits itself (`addAttachment` returns null past 5 or over 3 MB; a stream is cut off at 3 MB; #867 merged), 7.6.1 enforced neither. The managed layer still enforces them first, so the answer is the same on the 7.5.0 floor and the refusal is reported in one place (a slot reserved for an add the SDK then refuses is given back).

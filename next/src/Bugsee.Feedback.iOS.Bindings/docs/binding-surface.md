@@ -1,6 +1,6 @@
 # iOS feedback binding surface
 
-Project: `src/Bugsee.Feedback.iOS.Bindings` (net8.0-ios). Pin: Bugsee Feedback add-on **7.1.0**
+Project: `src/Bugsee.Feedback.iOS.Bindings` (net8.0-ios). Pin: Bugsee Feedback add-on **7.2.0**
 (`native.json`, mirror of `versions.json` `ios.feedbackSdk` / `ios.feedbackSource` and of `BugseeIosFeedbackSdkVersion` in
 `build/Versions.props`), built against exactly the core pinned in `BugseeIosSdkVersion`. Facade rows served: I1 (feedback UI) and H2 (feedback
 appearance names, which live on the core `BugseeTheme`, see `../../Bugsee.iOS.Bindings/native-surface.json` "theme"). Group 2 of module P1.

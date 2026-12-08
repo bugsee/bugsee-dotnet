@@ -73,7 +73,7 @@ namespace BugseePlugin.Internal.Adapters.Ios
         void AddBreadcrumb(IosBreadcrumbArgs breadcrumb, bool requiresFiltering);
     }
 
-    /// <summary>A <c>BugseeNetworkEvent</c> in managed terms (the native factory returns nil in 7.1.0, so the public initializer is used).</summary>
+    /// <summary>A <c>BugseeNetworkEvent</c> in managed terms (the native factory returns nil in 7.2.0, so the public initializer is used).</summary>
     internal sealed class IosNetworkEventArgs
     {
         public IosNetworkEventArgs(

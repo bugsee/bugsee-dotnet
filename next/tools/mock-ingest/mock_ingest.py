@@ -3,7 +3,7 @@
 
 Ported from the Flutter wrapper's integration_test/support/mock_api.py, restructured as an importable class so it is unit tested.
 
-What the native SDKs (Android 7.6.1, iOS 7.1.0) call, as far as the binaries show: POST /v2/issues?app_token=... (answered with an upload
+What the native SDKs (Android 7.7.0, iOS 7.2.0) call, as far as the binaries show: POST /v2/issues?app_token=... (answered with an upload
 endpoint pointing back here; POST /v2/sessions is answered with result.access_token, which the Android SDK needs before it posts an issue), then PUT/POST of the bundle to that endpoint; other paths (sessions, ping, ...) get 200 {} and are recorded.
 
 Every non-control request is recorded: seq, ts, method, path (the token segment after /apps/ redacted), query (secret values redacted), headers

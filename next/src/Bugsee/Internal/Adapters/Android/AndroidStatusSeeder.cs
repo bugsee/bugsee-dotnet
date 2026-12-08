@@ -25,7 +25,7 @@ internal sealed class AndroidStatusSeeder
     /// <summary>Test seam: runs after the "no transition yet" check and before the seed is written, where a real event can race in.</summary>
     internal Action? BetweenCheckAndWrite { get; set; }
 
-    // The constant names of com.bugsee.library.contracts.lifecycle.BugseeStatus (SDK 7.6.1). Pinned against the AAR by
+    // The constant names of com.bugsee.library.contracts.lifecycle.BugseeStatus (SDK 7.7.0). Pinned against the AAR by
     // AndroidStatusNamesPinTests in the bindings tests; deliberately NOT the lifecycle event names, which merely look alike.
     internal const string NativeLaunching = "Launching";
     internal const string NativeLaunched = "Launched";

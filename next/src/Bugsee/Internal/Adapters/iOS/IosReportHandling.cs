@@ -20,8 +20,8 @@ namespace BugseePlugin.Internal.Adapters.Ios
     /// <summary>
     /// A report as a managed handler edits it (workbook 8.3, 8.4) over <see cref="IIosReportNative"/>: severity crosses as the
     /// native value 1..5 and is validated before it crosses (the iOS setter ignores anything else silently), labels are set
-    /// by one atomic replace, attachments are limited to 5 per report and 3 MB each by the wrapper (the iOS SDK 7.1.0 has
-    /// neither limit). A refusal is a result (<c>false</c>), never an exception.
+    /// by one atomic replace, attachments are limited to 5 per report and 3 MB each by the wrapper (the iOS SDK 7.2.0 enforces
+    /// the same limits itself and drops a refused one with a console line; 7.1.0 had neither). A refusal is a result (<c>false</c>), never an exception.
     /// </summary>
     internal sealed class IosReportProxy
     {

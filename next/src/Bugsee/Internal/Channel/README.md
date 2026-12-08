@@ -4,7 +4,7 @@ Pure C#, no Android/iOS APIs. Namespaces `BugseePlugin.Internal.Channel`, `.Iden
 The platform adapters (built elsewhere) implement `IWrapperChannel`, call `LifecycleDispatcher.OnLifecycleEvent`
 from the native `onLifecycleEvent`, and read `IdentityHolder.Current` from the native identity getters.
 
-Sources: workbook Parts 2 to 5 (snapshot 2026-11-30) corrected by the sync reports (Android 7.6.1, iOS 7.1.0).
+Sources: workbook Parts 2 to 5 (snapshot 2026-11-30) corrected by the sync reports (Android 7.7.0, iOS 7.2.0).
 The sync report wins where they disagree.
 
 ## What is here
@@ -50,7 +50,7 @@ The sync report wins where they disagree.
   embedder's native filter still runs. `BreadcrumbSdkFiltering.Skip` exists but is not the default and degrades to
   the filtering form on an SDK that cannot honour `false`. Nothing can submit a network event with `false`.
 - **Deadlines:** `FilterDeadlinePolicy`: 9 s (strictly under the SDK's 10 s) for log and network on both platforms
-  and for iOS breadcrumbs (iOS 7.1.0 now drops at 10 s and ignores late replies); no timer for Android breadcrumbs.
+  and for iOS breadcrumbs (iOS 7.1.0 and later drop at 10 s and ignores late replies); no timer for Android breadcrumbs.
   A reply that loses to the deadline is ignored and never written.
 - **Type string:** `WrapperIdentity.TypeString = "DOTNET"` is the working value. The backend-agreed spelling is an
   OPEN question. The native copies must be compared with `WrapperIdentity.IsSameTypeSpelling` in a test.
@@ -107,6 +107,6 @@ Never post, never return a `Task` the caller may not await before the next line,
 - Probe `ChannelCapabilities` once when the channel arrives: set `TimestampedLog` and `CurrentTimeMillis` only when
   the resolved SDK has them (Android 7.5.0+, iOS 7.0.0+; iOS probe is `respondsToSelector:@selector(currentTimeMillis)`).
 - On iOS build the native network event with the public `BugseeNetworkEvent` initializer (the native factory returns
-  nil in 7.1.0, see `ChannelPlatformFacts.NativeNetworkFactoryReturnsNull`) and still submit through
+  nil in 7.2.0, see `ChannelPlatformFacts.NativeNetworkFactoryReturnsNull`) and still submit through
   `NetworkSubmitter`.
 - A lifecycle event is never proof of a report (4.7). `RelaunchedAfterCrash` fires without one.

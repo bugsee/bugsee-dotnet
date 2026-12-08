@@ -1,6 +1,6 @@
 # Bugsee.iOS.Bindings
 
-`net8.0-ios` binding of the Bugsee iOS SDK **7.1.0** (the pin in `build/Versions.props`, mirrored in
+`net8.0-ios` binding of the Bugsee iOS SDK **7.2.0** (the pin in `build/Versions.props`, mirrored in
 `native.json`) plus a small hand-written Objective-C glue. Everything is `internal`; the customer API is
 the `Bugsee` assembly. What is bound and why: [binding-surface.md](binding-surface.md).
 
@@ -99,7 +99,7 @@ itself is unobserved.
 ## Tests (`tests/Bugsee.iOS.Bindings.Tests`, plain net8.0, no device)
 
 - `native.json`: version equals `BugseeIosSdkVersion`; `zipSha256` and `zipUrl` equal the `binaryTarget` in the
-  **verbatim `Package.swift` of tag 7.1.0** (`Fixtures/spm-Package.swift.7.1.0`, whose git blob id was read from the
+  **verbatim `Package.swift` of tag 7.2.0** (`Fixtures/spm-Package.swift.7.2.0`, whose git blob id was read from the
   tag and is recorded in `native.json`, so an edited copy no longer hashes to it); the fetch script hashes before it
   unzips and really rejects a wrong zip; no binary is tracked.
 - Glue source: one `dotnet` literal and one `DOTNET` literal; one `setWrapper:` call, at `+load` and before the SDK launch; `wrapper_info`

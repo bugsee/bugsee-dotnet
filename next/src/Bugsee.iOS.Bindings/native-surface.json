@@ -248,7 +248,7 @@
     "BugseeOptionReportingUIStyle",
     "BugseeOptionReportingUISummaryRequired"
   ],
-  "sdkVersion": "7.1.0",
+  "sdkVersion": "7.2.0",
   "selectors": {
     "BGSAttachmentContract": {
       "class": [],
@@ -595,7 +595,7 @@
       ]
     }
   },
-  "sourceCommit": "b65bdca0",
+  "sourceCommit": "b1a7440e",
   "theme": {
     "properties": [
       {
