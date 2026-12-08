@@ -128,9 +128,19 @@ internal sealed class SystemProcessRunner : IProcessRunner
             process.BeginOutputReadLine();
             process.BeginErrorReadLine();
             process.StandardInput.Close();
+            // Decided by the process's own exit, not by WaitForExitAsync: that also waits for EOF on the redirected
+            // output, which a child the CLI left running can hold open long after the CLI exited. The attempt would
+            // then end only in a timeout, with the exit code lost and nothing left in the tree to kill.
+            var exited = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            process.Exited += (_, _) => exited.TrySetResult();
+            process.EnableRaisingEvents = true;
+            if (process.HasExited)
+            {
+                exited.TrySetResult();
+            }
             try
             {
-                await process.WaitForExitAsync(ct).ConfigureAwait(false);
+                await exited.Task.WaitAsync(ct).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
             {
