@@ -84,6 +84,25 @@ public class ProjectFileEditorTests
     }
 
     [Fact]
+    public void Removing_a_stray_marker_that_joins_a_cr_and_an_lf_does_not_report_the_customer_line()
+    {
+        // The customer line ends in a lone CR and the marker line in LF: once the marker is gone the two terminators
+        // meet. The customer's text is unchanged, so it must not be reported (or guarded) as removed and re-added.
+        using var t = new TempDir();
+        const string privateValue = "tok-customer-private-888";
+        var text = "<Project>\n  <PropertyGroup><Signing>" + privateValue + "</Signing></PropertyGroup>\r  <!-- bugsee:end symbols -->\n\n</Project>\n";
+        var path = Write(t, "App.csproj", Utf8(text));
+
+        var outcome = ProjectFileEditor.Run(path, EditAction.Remove, null, true, default);
+
+        Assert.Equal(EditStatus.Removed, outcome.Status);
+        Assert.DoesNotContain(outcome.AddedLines.Concat(outcome.RemovedLines), l => l.Contains(privateValue, StringComparison.Ordinal));
+
+        var guarded = ProjectFileEditor.Run(path, EditAction.Remove, null, true, new Secret(privateValue));
+        Assert.Equal(EditStatus.Removed, guarded.Status);
+    }
+
+    [Fact]
     public void A_change_made_while_editing_is_never_clobbered()
     {
         using var t = new TempDir();
