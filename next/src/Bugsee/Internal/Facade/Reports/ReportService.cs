@@ -23,8 +23,11 @@ namespace BugseePlugin.Internal.Facade.Reports
         private readonly IDeadlineScheduler? _scheduler;
         private readonly TimeSpan _createDeadline;
 
-        public ReportService(INativeReports native, IDeadlineScheduler? scheduler = null, TimeSpan? createDeadline = null, Func<NativePlatform?>? platform = null)
+        private readonly string _snapshotDirectory;
+
+        public ReportService(INativeReports native, IDeadlineScheduler? scheduler = null, TimeSpan? createDeadline = null, Func<NativePlatform?>? platform = null, string? snapshotDirectory = null)
         {
+            _snapshotDirectory = snapshotDirectory ?? System.IO.Path.GetTempPath();
             _native = native;
             Runner = new ReportHookRunner(platform ?? (() => null), scheduler);
             _scheduler = scheduler;
@@ -127,7 +130,7 @@ namespace BugseePlugin.Internal.Facade.Reports
                 FacadeDiagnostics.Warn("Upload: " + dropped + " attribute(s) of the report were invalid and were dropped.");
             }
 
-            data.Attachments = LimitedAttachments(report.Attachments);
+            data.Attachments = LimitedAttachments(report.Attachments, _snapshotDirectory);
             return _native.UploadReport(report.Handle, data);
         }
 
@@ -154,7 +157,7 @@ namespace BugseePlugin.Internal.Facade.Reports
             return result;
         }
 
-        private static List<ReportAttachment> LimitedAttachments(IList<IBugseeAttachment>? attachments)
+        private static List<ReportAttachment> LimitedAttachments(IList<IBugseeAttachment>? attachments, string snapshotDirectory)
         {
             var kept = new List<ReportAttachment>();
             if (attachments == null)
@@ -175,7 +178,7 @@ namespace BugseePlugin.Internal.Facade.Reports
                 ReportAttachment? entry;
                 if (!string.IsNullOrEmpty(attachment.DataPath))
                 {
-                    reservation = limiter.TryReserveFile(attachment.DataPath!, System.IO.Path.GetTempPath(), out _);
+                    reservation = limiter.TryReserveFile(attachment.DataPath!, snapshotDirectory, out _);
                     entry = new ReportAttachment(name, attachment.FileName, attachment.DataPath, null);
                 }
                 else if (attachment.DataBytes != null)

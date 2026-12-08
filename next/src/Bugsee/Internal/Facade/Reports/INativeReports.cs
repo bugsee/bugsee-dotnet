@@ -8,7 +8,7 @@ namespace BugseePlugin.Internal.Facade.Reports
     internal sealed record ReportRequest(string Summary, string Description, int? Severity, IReadOnlyList<string> Labels);
 
     /// <summary>One attachment, resolved to a file path or to bytes, already within the limits.</summary>
-    internal sealed record ReportAttachment(string Name, string? FileName, string? Path, byte[]? Data);
+    internal sealed record ReportAttachment(string Name, string? FileName, string? Path, byte[]? Data, bool Move = false);
 
     /// <summary>The fields of an extended report, in managed types.</summary>
     internal sealed class ExtendedReportData

@@ -108,8 +108,13 @@ internal sealed class FakeWriter : IExtendedReportWriter
         return true;
     }
 
+    /// <summary>Every attachment as it crossed: the path, the move flag and the file's bytes at the time of the call.</summary>
+    public List<(string? Path, bool Move, byte[]? Content)> Attachments { get; } = new();
+
     public bool AddAttachment(ReportAttachment attachment)
     {
+        Attachments.Add((attachment.Path, attachment.Move,
+            attachment.Path != null && System.IO.File.Exists(attachment.Path) ? System.IO.File.ReadAllBytes(attachment.Path) : null));
         Do("attach:" + attachment.Name);
         return AttachmentAnswer;
     }
