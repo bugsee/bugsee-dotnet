@@ -453,6 +453,23 @@ public class DiscoveryTests
         Assert.Contains(r.Skipped, s => s.Name == "App.pdb" || s.Reason == SkipReason.UnreadableFile);
     }
 
+    [Fact]
+    public void A_sibling_pdb_that_links_out_of_the_root_is_refused_before_it_is_read()
+    {
+        // The outside PDB is a real portable PDB that does not match App.dll: if it were opened, the pairing would say
+        // "stale". Refusing it before the read means the only verdict is "outside the root".
+        using var t = new TempDir();
+        using var outside = new TempDir();
+        var foreign = outside.WriteFile("Other.pdb", File.ReadAllBytes(Assemblies.Tests.Pdb));
+        Copy(Assemblies.Library.Dll, t, "root/App.dll");
+        File.CreateSymbolicLink(t.Combine("root", "App.pdb"), foreign);
+
+        var r = SymbolDiscovery.Run(new DiscoveryOptions(new[] { t.Combine("root") }, Array.Empty<string>(), new HashSet<SymbolKind> { SymbolKind.ManagedPdb }));
+
+        Assert.Empty(r.Included);
+        Assert.Equal(SkipReason.OutsideRoot, Assert.Single(r.Skipped).Reason);
+    }
+
     // ---------------------------------------------------------------- one bad candidate must not abort the scan
 
     [Fact]
