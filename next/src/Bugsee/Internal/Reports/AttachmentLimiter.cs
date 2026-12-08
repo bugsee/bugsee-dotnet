@@ -3,7 +3,7 @@ using System.IO;
 
 namespace Bugsee.Internal.Reports;
 
-public enum AttachmentRefusal
+internal enum AttachmentRefusal
 {
     None = 0,
     /// <summary>The report already holds the maximum number of attachments.</summary>
@@ -20,7 +20,7 @@ public enum AttachmentRefusal
 /// A claim on one attachment slot. Call <see cref="Commit"/> once the native add returned non-null; disposing an
 /// uncommitted reservation gives the slot back (the native SDK refused, or the add threw) and deletes its file snapshot.
 /// </summary>
-public sealed class AttachmentReservation : IDisposable
+internal sealed class AttachmentReservation : IDisposable
 {
     private readonly AttachmentLimiter _owner;
     private int _state; // 0 pending, 1 committed, 2 released
@@ -51,11 +51,11 @@ public sealed class AttachmentReservation : IDisposable
 /// in Android 7.6.1 (MAX_ATTACHMENTS = 1000, no size cap; the 5/3 MB limit is an unmerged PR) or iOS 7.1.0
 /// (kBGSMaxReportAttachments = 1000, no size cap; the limit is unreleased on main), so the wrapper enforces them.
 /// A refusal is a result, never an exception: the proxy surfaces it as null like the SDKs do. The limiter is
-/// per report; it holds a counter only. "3 MB" is taken as 3 * 1024 * 1024 bytes (open question for the SDK team:
-/// the specs do not say MB or MiB), and a file of exactly that size is accepted.
+/// per report; it holds a counter only. "3 MB" is 3 * 1024 * 1024 bytes: decided, and it is the constant the unreleased SDK changes use
+/// (Android #867 MAX_ATTACHMENT_BYTES, iOS #354 "3,145,728 bytes"). A file of exactly that size is accepted.
 /// Not public API; the facade will hide it.
 /// </summary>
-public sealed class AttachmentLimiter
+internal sealed class AttachmentLimiter
 {
     public const int MaxAttachments = 5;
     public const long MaxBytes = 3L * 1024 * 1024;

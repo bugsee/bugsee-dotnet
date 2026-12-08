@@ -11,12 +11,13 @@ namespace Bugsee.Internal.Identity
     internal sealed class WrapperIdentity
     {
         /// <summary>
-        /// The one place the wrapper type is spelled in managed code. "DOTNET" is the WORKING value:
-        /// the backend-agreed string is an open question. iOS .NET crash handling keys off
-        /// <c>wrapper_info.type</c> being exactly "DOTNET" or "XAMARIN" (iOS sync report 3.2).
+        /// The one place the wrapper type the SDK registers (<c>setWrapper</c> / <c>getWrapperType</c>) is spelled in
+        /// managed code. Decided: lowercase "dotnet". This is NOT the iOS <c>wrapper_info.type</c> launch option:
+        /// the iOS SDK compares that with <c>isEqualToString:</c> against the exact upper-case "DOTNET"
+        /// (<c>BGSWrapperOptions.m</c>), so it keeps its own constant, <c>OptionKeys.WrapperInfoTypeDotNet</c>.
         /// The native copies must be checked against this with <see cref="IsSameTypeSpelling"/> (2.4.3).
         /// </summary>
-        public const string TypeString = "DOTNET";
+        public const string TypeString = "dotnet";
 
         /// <summary>What a missing fact is reported as (3.3). Never an empty string.</summary>
         public const string Unknown = "unknown";

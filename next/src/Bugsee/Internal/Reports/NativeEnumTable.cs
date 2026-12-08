@@ -16,7 +16,7 @@ namespace Bugsee.Internal.Reports;
 /// BY NAME at 1 (Android VeryLow, iOS Low) and agrees by value, which is why callers use the numeric value.
 /// Not public API; the facade will hide it.
 /// </summary>
-public static class NativeEnumTable
+internal static class NativeEnumTable
 {
     public const string AndroidSeverityEnum = "IssueSeverity";
     public const string IosSeverityEnum = "BugseeSeverityLevel";

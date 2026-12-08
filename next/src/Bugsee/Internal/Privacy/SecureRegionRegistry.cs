@@ -32,7 +32,7 @@ namespace Bugsee.Internal.Privacy;
 ///
 /// Not public API; the facade will hide it.
 /// </summary>
-public sealed class SecureRegionRegistry
+internal sealed class SecureRegionRegistry
 {
     private readonly object _gate = new();
     private readonly object _publishGate = new(); // serialises crossings; never taken while holding _gate

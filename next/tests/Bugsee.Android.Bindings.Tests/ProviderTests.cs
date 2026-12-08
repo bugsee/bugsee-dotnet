@@ -93,16 +93,148 @@ public class ProviderTests
         Assert.True(BuildProducts.NestedZipHasEntry(BuildProducts.WrapperAar(), "classes.jar", "com/bugsee/dotnet/wrapper/DotNetWrapper.class"));
     }
 
-    [Fact]
-    public void NoProviderCanBeStrippedBecauseNoSecondProviderExistsAndTheStartupHoldIsOffByDecision()
+    private const string HoldKey = "com.bugsee.wrapper-hold";
+
+    private static bool ManifestDeclaresHoldOn(string manifest)
     {
-        var manifest = File.ReadAllText(Paths.Manifest);
-        Assert.Single(XDocument.Parse(manifest).Descendants("provider"));
-        // The hold key is the SDK's own; confirm it exists in this SDK so the check below is meaningful.
-        var holdKey = "com.bugsee." + "wrapper-hold";
+        var android = "http://schemas.android.com/apk/res/android";
+        return XDocument.Parse(manifest).Descendants("meta-data").Any(e =>
+            (string?)e.Attribute(XName.Get("name", android)) == HoldKey &&
+            (string?)e.Attribute(XName.Get("value", android)) == "true");
+    }
+
+    /// <summary>
+    /// Blanks out comments and string/char literals (regular, verbatim, interpolated text, raw) so a mention in a
+    /// comment or a string is not taken for a call. Newlines are kept. Interpolation holes are blanked too, which
+    /// can only hide a caller, never invent one; nobody releases the hold from inside an interpolated string.
+    /// </summary>
+    internal static string StripCommentsAndLiterals(string src)
+    {
+        var o = new System.Text.StringBuilder(src.Length);
+        int i = 0, n = src.Length;
+        char At(int k) => k < n ? src[k] : '\0';
+        while (i < n)
+        {
+            char c = src[i];
+            if (c == '/' && At(i + 1) == '/')
+            {
+                while (i < n && src[i] != '\n') i++;
+            }
+            else if (c == '/' && At(i + 1) == '*')
+            {
+                i += 2;
+                while (i < n && !(src[i] == '*' && At(i + 1) == '/')) { if (src[i] == '\n') o.Append('\n'); i++; }
+                i += 2;
+                o.Append(' ');
+            }
+            else if (c == '"' && At(i + 1) == '"' && At(i + 2) == '"')
+            {
+                int q = 0;
+                while (At(i + q) == '"') q++;
+                i += q;
+                while (i < n)
+                {
+                    int r = 0;
+                    while (At(i + r) == '"') r++;
+                    if (r >= q) { i += r; break; }
+                    if (src[i] == '\n') o.Append('\n');
+                    i += Math.Max(r, 1);
+                }
+                o.Append(' ');
+            }
+            else if (c == '"' || c == '\'' || ((c == '@' || c == '$') && (At(i + 1) == '"' || ((At(i + 1) == '@' || At(i + 1) == '$') && At(i + 2) == '"'))))
+            {
+                bool verbatim = false;
+                while (src[i] != '"' && src[i] != '\'') { if (src[i] == '@') verbatim = true; i++; }
+                char quote = src[i++];
+                while (i < n)
+                {
+                    if (src[i] == '\\' && !verbatim && quote == '"' || src[i] == '\\' && quote == '\'') { i += 2; continue; }
+                    if (src[i] == quote)
+                    {
+                        if (verbatim && At(i + 1) == quote) { i += 2; continue; }
+                        i++;
+                        break;
+                    }
+                    if (src[i] == '\n') { o.Append('\n'); if (!verbatim) break; }
+                    i++;
+                }
+                o.Append(' ');
+            }
+            else { o.Append(c); i++; }
+        }
+        return o.ToString();
+    }
+
+    private static readonly Regex NotifyCall = new(@"\bDotNetWrapper\s*\.\s*notifyWrapperReady\s*\(", RegexOptions.IgnoreCase);
+
+    internal static bool SourceCallsNotifyWrapperReady(string src) => NotifyCall.IsMatch(StripCommentsAndLiterals(src));
+
+    /// <summary>True when a managed C# source under next/src/Bugsee calls DotNetWrapper.notifyWrapperReady (bin/obj excluded).</summary>
+    private static bool ManagedCallerExists(string srcDir) =>
+        Directory.EnumerateFiles(srcDir, "*.cs", SearchOption.AllDirectories)
+            .Where(f => !f.Split(Path.DirectorySeparatorChar).Any(s => s is "obj" or "bin"))
+            .Any(f => SourceCallsNotifyWrapperReady(File.ReadAllText(f)));
+
+    [Fact]
+    public void NoSecondProviderExistsAndTheHoldKeyIsTheSdksOwn()
+    {
+        Assert.Single(XDocument.Parse(File.ReadAllText(Paths.Manifest)).Descendants("provider"));
         var coreClasses = BuildProducts.NestedZipEntryBytes();
-        Assert.Contains(holdKey, System.Text.Encoding.UTF8.GetString(coreClasses));
-        Assert.DoesNotContain(holdKey, manifest);
-        Assert.DoesNotContain("meta-data", manifest);
+        Assert.Contains(HoldKey, System.Text.Encoding.UTF8.GetString(coreClasses));
+    }
+
+    [Fact]
+    public void HoldIsOnExactlyWhenAManagedCallerReleasesIt()
+    {
+        // Decision: the hold is ON by default, but only safe once managed code releases it. The facade change that
+        // adds the notifyWrapperReady call must add the meta-data in the same change.
+        var on = ManifestDeclaresHoldOn(File.ReadAllText(Paths.Manifest));
+        var caller = ManagedCallerExists(Path.Combine(Paths.NextRoot, "src", "Bugsee"));
+        Assert.True(on == caller,
+            $"hold declared on = {on}, managed caller of notifyWrapperReady exists = {caller}: they must change together " +
+            "(hold on without a caller blacks out recordings forever; a caller without the hold leaves the privacy window open)");
+    }
+
+    [Fact]
+    public void TheHoldGuardCanFail()
+    {
+        var dir = Directory.CreateTempSubdirectory().FullName;
+        try
+        {
+            Assert.False(ManagedCallerExists(dir));
+            File.WriteAllText(Path.Combine(dir, "X.cs"), "class X { void F() { DotNetWrapper.notifyWrapperReady(); } }");
+            Assert.True(ManagedCallerExists(dir));
+
+            // a mention in a comment or a string is not a caller (a TODO comment must not turn the guard green)
+            foreach (var notCall in new[]
+            {
+                "// TODO: the facade must call DotNetWrapper.notifyWrapperReady() here\nclass A {}",
+                "/* DotNetWrapper.notifyWrapperReady(); */ class A {}",
+                "class A { string s = \"DotNetWrapper.notifyWrapperReady()\"; }",
+                "class A { string s = @\"x \"\" notifyWrapperReady()\"; }",
+                "class A { string s = \"\"\"\nnotifyWrapperReady()\n\"\"\"; }",
+                // a declaration (interface or adapter method) or an unrelated receiver is not a call of the binding
+                "interface IZ { void NotifyWrapperReady(); }",
+                "class A { void NotifyWrapperReady() { } }",
+                "class A { void F(IZ z) { z.NotifyWrapperReady(); } }",
+            })
+                Assert.False(SourceCallsNotifyWrapperReady(notCall), notCall);
+            // real calls after a comment or a string on the same line still count
+            Assert.True(SourceCallsNotifyWrapperReady("class A { void F() { var s = \"a//b\"; /* c */ DotNetWrapper.NotifyWrapperReady(); } }"));
+
+            Assert.True(ManifestDeclaresHoldOn(
+                "<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\"><application><meta-data android:name=\"com.bugsee.wrapper-hold\" android:value=\"true\"/></application></manifest>"));
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [Fact]
+    public void TheManagedSideCanReleaseTheHold()
+    {
+        // The hold is only safe because the adapter exposes the release the managed layer calls.
+        var java = File.ReadAllText(Path.Combine(Paths.JavaDir, "com", "bugsee", "dotnet", "wrapper", "DotNetWrapper.java"));
+        Assert.Contains("public static void notifyWrapperReady()", java);
+        Assert.Contains("channel.onWrapperReady()", java);
     }
 }

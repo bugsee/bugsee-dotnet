@@ -5,7 +5,7 @@ namespace Bugsee.Internal.Options;
 
 /// <summary>Which native SDKs accept a key (workbook 9.5). Flags.</summary>
 [Flags]
-public enum OptionPlatforms
+internal enum OptionPlatforms
 {
     None = 0,
     Android = 1,
@@ -13,7 +13,7 @@ public enum OptionPlatforms
     Both = Android | Ios,
 }
 
-public enum OptionValueType
+internal enum OptionValueType
 {
     Boolean = 0,
     Int,
@@ -24,7 +24,7 @@ public enum OptionValueType
 }
 
 /// <summary>Android artefact that registers the key.</summary>
-public enum AndroidModule
+internal enum AndroidModule
 {
     /// <summary>Not an Android key.</summary>
     None = 0,
@@ -37,7 +37,7 @@ public enum AndroidModule
 /// One launch option key with the platforms that accept it. Instances come only from <see cref="OptionKeys"/>.
 /// Not public API; the facade will hide it.
 /// </summary>
-public sealed record OptionKey(
+internal sealed record OptionKey(
     string Key,
     OptionValueType ValueType,
     OptionPlatforms Platforms,

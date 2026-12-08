@@ -5,7 +5,7 @@ namespace Bugsee.Internal.Safety;
 /// <c>null</c> and <c>""</c>, whichever of them the native SDK would have stored verbatim. Not public API; the facade
 /// will hide it.
 /// </summary>
-public static class UserIdentifierMapping
+internal static class UserIdentifierMapping
 {
     /// <summary>What to hand the native setter: <c>null</c> (no identifier) for null or empty, else the value.</summary>
     public static string? ToNative(string? identifier) => string.IsNullOrEmpty(identifier) ? null : identifier;

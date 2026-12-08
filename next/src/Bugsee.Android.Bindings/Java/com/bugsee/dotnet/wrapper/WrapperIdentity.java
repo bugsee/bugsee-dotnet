@@ -11,7 +11,7 @@ package com.bugsee.dotnet.wrapper;
  */
 final class WrapperIdentity {
     /** Wrapper type registered with the SDK. Never empty. */
-    static final String TYPE = "DOTNET";
+    static final String TYPE = "dotnet";
 
     /** Used for any identity fact that is missing: never an empty string (workbook 3.3). */
     static final String UNKNOWN = "unknown";

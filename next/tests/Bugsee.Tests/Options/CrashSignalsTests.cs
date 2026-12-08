@@ -99,12 +99,14 @@ public class CrashSignalsTests
     }
 
     [Fact]
-    public void NoDefaultMaskIsChosenForDotNet()
+    public void TheOnlyChosenDefaultIsTheDotNetProposalAndTheSdkSentinelIsNotOne()
     {
-        // Open question for the SDK team. The library exposes no "recommended" mask: no member or method returns one.
+        // The proposal lives in one place, CrashSignalMask.DefaultForDotNet (see CrashSignalDefaultTests). Nothing else
+        // returns a "recommended" mask, and the option registry has no default for the key.
         var members = typeof(CrashSignalMask).GetMembers(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.DeclaredOnly)
-            .Select(m => m.Name).ToArray();
-        Assert.Equal(new[] { "ToOptionValue" }, members);
+            .Where(m => m is System.Reflection.MethodInfo)
+            .Select(m => m.Name).Distinct().OrderBy(n => n).ToArray();
+        Assert.Equal(new[] { "DefaultForDotNet", "ToOptionValue" }, members);
         Assert.DoesNotContain(typeof(OptionKey).GetProperties(), p => p.Name.Contains("Default"));
     }
 }

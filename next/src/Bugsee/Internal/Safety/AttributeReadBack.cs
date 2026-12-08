@@ -5,7 +5,7 @@ using System.Numerics;
 namespace Bugsee.Internal.Safety;
 
 /// <summary>Result of a read-back verification. The message never contains a value.</summary>
-public sealed class ReadBackResult
+internal sealed class ReadBackResult
 {
     internal ReadBackResult(bool verified, string? message)
     {
@@ -23,7 +23,7 @@ public sealed class ReadBackResult
 /// platform adapter picks the right read path (3.6.1: on Android read the persisted copy that mirrors the bundle).
 /// Not public API; the facade will hide it.
 /// </summary>
-public static class AttributeReadBack
+internal static class AttributeReadBack
 {
     /// <summary>
     /// Compares <paramref name="sent"/> with what <paramref name="readBack"/> returns.

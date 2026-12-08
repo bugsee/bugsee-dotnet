@@ -71,7 +71,7 @@ itself is unobserved.
 
 ## What the glue does
 
-`glue/include/BGSNetIdentity.h` is the one place the wrapper type (`DOTNET`) and the wrapper version live.
+`glue/include/BGSNetIdentity.h` is the one place the wrapper types and the wrapper version live: `dotnet` for `setWrapper:` and the exact `DOTNET` for `wrapper_info.type`.
 `glue/src/BGSNetBridge.m`:
 
 1. **Registers the wrapper from `+load`** (before managed start-up, before any launch) and again from the launch
@@ -101,7 +101,7 @@ itself is unobserved.
   **verbatim `Package.swift` of tag 7.1.0** (`Fixtures/spm-Package.swift.7.1.0`, whose git blob id was read from the
   tag and is recorded in `native.json`, so an edited copy no longer hashes to it); the fetch script hashes before it
   unzips and really rejects a wrong zip; no binary is tracked.
-- Glue source: one `DOTNET` literal; one `setWrapper:` call, at `+load` and before the SDK launch; `wrapper_info`
+- Glue source: one `dotnet` literal and one `DOTNET` literal; one `setWrapper:` call, at `+load` and before the SDK launch; `wrapper_info`
   built from the constant; no invented crash mask; no `dispatch_sync`/waits; the hop shape and its use by the four
   entry points (the SDK call must sit inside the hop block; a negative case proves a call after the block is rejected), the data request's delegate call inside the hop and no glue-side timer; channel stored first and atomically; once-guards; no logs.
 - `GlueHostTests`: compiles the glue against a **stub** SDK and runs `glue-host-tests/harness.m` on the Mac
@@ -120,12 +120,13 @@ Re-extract after a pin change:
 
 ## Open questions (carried from the iOS sync report, not decided here)
 
-1. **Default crash-signals mask for .NET.** The glue passes `capture.crash-signals` only when the caller supplies one;
-   otherwise the SDK default applies, and with `wrapper_info.type == "DOTNET"` that default drops SEGV and BUS
-   (BGSCrashSignals, ios-sync-report 3.2). Whether net-ios (CoreCLR/NativeAOT, not Mono) should do that is open (report Q2).
-2. **One type string or two.** `wrapper_info.type` must be exactly `DOTNET` for the SDK's crash logic; `wrapperType`
-   (what the backend sees as `sdk.wrapper.type`) is free-form. The glue uses the single constant for both. Whether the
-   backend wants something else is open (report Q1, Q8).
+1. **Default crash-signals mask for .NET: proposed, pending SDK-team confirmation.** The glue passes
+   `capture.crash-signals` only when the caller supplies one; the managed layer is to supply
+   `CrashSignalMask.DefaultForDotNet()` (ABRT, ILL, TRAP; plus FPE on arm64; never SEGV or BUS) when the embedder does not.
+   Not applied yet: it is a unit-tested helper, and the launch-options assembly in the facade phase will apply it.
+2. **Two type strings (decided).** `wrapper_info.type` is exactly `DOTNET` (the SDK compares it case-sensitively and keys its
+   crash logic off it); the type registered with `setWrapper:` (what the backend sees as `sdk.wrapper.type`) is lowercase
+   `dotnet`. Two constants in `BGSNetIdentity.h`.
 3. **Wrapper version source.** `BGS_NET_WRAPPER_VERSION` is a placeholder (`0.0.0-next`); `build-glue.sh
    --wrapper-version` overrides it. The next-generation managed package has to say where the real value comes from.
 4. **Managed exception delivery, `createNetworkEvent`, `sdkVersion`, `data-encryption`, attachment limit** (report Q3,

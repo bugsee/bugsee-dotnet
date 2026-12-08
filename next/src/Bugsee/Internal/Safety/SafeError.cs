@@ -11,7 +11,7 @@ namespace Bugsee.Internal.Safety;
 /// The source scanner test (RawMessageScannerTests) keeps every other call site honest. Not public API; the facade
 /// will hide it.
 /// </summary>
-public static class SafeError
+internal static class SafeError
 {
     /// <summary>"operation failed."</summary>
     public static string Describe(string operation) => operation + " failed.";

@@ -48,24 +48,27 @@ the new version's entry.
 
 ### Startup hold (`com.bugsee.wrapper-hold` + `onWrapperReady()`): decision
 
-**The manifest does not set `com.bugsee.wrapper-hold`. The adapter does expose `DotNetWrapper.notifyWrapperReady()`, so an app that adds the
-meta-data can release the hold.** Reasons:
+**Decision: the hold is ON by default. Current state: OFF, until the facade lands.** The shipped manifest does not yet
+carry `com.bugsee.wrapper-hold=true`, because nothing in `next/src/Bugsee` calls `DotNetWrapper.notifyWrapperReady()`
+yet, and with the hold on and no release every recording stays black. `ProviderTests` enforces the pairing mechanically:
+it fails if the manifest declares the hold while no managed C# source contains a call to `notifyWrapperReady` (comments and string literals are stripped first, so a TODO mention does not count), and fails if a caller
+exists while the hold is absent. So the facade change that adds the call is the one that adds the meta-data. With the hold
+on, the SDK blacks out every display (video, touches, view hierarchy, screenshots) from the first frame until
+`channel.onWrapperReady()`, which closes the privacy window before the managed side has published its secure rectangles.
 
-- With the hold on, the SDK blacks out every display from the first frame until `channel.onWrapperReady()`. If the managed
-  runtime never calls it, recording is black for good (the SDK only warns after 15 s). Because the hold would
-  ship in every app that references this package, a missed call is a silent product failure.
-- **Consequence of leaving it off, stated plainly:** the window before the first `publishSecureRectangles` is unredacted
-  for anything the managed side would have marked secure. The public secure-view methods (`addSecureView`,
-  `addSecureRectangle`, `addSecureActivity`, `addSecureWebView`) are deliberately not bound (see below), so
-  `publishSecureRectangles` is the managed side's only privacy channel and nothing covers that window. Whether to turn the
-  hold on, or to bind those methods, is the open product question.
-- Ordering: in .NET for Android the runtime is started by `mono.MonoRuntimeProvider` (highest initOrder), so it is up
-  before the Bugsee providers run. What runs later is managed app code (`Application.OnCreate`, launch), so the first
-  publication happens after the provider registered the wrapper.
-- `onWrapperReady()` before launch is sticky and idempotent, so the facade can call `notifyWrapperReady()` unconditionally once
-  it has published its initial rectangles. It is harmless without the hold.
-
-This is a product decision, recorded as an open question below. A test pins the current choice so flipping it is deliberate.
+- **Release:** the managed layer will call `DotNetWrapper.notifyWrapperReady()` once its secure rectangles are published
+  (not implemented yet). The call is idempotent, sticky if it comes before launch, and a no-op when no hold was requested.
+- **When recording would stay black** (the hold is never released): the managed side never reaches the call. For example the
+  managed init throws or is trimmed away, the process crashes before it, or the app declares the package but never starts
+  the .NET SDK. Another case is a second process (`android:process`) that loads the provider but never runs the .NET SDK: the
+  hold applies there too. The SDK logs a warning (tag `Bugsee`) after 15 s.
+- **Opting out** (once the hold ships on): an app that does not want the hold overrides the entry in its own `AndroidManifest.xml`:
+  `<meta-data android:name="com.bugsee.wrapper-hold" android:value="false" tools:replace="android:value" />`
+  (or `tools:node="remove"`), with `xmlns:tools="http://schemas.android.com/tools"` on the manifest element.
+  A managed switch (an option that releases the hold early, and an MSBuild property that sets the placeholder at build
+  time) belongs to the facade and packaging phase; it is not built yet.
+- **Why on:** leaving it off exposes everything the managed side would have marked secure until the first
+  `publishSecureRectangles`. The public secure-view methods are deliberately not bound (see below).
 
 ### Registration, threads, privacy: how the adapter behaves
 
@@ -175,9 +178,7 @@ the environment reads the wrapper on demand), and any timing claim.
 
 ## Open questions
 
-1. Hold default (above): product decision.
-2. Wrapper type string. `DOTNET` matches iOS `wrapper_info.type`, which the iOS SDK's .NET crash defaults need. Does the backend
-   expect the same string for the registered wrapper type?
+1. Hold: decided on by default, currently off until the facade calls `notifyWrapperReady()`. Open: the managed early-release option and the MSBuild property (facade and packaging phase).
+2. Wrapper type string: decided, lowercase `dotnet` (`WrapperIdentity.TYPE`). iOS `wrapper_info.type` stays upper-case `DOTNET`.
 3. `BugseeWrapperVersion` is a placeholder (`0.1.0`) until the package version is defined; it should be fed from there.
-4. Attachments: Android 7.6.1 enforces no 5 per report / 3 MB limit (bugsee-android #867 open); the managed layer must enforce
-   it if parity is wanted.
+4. Attachments: decided 5 per report, 3 MB (3 * 1024 * 1024 bytes, the same constant the unreleased SDK change uses) each. Android 7.6.1 enforces neither (bugsee-android #867 open); the managed layer enforces it.
