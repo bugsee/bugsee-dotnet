@@ -330,6 +330,30 @@ public class CliEntryPointTests
     }
 
     [Fact]
+    public void A_log_file_that_is_the_command_input_is_refused_before_it_is_opened()
+    {
+        using var t = new TempDir();
+        var project = t.WriteText("App.csproj", "<Project>\n</Project>\n");
+        var original = File.ReadAllBytes(project);
+        File.CreateSymbolicLink(t.Combine("alias.log"), project);
+
+        foreach (var log in new[] { project, t.Combine("alias.log") })
+        {
+            var (exit, _, e) = Run(new DictionaryEnvironment(), null, "edit", "--file", project, "--dry-run", "--log-file", log);
+
+            Assert.Equal(original, File.ReadAllBytes(project)); // a dry run never destroys the project it was asked about
+            Assert.Equal(ToolExit.Usage, exit);
+            Assert.Contains("log file", e, StringComparison.Ordinal);
+        }
+
+        var map = t.WriteText("mapping.txt", Builders.Mapping("in"));
+        var mapBytes = File.ReadAllBytes(map);
+        var (upExit, _, _) = Run(new DictionaryEnvironment(), null, "upload", "--file", map, "--dry-run", "--log-file", map);
+        Assert.Equal(mapBytes, File.ReadAllBytes(map));
+        Assert.Equal(ToolExit.Usage, upExit);
+    }
+
+    [Fact]
     public void An_inline_value_may_still_start_with_two_dashes()
     {
         var (args, problem) = Bugsee.Build.Cli.ToolArguments.Parse(new[] { "upload", "--root", "r", "--http-token-scheme=--odd", "--dry-run" });
