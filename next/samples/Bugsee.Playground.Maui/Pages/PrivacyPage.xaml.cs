@@ -38,7 +38,7 @@ public partial class PrivacyPage : ContentPage
         Content = new Label { Text = "rectangle target", HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Center },
     };
 
-    private BugseeSecureRect? _added;
+    private readonly AddedRectTracker<BugseeSecureRect> _added = new();
 
     public PrivacyPage()
     {
@@ -83,16 +83,15 @@ public partial class PrivacyPage : ContentPage
         {
             var rect = ScreenRects.Of(_target) ?? throw new InvalidOperationException("The target is not rendered yet.");
             Bugsee.AddSecureRect(rect);
-            _added = rect;
+            _added.Added(rect);
             Refresh();
             log.Add($"rect {rect.X},{rect.Y} {rect.Width}x{rect.Height}");
         }));
         RectSection.Add(new ActionButton(RectRemove, log).Does(() =>
         {
-            if (_added != null)
+            if (_added.TakeLast() is { } last)
             {
-                Bugsee.RemoveSecureRect(_added);
-                _added = null;
+                Bugsee.RemoveSecureRect(last);
             }
             Refresh();
         }));
@@ -108,7 +107,7 @@ public partial class PrivacyPage : ContentPage
         RectSection.Add(new ActionButton(RectClear, log).Does(() =>
         {
             Bugsee.RemoveAllSecureRects();
-            _added = null;
+            _added.Clear();
             Refresh();
         }));
 
