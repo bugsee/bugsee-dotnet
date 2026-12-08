@@ -403,6 +403,75 @@ public class DiscoveryTests
     }
 
     [Fact]
+    public void Section_names_are_matched_without_decoding_the_rest_of_an_unterminated_name_table()
+    {
+        // 1024 sections all naming offset 0 of a 256 KiB table with no NUL: decoding "the rest of the table" per lookup
+        // would allocate ~512 MiB from a 320 KiB file.
+        const int tableBytes = 256 * 1024, sections = 1024;
+        var bytes = new byte[64 + tableBytes + sections * 64];
+        bytes[0] = 0x7F; bytes[1] = (byte)'E'; bytes[2] = (byte)'L'; bytes[3] = (byte)'F'; bytes[4] = 2; bytes[5] = 1; bytes[6] = 1;
+        Array.Fill(bytes, (byte)'A', 64, tableBytes);
+        long shoff = 64 + tableBytes;
+        BitConverter.TryWriteBytes(bytes.AsSpan(0x28), (ulong)shoff);
+        BitConverter.TryWriteBytes(bytes.AsSpan(0x3A), (ushort)64);
+        BitConverter.TryWriteBytes(bytes.AsSpan(0x3C), (ushort)sections);
+        BitConverter.TryWriteBytes(bytes.AsSpan(0x3E), (ushort)0); // section 0 is the name table
+        BitConverter.TryWriteBytes(bytes.AsSpan((int)shoff + 4), 3u);
+        BitConverter.TryWriteBytes(bytes.AsSpan((int)shoff + 0x18), 64UL);
+        BitConverter.TryWriteBytes(bytes.AsSpan((int)shoff + 0x20), (ulong)tableBytes);
+        using var t = new TempDir();
+        var path = t.WriteFile("libnames.so", bytes);
+        ElfReader.Read(path);
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var info = ElfReader.Read(path);
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.True(info.IsElf && info.Supported);
+        Assert.False(info.HasSymbolTable || info.HasDebugInfo);
+        Assert.True(allocated < 2 << 20, "ElfReader allocated " + allocated + " bytes for a " + bytes.Length + "-byte file");
+    }
+
+    [Fact]
+    public void A_section_name_that_only_starts_with_symtab_is_not_a_symbol_table()
+    {
+        var elf = Builders.Elf(symtab: true, debugInfo: false, buildIdHex: null);
+        var at = IndexOf(elf, System.Text.Encoding.ASCII.GetBytes(".symtab\0"));
+        Assert.True(at > 0);
+        elf[at + 7] = (byte)'X'; // ".symtabX..." : a longer name, not ".symtab"
+        using var t = new TempDir();
+
+        Assert.True(ElfReader.Read(t.WriteFile("libok.so", Builders.Elf(symtab: true, debugInfo: false, buildIdHex: null))).HasSymbolTable);
+        Assert.False(ElfReader.Read(t.WriteFile("libprefix.so", elf)).HasSymbolTable);
+    }
+
+    private static int IndexOf(byte[] haystack, byte[] needle)
+    {
+        for (var i = 0; i + needle.Length <= haystack.Length; i++)
+        {
+            if (haystack.AsSpan(i, needle.Length).SequenceEqual(needle)) return i;
+        }
+        return -1;
+    }
+
+    [Fact]
+    public void A_mapping_file_with_one_huge_line_is_inspected_within_a_fixed_budget()
+    {
+        using var t = new TempDir();
+        var path = t.WriteText("mapping.txt", new string('x', 32 << 20) + "\n" + Builders.Mapping("late"));
+        t.WriteText("small/mapping.txt", Builders.Mapping("small"));
+        MappingReader.Read(t.Combine("small", "mapping.txt"));
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var info = MappingReader.Read(path);
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.True(allocated < 4 << 20, "MappingReader allocated " + allocated + " bytes for a 32 MiB line");
+        Assert.False(info.LooksLikeMapping); // the header is not where a header is
+        Assert.Equal("small", MappingReader.Read(t.Combine("small", "mapping.txt")).MapId);
+    }
+
+    [Fact]
     public void A_dsym_whose_contents_directory_is_a_link_out_of_the_root_is_skipped()
     {
         using var t = new TempDir();
