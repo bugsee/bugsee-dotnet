@@ -8,9 +8,9 @@ public sealed record ExceptionReportTag(string Domain, IReadOnlyList<string> Lab
 /// <summary>
 /// <c>Bugsee.LogException(error, domain)</c> has no labels or severity parameters; the report handler is where a report can be edited. The facade's
 /// <see cref="IBugseeReportProxy"/> carries no domain and no exception, so the handler cannot tell reports apart by content. Instead the demo announces
-/// the call (<see cref="Expect"/>) just before it and the handler gives the first unclaimed announcement to the first report of type Error it sees
+/// the call (<see cref="Expect"/>) just before it and the handler gives the oldest unclaimed announcement to the first report of type Error it sees
 /// (After is at least once: the same report id gets the same tag again). An error report that arrives in the same window from elsewhere could take
-/// the tag, which is why the window is only the duration of the call. Optionally forwards to another handler (the Reports tab presets) after tagging.
+/// the tag, which is why an announcement lives for 30 s at most. Optionally forwards to another handler (the Reports tab presets) after tagging.
 /// </summary>
 public sealed class ExceptionReportTagger : IBugseeReportHandler
 {
@@ -18,6 +18,8 @@ public sealed class ExceptionReportTagger : IBugseeReportHandler
 
     private readonly Func<IBugseeReportHandler?> _inner;
     private readonly Action<string> _log;
+    private readonly TimeSpan _lifetime;
+    private readonly Func<DateTimeOffset> _now;
     private readonly object _gate = new();
     private readonly List<Announcement> _pending = new();
     private readonly Dictionary<string, ExceptionReportTag> _claimed = new();
@@ -27,12 +29,14 @@ public sealed class ExceptionReportTagger : IBugseeReportHandler
     {
         _inner = inner ?? (() => null);
         _log = log ?? (_ => { });
+        _lifetime = lifetime ?? TimeSpan.FromSeconds(30);
+        _now = now ?? (() => DateTimeOffset.UtcNow);
     }
 
     /// <summary>Announces a tagged LogException; dispose when the call has completed.</summary>
     public IDisposable Expect(ExceptionReportTag tag)
     {
-        var a = new Announcement(tag);
+        var a = new Announcement(tag, _now() + _lifetime);
         lock (_gate)
         {
             _pending.Add(a);
@@ -40,12 +44,26 @@ public sealed class ExceptionReportTagger : IBugseeReportHandler
         return new Release(this, a);
     }
 
-    /// <summary>Announces, runs <paramref name="log"/> (the LogException call) and ends the announcement.</summary>
+    /// <summary>
+    /// Announces, then runs <paramref name="log"/> (the LogException call). LogException completes when the SDK took the report, before the handler
+    /// runs, so after a successful call the announcement stays until a report claims it or its lifetime (30 s) ends; when the SDK did not take the
+    /// report, or the call throws, it ends at once.
+    /// </summary>
     public async Task<bool> LogAsync(ExceptionReportTag tag, Func<Task<bool>> log)
     {
-        using (Expect(tag))
+        var announcement = Expect(tag);
+        var ok = false;
+        try
         {
-            return await log().ConfigureAwait(false);
+            ok = await log().ConfigureAwait(false);
+            return ok;
+        }
+        finally
+        {
+            if (!ok)
+            {
+                announcement.Dispose();
+            }
         }
     }
 
@@ -75,12 +93,14 @@ public sealed class ExceptionReportTagger : IBugseeReportHandler
             {
                 return known;
             }
+            _pending.RemoveAll(a => a.Expires <= _now());
             var next = _pending.FirstOrDefault(a => !a.Claimed);
             if (next == null)
             {
                 return null;
             }
             next.Claimed = true;
+            _pending.Remove(next);
             _claimed[reportId] = next.Tag;
             _claimedOrder.Enqueue(reportId);
             while (_claimedOrder.Count > MaxClaimed)
@@ -93,7 +113,13 @@ public sealed class ExceptionReportTagger : IBugseeReportHandler
 
     private sealed class Announcement
     {
-        public Announcement(ExceptionReportTag tag) => Tag = tag;
+        public Announcement(ExceptionReportTag tag, DateTimeOffset expires)
+        {
+            Tag = tag;
+            Expires = expires;
+        }
+
+        public DateTimeOffset Expires { get; }
 
         public ExceptionReportTag Tag { get; }
 
