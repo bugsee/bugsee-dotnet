@@ -18,8 +18,10 @@ namespace Bugsee.Build.Tasks;
 ///  - it only uploads files found under <see cref="Roots"/> (and the explicit <see cref="Files"/>).
 /// The transport is the upload CLI; see docs/build/README.md for what is not specified and therefore not guessed.
 /// </summary>
-public sealed class BugseeUploadSymbols : Microsoft.Build.Utilities.Task
+public sealed class BugseeUploadSymbols : Microsoft.Build.Utilities.Task, ICancelableTask
 {
+    public void Cancel() { }
+
     public ITaskItem[] Roots { get; set; } = Array.Empty<ITaskItem>();
     public ITaskItem[] Files { get; set; } = Array.Empty<ITaskItem>();
     /// <summary>';'-separated: pdb, dsym, mapping, native.</summary>

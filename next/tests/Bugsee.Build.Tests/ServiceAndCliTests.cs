@@ -394,6 +394,28 @@ public class CliEntryPointTests
     }
 
     [Fact]
+    public void The_temp_fallback_log_never_follows_a_symlink_planted_at_the_predictable_name()
+    {
+        using var t = new TempDir();
+        File.WriteAllText(t.Combine("blocker"), "x");
+        var name = "upload-" + Guid.NewGuid().ToString("N") + ".log";
+        var victim = t.Combine("victim.txt");
+        File.WriteAllText(victim, "precious");
+        var planted = Path.Combine(Path.GetTempPath(), name);
+        try { File.CreateSymbolicLink(planted, victim); }
+        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is PlatformNotSupportedException) { return; }
+        try
+        {
+            using var w = SymbolTool.OpenLog(t.Combine("blocker/sub/" + name));
+            Assert.NotNull(w); // the upload still gets a log
+            w!.WriteLine("line");
+            w.Dispose();
+            Assert.Equal("precious", File.ReadAllText(victim));
+        }
+        finally { File.Delete(planted); }
+    }
+
+    [Fact]
     public void Usage_errors_exit_1()
     {
         Assert.Equal(ToolExit.Usage, Run(new DictionaryEnvironment(), null).Exit);

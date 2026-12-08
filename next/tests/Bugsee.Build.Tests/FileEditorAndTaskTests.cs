@@ -231,6 +231,68 @@ public class MsBuildTaskTests
         ServicesOverride = new UploadServices { ProcessRunner = runner, Delayer = new NoDelay() },
     };
 
+    private sealed class BlockingRunner : IProcessRunner
+    {
+        public System.Threading.ManualResetEventSlim Started { get; } = new();
+        public async System.Threading.Tasks.Task<ProcessRunResult> RunAsync(ProcessSpec spec, System.Threading.CancellationToken ct)
+        {
+            Started.Set();
+            await System.Threading.Tasks.Task.Delay(System.Threading.Timeout.Infinite, ct);
+            return new ProcessRunResult(true, 0);
+        }
+    }
+
+    [Fact]
+    public void Cancelling_the_task_stops_a_waiting_upload_promptly()
+    {
+        using var t = new TempDir();
+        t.WriteText("mapping.txt", Builders.Mapping("c1"));
+        var runner = new BlockingRunner();
+        var task = new BugseeUploadSymbols
+        {
+            BuildEngine = new FakeEngine(), Roots = Items(t.Path), Kinds = "mapping", Wait = true, TimeoutSeconds = 120,
+            UploadTypes = new ITaskItem[] { new TaskItem("mapping", new Dictionary<string, string> { ["Type"] = "tp" }) },
+            CliTokenEnvironmentVariable = "FAKE_TOKEN_VAR", CliEndpointEnvironmentVariable = "FAKE_ENDPOINT_VAR",
+            EnvironmentOverride = GoodEnv(),
+            ServicesOverride = new UploadServices { ProcessRunner = runner, Delayer = new NoDelay() },
+        };
+        var run = System.Threading.Tasks.Task.Run(task.Execute);
+        Assert.True(runner.Started.Wait(TimeSpan.FromSeconds(20)));
+
+        ((ICancelableTask)task).Cancel();
+
+        Assert.True(System.Threading.SpinWait.SpinUntil(() => run.IsCompleted, TimeSpan.FromSeconds(10)), "Execute stayed blocked after Cancel()");
+    }
+
+    [Fact]
+    public void The_default_detached_log_is_not_a_predictable_shared_temp_name_and_never_follows_a_symlink()
+    {
+        using var t = new TempDir();
+        t.WriteText("mapping.txt", Builders.Mapping("s1"));
+        var victim = t.Combine("victim.txt");
+        File.WriteAllText(victim, "precious");
+        var predictable = Path.Combine(Path.GetTempPath(), "bugsee-symbols-upload.log");
+        if (File.Exists(predictable) || Directory.Exists(predictable) || new FileInfo(predictable).LinkTarget != null)
+        {
+            return; // somebody else's file at the old name: not ours to touch
+        }
+        try { File.CreateSymbolicLink(predictable, victim); }
+        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is PlatformNotSupportedException) { return; }
+        try
+        {
+            var launcher = new FakeLauncher();
+            var task = Detached(new FakeEngine(), t, GoodEnv(), launcher, new FakeRunner());
+            task.LogFile = string.Empty;
+            Assert.True(task.Execute());
+
+            var spec = Assert.Single(launcher.Started);
+            var logArg = spec.Arguments[spec.Arguments.ToList().IndexOf("--log-file") + 1];
+            Assert.NotEqual(predictable, logArg);
+            Assert.Equal("precious", File.ReadAllText(victim));
+        }
+        finally { File.Delete(predictable); }
+    }
+
     private static DictionaryEnvironment GoodEnv() =>
         new DictionaryEnvironment().Set("BUGSEE_APP_TOKEN", Fake.Token).Set("BUGSEE_ENDPOINT", Fake.Endpoint).Set("BUGSEE_TOOL_DEAD_ENDPOINT_ONLY", "1");
 
