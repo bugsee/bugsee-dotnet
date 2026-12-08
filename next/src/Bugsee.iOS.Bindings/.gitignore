@@ -1,0 +1,4 @@
+# Fetched / built native artefacts: never committed (see docs/README.md).
+native/
+bin/
+obj/
