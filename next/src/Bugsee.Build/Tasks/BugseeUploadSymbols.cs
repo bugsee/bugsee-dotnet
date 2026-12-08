@@ -145,6 +145,12 @@ public sealed class BugseeUploadSymbols : Microsoft.Build.Utilities.Task, ICance
         // after discovery, so a kind with no file on disk (dsym in a pdb-only project) needs no type. Its refusal is in
         // the child's log, whose path the build log prints.
 
+        // Opening the log truncates it, so a log that is one of the symbol inputs is refused before the probe touches it.
+        if (!string.IsNullOrWhiteSpace(LogFile) && SymbolTool.LogAliasesAnInput(System.IO.Path.GetFullPath(LogFile), Files.Select(f => System.IO.Path.GetFullPath(f.ItemSpec))))
+        {
+            log.Warn("The symbol upload was not started: the log file (BugseeSymbolUploadLog) must not be one of the symbol files.");
+            return true;
+        }
         var logFile = ResolveLog(string.IsNullOrWhiteSpace(LogFile) ? PrivateTempLog("bugsee-symbols-upload.log") : System.IO.Path.GetFullPath(LogFile));
         if (logFile == null)
         {

@@ -74,15 +74,18 @@ public static class SymbolTool
         }
     }
 
-    private static bool LogAliasesAnInput(Cli.ToolArguments a)
+    private static bool LogAliasesAnInput(Cli.ToolArguments a) =>
+        LogAliasesAnInput(a.LogFile!, a.File != null ? a.Files.Append(a.File) : a.Files);
+
+    /// <summary>Whether <paramref name="logFile"/> is (or links to) one of <paramref name="inputs"/>; shared with the task's detached launch, which opens the log first.</summary>
+    internal static bool LogAliasesAnInput(string logFile, IEnumerable<string> inputs)
     {
-        var log = TryResolveReal(a.LogFile!);
+        var log = TryResolveReal(logFile);
         if (log == null)
         {
             return false; // unresolvable: opening it fails on its own
         }
         var comparison = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
-        var inputs = a.File != null ? a.Files.Append(a.File) : a.Files;
         return inputs.Any(i => string.Equals(TryResolveReal(i), log, comparison));
     }
 
