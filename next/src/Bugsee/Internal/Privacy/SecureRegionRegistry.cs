@@ -23,7 +23,7 @@ namespace Bugsee.Internal.Privacy;
 ///       origin is set (fail closed); <see cref="ForgetOrigin"/> makes it unknown again. A lane with no rectangles
 ///       serves nothing: there is nothing to misplace.
 /// 6.8.5 <see cref="ClaimLane"/> supersedes any earlier claim on the surface (dropping its rectangles and origin);
-///       writes with a released or superseded <see cref="LaneToken"/> are ignored.
+///       writes with a released or superseded <see cref="LaneToken"/>, or one issued by another registry, are ignored.
 /// 6.8.8 every served rectangle is clamped to the display, right/bottom included.
 /// If the display metrics cannot be read, the previous snapshot is kept only while no write happened since it was
 /// computed; otherwise (and with none yet) ONE rectangle covering everything is served (fail closed, 6.6.3).
@@ -56,9 +56,9 @@ public sealed class SecureRegionRegistry
         lock (_gate)
         {
             _changes++;
-            var lane = new Lane(++_generation);
-            _lanes[surface] = lane;
-            return new LaneToken(surface, lane.Generation);
+            var token = new LaneToken(surface, ++_generation);
+            _lanes[surface] = new Lane(token);
+            return token;
         }
     }
 
@@ -220,7 +220,8 @@ public sealed class SecureRegionRegistry
     }
 
     private bool IsCurrentLocked(LaneToken token) =>
-        token != null && _lanes.TryGetValue(token.Surface, out var lane) && lane.Generation == token.Generation;
+        // Identity, not (surface, generation): another registry issues equal-looking tokens.
+        token != null && _lanes.TryGetValue(token.Surface, out var lane) && ReferenceEquals(lane.Token, token);
 
     private DisplayState StateLocked(int display)
     {
@@ -338,8 +339,8 @@ public sealed class SecureRegionRegistry
 
     private sealed class Lane
     {
-        public Lane(long generation) => Generation = generation;
-        public long Generation { get; }
+        public Lane(LaneToken token) => Token = token;
+        public LaneToken Token { get; }
         public bool OriginKnown;
         public double OriginX;
         public double OriginY;
