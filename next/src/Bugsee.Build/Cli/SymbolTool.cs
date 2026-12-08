@@ -69,7 +69,7 @@ public static class SymbolTool
     }
 
     /// <summary>
-    /// Opens the log exclusively; when another run still holds it (two builds of one project), a sibling
+    /// Opens the log exclusively (FileShare.None: the only mode .NET enforces on Unix as well as Windows; read it after the run ends); when another run still holds it (two builds of one project), a sibling
     /// <c>name.&lt;pid&gt;.log</c> is used instead so that upload is not dropped and the two runs' lines never interleave.
     /// </summary>
     internal static StreamWriter? OpenLog(string path)
@@ -83,7 +83,7 @@ public static class SymbolTool
             var candidate = attempt == 0 ? path : Path.Combine(dir, stem + "." + pid + (attempt == 1 ? "" : "." + attempt) + ext);
             try
             {
-                return new StreamWriter(new FileStream(candidate, FileMode.Create, FileAccess.Write, FileShare.Read)) { AutoFlush = true };
+                return new StreamWriter(new FileStream(candidate, FileMode.Create, FileAccess.Write, FileShare.None)) { AutoFlush = true };
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
             {
