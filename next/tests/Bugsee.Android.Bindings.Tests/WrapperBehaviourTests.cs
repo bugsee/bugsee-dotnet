@@ -24,7 +24,20 @@ public class WrapperBehaviourTests
         using var p = Process.Start(psi)!;
         var stdout = p.StandardOutput.ReadToEndAsync();
         var stderr = p.StandardError.ReadToEndAsync();
-        Assert.True(p.WaitForExit(timeoutMs), "process timed out: " + file);
+        var exited = false;
+        try
+        {
+            exited = p.WaitForExit(timeoutMs);
+        }
+        finally
+        {
+            // a hung child must not outlive the test (Dispose does not terminate it)
+            if (!exited)
+            {
+                try { p.Kill(entireProcessTree: true); p.WaitForExit(5_000); } catch (Exception) { }
+            }
+        }
+        Assert.True(exited, "process timed out: " + file);
         return (p.ExitCode, stdout.Result + stderr.Result);
     }
 
