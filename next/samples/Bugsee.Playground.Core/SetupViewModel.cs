@@ -32,7 +32,7 @@ public sealed class SetupViewModel
         _build = build ?? BuildTimeConfig.Empty;
         var token = saved.TokenFor(platform);
         Token = token.Length > 0 ? token : _build.TokenFor(platform);
-        Endpoint = saved.Endpoint.Length > 0 ? saved.Endpoint : _build.Endpoint;
+        Endpoint = !string.IsNullOrEmpty(saved.Endpoint) ? saved.Endpoint : _build.Endpoint;
         Common = Clone(saved.Common);
         foreach (var kv in saved.Advanced)
         {

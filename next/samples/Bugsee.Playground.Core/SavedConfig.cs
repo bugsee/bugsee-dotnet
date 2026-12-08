@@ -33,7 +33,7 @@ public sealed class SavedConfig
     public string AndroidToken { get; set; } = string.Empty;
 
     /// <summary>Empty means the Bugsee cloud.</summary>
-    public string Endpoint { get; set; } = string.Empty;
+    public string? Endpoint { get; set; } = string.Empty;
 
     public CommonOptions Common { get; set; } = new();
 

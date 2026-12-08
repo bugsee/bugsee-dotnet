@@ -35,7 +35,7 @@ public class SavedConfigTests
         Assert.Equal(1, c.Version);
         Assert.Equal(string.Empty, c.IosToken);
         Assert.Equal(string.Empty, c.AndroidToken);
-        Assert.Equal(string.Empty, c.Endpoint);
+        Assert.Null(c.Endpoint); // never set; "" is a deliberate cloud choice
         Assert.False(c.AutoLaunchNextStart);
         Assert.False(c.EverLaunched);
         Assert.Empty(c.Advanced);
@@ -93,7 +93,7 @@ public class SavedConfigTests
         var c = SavedConfigJson.Deserialize(json);
         Assert.Equal(string.Empty, c.IosToken);
         Assert.Equal(Android, c.AndroidToken);
-        Assert.Equal(string.Empty, c.Endpoint);
+        Assert.Null(c.Endpoint);
         Assert.False(c.AutoLaunchNextStart);
         Assert.True(c.Common.Video);
         Assert.False(c.Common.Network);
@@ -132,5 +132,14 @@ public class SavedConfigTests
         await store.SaveAsync(Sample());
         await store.ClearAsync();
         Assert.Equal(string.Empty, (await store.LoadAsync()).IosToken);
+    }
+
+    [Fact]
+    public void An_empty_endpoint_and_a_never_set_one_survive_a_json_round_trip_as_different_values()
+    {
+        var cleared = SavedConfigJson.Deserialize(SavedConfigJson.Serialize(new SavedConfig { Endpoint = string.Empty }));
+        Assert.Equal(string.Empty, cleared.Endpoint);
+        var unset = SavedConfigJson.Deserialize(SavedConfigJson.Serialize(new SavedConfig { Endpoint = null }));
+        Assert.Null(unset.Endpoint);
     }
 }

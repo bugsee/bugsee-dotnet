@@ -77,7 +77,7 @@ public partial class HomePage : ContentPage
         {
             $"platform: {AppPlatform.Name}",
             $"token: {(token.Length == 0 ? "(none)" : token + "...")}",
-            $"endpoint: {(c.Endpoint.Length == 0 ? "Bugsee cloud" : c.Endpoint)}",
+            $"endpoint: {(string.IsNullOrEmpty(c.Endpoint) ? "Bugsee cloud" : c.Endpoint)}",
             $"video={o.Video} network={o.Network} logs={o.Logs} breadcrumbs={o.Breadcrumbs}",
             $"crash={o.Crash} hang={o.Hang} wifiOnly={o.WifiOnly}",
             $"logLevel={o.LogLevel} duration={o.DurationSeconds?.ToString() ?? "default"} maxDataMb={o.MaxDataSizeMb?.ToString() ?? "default"}",

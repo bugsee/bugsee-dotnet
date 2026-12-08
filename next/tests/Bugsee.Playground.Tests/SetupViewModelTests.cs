@@ -56,6 +56,14 @@ public class SetupViewModelTests
     }
 
     [Fact]
+    public void A_cleared_endpoint_stays_cloud_even_with_a_build_time_endpoint()
+    {
+        var build = BuildTimeConfig.Parse("{\"endpoint\":\"https://bugsee.example.com\"}");
+        Assert.Equal(string.Empty, Vm(saved: new SavedConfig { Endpoint = string.Empty }, build: build).Endpoint);
+        Assert.Equal("https://saved.example.com", Vm(saved: new SavedConfig { Endpoint = "https://saved.example.com" }, build: build).Endpoint);
+    }
+
+    [Fact]
     public void A_valid_scan_fills_the_token_and_clears_the_message()
     {
         var vm = Vm();
