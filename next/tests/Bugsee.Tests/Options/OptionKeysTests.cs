@@ -123,12 +123,14 @@ public class OptionKeysTests
     [Fact]
     public void WrapperInfoConstantsMatchTheCitedIosSource()
     {
-        var text = System.IO.File.ReadAllText(OptionFixtures.WrapperInfoPath);
-        Assert.Contains("key " + OptionKeys.WrapperInfo.Key, text);
-        Assert.Contains("type-field " + OptionKeys.WrapperInfoType, text);
-        Assert.Contains("version-field " + OptionKeys.WrapperInfoVersion, text);
-        Assert.Contains("build-field " + OptionKeys.WrapperInfoBuild, text);
-        Assert.Contains("type-value " + OptionKeys.WrapperInfoTypeDotNet, text);
+        // whole, non-comment rows: a substring check would accept a truncated literal ("DOT" in "DOTNET")
+        var rows = System.IO.File.ReadAllLines(OptionFixtures.WrapperInfoPath)
+            .Select(l => l.Trim()).Where(l => l.Length > 0 && !l.StartsWith("#")).ToArray();
+        Assert.Contains("key " + OptionKeys.WrapperInfo.Key, rows);
+        Assert.Contains("type-field " + OptionKeys.WrapperInfoType, rows);
+        Assert.Contains("version-field " + OptionKeys.WrapperInfoVersion, rows);
+        Assert.Contains("build-field " + OptionKeys.WrapperInfoBuild, rows);
+        Assert.Contains("type-value " + OptionKeys.WrapperInfoTypeDotNet, rows);
         // not a manifest entry; iOS only
         Assert.DoesNotContain(OptionFixtures.Ios, i => i.Key == OptionKeys.WrapperInfo.Key);
         Assert.False(OptionKeys.WrapperInfo.IsAcceptedBy(NativePlatform.Android));

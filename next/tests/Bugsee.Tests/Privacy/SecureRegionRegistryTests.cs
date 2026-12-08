@@ -68,10 +68,20 @@ public class SecureRegionRegistryTests
         metrics.Enqueue(new DisplayGeometry(1000, 2000, 1), hold, entered); // the slow, soon stale (portrait) read
         metrics.Enqueue(new DisplayGeometry(2000, 1000, 1));                // the newer (landscape) read
         var slow = System.Threading.Tasks.Task.Run(() => registry.GetSnapshot(0));
-        Assert.True(entered.Wait(System.TimeSpan.FromSeconds(10)));
-        var fresh = registry.GetSnapshot(0);
+        SecureSnapshot fresh;
+        try
+        {
+            Assert.True(entered.Wait(System.TimeSpan.FromSeconds(10)));
+            // bounded: a metrics read under the registry lock would block this read behind the held one
+            var second = System.Threading.Tasks.Task.Run(() => registry.GetSnapshot(0));
+            Assert.Same(second, await System.Threading.Tasks.Task.WhenAny(second, System.Threading.Tasks.Task.Delay(System.TimeSpan.FromSeconds(10))));
+            fresh = await second;
+        }
+        finally
+        {
+            hold.Set();
+        }
         Assert.Equal(new IntRect(0, 0, 2000, 1000), fresh.Rectangles.Single());
-        hold.Set();
         var stale = await slow;
         Assert.Equal(new IntRect(0, 0, 2000, 1000), stale.Rectangles.Single()); // not the portrait rectangle
         Assert.Equal(fresh.Version, stale.Version);
