@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Plain http only for an endpoint on the development machine (the hosts EndpointValidator lets through; 10.0.2.2 is the
-     emulator's host loopback). Everything else stays https-only, like NSAllowsLocalNetworking on iOS. -->
+<!-- Plain http only for an endpoint on the development machine (exactly EndpointValidator.CleartextHosts; a test keeps the two in sync;
+     10.0.2.2 is the emulator's host loopback). Other loopback forms such as [::1] and 127.0.0.2 are not listed on purpose. Everything else stays https-only, like NSAllowsLocalNetworking on iOS. -->
 <network-security-config>
   <base-config cleartextTrafficPermitted="false" />
   <domain-config cleartextTrafficPermitted="true">

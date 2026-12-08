@@ -23,7 +23,7 @@ public sealed class EndpointResult
     public string? Message { get; init; }
 }
 
-/// <summary>Validates the optional Setup endpoint: https only (http for loopback), no credentials, no API version.</summary>
+/// <summary>Validates the optional Setup endpoint: https only (http for the development-machine hosts in CleartextHosts), no credentials, no API version.</summary>
 public static class EndpointValidator
 {
     private static readonly Regex VersionSegment = new(@"(^|/)v\d+(/|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
@@ -47,9 +47,9 @@ public static class EndpointValidator
         {
             return Fail(EndpointError.HasCredentials, "The endpoint must not contain a user name or password.");
         }
-        if (uri.Scheme == Uri.UriSchemeHttp && !IsLoopback(uri))
+        if (uri.Scheme == Uri.UriSchemeHttp && !IsCleartextHost(uri))
         {
-            return Fail(EndpointError.InsecureHttp, "http is only allowed for a loopback address (localhost, 127.0.0.1, [::1], 10.0.2.2); use https.");
+            return Fail(EndpointError.InsecureHttp, "http is only allowed for a loopback address (localhost, 127.0.0.1, 10.0.2.2); use https.");
         }
         if (text.IndexOfAny(new[] { '?', '#' }) >= 0)
         {
@@ -79,7 +79,7 @@ public static class EndpointValidator
     /// </summary>
     public static IReadOnlyCollection<string> CleartextHosts { get; } = new[] { "localhost", "127.0.0.1", "10.0.2.2" };
 
-    private static bool IsLoopback(Uri uri) => uri.IsLoopback || uri.Host == "10.0.2.2";
+    private static bool IsCleartextHost(Uri uri) => CleartextHosts.Contains(uri.Host);
 
     private static EndpointResult Fail(EndpointError error, string message) => new() { Ok = false, Error = error, Message = message };
 }

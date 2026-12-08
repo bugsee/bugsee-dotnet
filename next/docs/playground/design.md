@@ -66,8 +66,8 @@ state is `SessionService` plus plain page fields. Pages declare their actions as
   - paste or type: must satisfy `AppToken.IsValid` (a UUID; whitespace trimmed; stored lower-case);
   - **Scan QR**: the payload must be exactly `BGSAPT:<uuid>` (`QrPayload.Parse`): prefix case-sensitive, uuid case-insensitive, whitespace around the whole payload
     trimmed, no inner whitespace, nothing else. Anything else shows **"Not a Bugsee app token"** and keeps the old value. The QR codes come from the dashboard.
-- **Endpoint**: optional, empty by default ("Leave empty for Bugsee cloud"). `EndpointValidator`: https only; http only for loopback (`localhost`, `127.0.0.0/8`,
-  `[::1]`, plus `10.0.2.2`, the Android emulator's alias of the host's loopback); no user info; no query or fragment; no API version segment (`/v2`), because the
+- **Endpoint**: optional, empty by default ("Leave empty for Bugsee cloud"). `EndpointValidator`: https only; http only for exactly `localhost`, `127.0.0.1` and `10.0.2.2` (the Android emulator's alias of the host's
+  loopback), the hosts the Android network security config permits (a test keeps both lists equal; `[::1]` and other 127.x addresses are rejected); no user info; no query or fragment; no API version segment (`/v2`), because the
   facade takes the endpoint without it. The error text never echoes a password.
 - **Launch options**:
   - *Common* (typed): video, network, logs, log level (Android), breadcrumbs, crash, hang, duration, max data size, Wi-Fi-only upload. Maps through
