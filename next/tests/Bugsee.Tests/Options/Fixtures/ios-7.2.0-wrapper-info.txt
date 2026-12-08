@@ -1,4 +1,4 @@
-# iOS SDK 7.1.0 (bugsee-cocoa at b65bdca0, the 7.1.0 release merge), read from source, not from a manifest:
+# iOS SDK 7.2.0 (bugsee-cocoa at b1a7440e, the 7.2.0 release merge), read from source, not from a manifest:
 #   BugseeOptions.m:275          [BGSWrapperOptions optionsFromDictionary:_options[@"wrapper_info"]]
 #   BGSWrapperOptions.m:19-43    recognises only the exact type strings UNITY, CORDOVA, XAMARIN, DOTNET
 #   BGSCrashSignals.h:26-37      drops SEGV and BUS from the default mask when the type is DOTNET or XAMARIN

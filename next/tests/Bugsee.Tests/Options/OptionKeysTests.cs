@@ -6,10 +6,10 @@ using Xunit;
 namespace BugseePlugin.Tests.Options;
 
 /// <summary>
-/// 9.1/9.5/9.6: every constant is checked against the pinned SDKs. Android: the key literals extracted from the 7.6.1
-/// source (Options.java, NdkOptions.java, OptionsDescriptors.java at tag v7.6.1). iOS: the options manifest published
-/// for 7.1.0 (https://download.bugsee.com/sdk/options/ios/7.1.0.json, 72 options). "wrapper_info" is not in the
-/// manifest and is checked against the source citations in ios-7.1.0-wrapper-info.txt.
+/// 9.1/9.5/9.6: every constant is checked against the pinned SDKs. Android: the key literals extracted from the 7.7.0
+/// source (Options.java, NdkOptions.java, OptionsDescriptors.java at tag v7.7.0). iOS: the options manifest published
+/// for 7.2.0 (https://download.bugsee.com/sdk/options/ios/7.2.0.json, 72 options). "wrapper_info" is not in the
+/// manifest and is checked against the source citations in ios-7.2.0-wrapper-info.txt.
 /// </summary>
 public class OptionKeysTests
 {
@@ -22,6 +22,18 @@ public class OptionKeysTests
         Assert.True(OptionFixtures.Android.Count(a => a.Section == "core") >= 78);
         Assert.Equal(3, OptionFixtures.Android.Count(a => a.Section == "ndk"));
         Assert.Equal(3, OptionFixtures.Android.Count(a => a.Section == "hidden"));
+    }
+
+    /// <summary>Android 7.7.0 adds <c>detect.exit.memory_limit</c> (default true: Android 17 Memory Limiter kills are reported as
+    /// AppExit::MemoryLimit when exit detection runs). The wrapper's key table must know it, or SetCustomOption drops it as unknown.</summary>
+    [Fact]
+    public void TheAndroidMemoryLimitExitKeyIsRegisteredAndAndroidOnly()
+    {
+        var key = OptionKeys.All.SingleOrDefault(k => k.Key == "com.bugsee.option.detect.exit.memory_limit");
+        Assert.NotNull(key);
+        Assert.Equal(OptionValueType.Boolean, key!.ValueType);
+        Assert.True(key.IsAcceptedBy(NativePlatform.Android));
+        Assert.False(key.IsAcceptedBy(NativePlatform.Ios));
     }
 
     [Fact]
@@ -40,11 +52,11 @@ public class OptionKeysTests
         {
             if (k.IsAcceptedBy(NativePlatform.Android))
             {
-                Assert.True(android.ContainsKey(k.Key), "not in Android 7.6.1: " + k.Key);
+                Assert.True(android.ContainsKey(k.Key), "not in Android 7.7.0: " + k.Key);
             }
             if (k.IsAcceptedBy(NativePlatform.Ios))
             {
-                Assert.True(ios.ContainsKey(k.Key), "not in the iOS 7.1.0 manifest: " + k.Key);
+                Assert.True(ios.ContainsKey(k.Key), "not in the iOS 7.2.0 manifest: " + k.Key);
             }
         }
     }

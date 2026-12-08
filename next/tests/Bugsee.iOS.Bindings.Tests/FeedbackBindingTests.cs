@@ -28,7 +28,7 @@ public class FeedbackBindingTests
     private static JsonElement Versions() => JsonDocument.Parse(File.ReadAllText(Path.Combine(Paths.NextRoot, "versions.json"))).RootElement;
     private static string Prop(string name) =>
         XDocument.Load(Path.Combine(Paths.NextRoot, "build", "Versions.props")).Descendants(name).Single().Value.Trim();
-    private static string FixturePackageSwift() => File.ReadAllText(Path.Combine(Paths.Fixtures, "feedback-Package.swift.7.1.0"));
+    private static string FixturePackageSwift() => File.ReadAllText(Path.Combine(Paths.Fixtures, "feedback-Package.swift.7.2.0"));
 
     // ---- the pin: one source (versions.json), mirrored, and tied to the real Package.swift of the tag
 
@@ -59,7 +59,7 @@ public class FeedbackBindingTests
     [Fact]
     public void PackageSwiftFixtureIsTheFileOfTheTag()
     {
-        var bytes = File.ReadAllBytes(Path.Combine(Paths.Fixtures, "feedback-Package.swift.7.1.0"));
+        var bytes = File.ReadAllBytes(Path.Combine(Paths.Fixtures, "feedback-Package.swift.7.2.0"));
         var header = Encoding.ASCII.GetBytes("blob " + bytes.Length + "\0");
         var all = header.Concat(bytes).ToArray();
         Assert.Equal(Pin("packageSwiftBlob"), Convert.ToHexString(SHA1.HashData(all)).ToLowerInvariant());

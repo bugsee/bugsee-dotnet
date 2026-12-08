@@ -46,7 +46,7 @@ public class NativeEnumTableTests
     [Fact]
     public void CriticalIsStillPresentOnAndroid()
     {
-        // The migration doc claims it was removed in 7.x; the pinned source (tag v7.6.1) still has Critical(4).
+        // The migration doc claims it was removed in 7.x; the pinned source (tag v7.7.0) still has Critical(4).
         Assert.Equal(4, NativeEnumTable.Lookup(NativePlatform.Android, NativeEnumTable.AndroidSeverityEnum, "Critical"));
     }
 

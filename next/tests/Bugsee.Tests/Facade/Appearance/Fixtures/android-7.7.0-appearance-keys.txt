@@ -1,4 +1,4 @@
-# Android SDK 7.6.1 appearance keys. NOT hand-written: extracted from the pinned source (git tag v7.6.1 of the Android SDK repo).
+# Android SDK 7.7.0 appearance keys. NOT hand-written: extracted from the pinned source (git tag v7.7.0 of the Android SDK repo).
 # [report]   String constants of library/src/main/java/com/bugsee/library/contracts/appearance/ReportAppearance.java
 # [feedback] const val String constants of feedback/src/main/java/com/bugsee/library/contracts/appearance/FeedbackAppearance.kt
 # Format: "<key> <kind>": kind color for a Color setter (Appearance.setColor), string for Appearance.setString (the *Placeholder keys, WB 14.2).

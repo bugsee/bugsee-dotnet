@@ -48,6 +48,23 @@ public class VersionPinsTests
         Assert.Equal(expected, tfms);
     }
 
+    /// <summary>The adopted native releases (docs/sdk-upgrade/7.7.0-7.2.0.md). A pin move edits this test together with the pins.</summary>
+    [Fact]
+    public void Pins_are_the_adopted_releases_Android_7_7_0_and_iOS_7_2_0()
+    {
+        var android = Pins.GetProperty("android");
+        var ios = Pins.GetProperty("ios");
+        Assert.Equal("7.7.0", android.GetProperty("sdk").GetString());
+        Assert.Equal("7.7.0", android.GetProperty("feedbackSdk").GetString());
+        Assert.Equal("7.7.0", Prop("BugseeAndroidSdkVersion"));
+        Assert.Equal("7.7.0", Prop("BugseeAndroidFeedbackSdkVersion"));
+        Assert.Equal("7.2.0", ios.GetProperty("sdk").GetString());
+        Assert.Equal("7.2.0", ios.GetProperty("feedbackSdk").GetString());
+        Assert.Equal("7.2.0", ios.GetProperty("feedbackSource").GetProperty("tag").GetString());
+        Assert.Equal("7.2.0", Prop("BugseeIosSdkVersion"));
+        Assert.Equal("7.2.0", Prop("BugseeIosFeedbackSdkVersion"));
+    }
+
     [Fact]
     public void Pins_are_released_versions_at_or_above_the_floor()
     {

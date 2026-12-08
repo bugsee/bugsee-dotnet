@@ -1,4 +1,4 @@
-# Extracted from the pinned iOS SDK 7.1.0 source (bugsee-cocoa b65bdca0), BugseeDev/BugseeLib/BugseeLib/BugseeConstants.m lines 74-77:
+# Extracted from the pinned iOS SDK 7.2.0 source (bugsee-cocoa b1a7440e), BugseeDev/BugseeLib/BugseeLib/BugseeConstants.m lines 74-77:
 #   NSString *const BugseeNetworkEventBegin = @"before";   etc.  Format: Symbol=value
 BugseeNetworkEventBegin=before
 BugseeNetworkEventComplete=complete

@@ -25,7 +25,7 @@ public class SpanStatusTableTests
     [Fact]
     public void IosValuesAreTheOrdinalsOfTheShippedHeaderEnum()
     {
-        var members = IosMembers(Fixture("ios-7.1.0-BGSSpanStatus.txt"));
+        var members = IosMembers(Fixture("ios-7.2.0-BGSSpanStatus.txt"));
         Assert.Equal(6, members.Length);
         foreach (var status in Enum.GetValues<BugseeSpanStatus>())
         {
@@ -39,7 +39,7 @@ public class SpanStatusTableTests
     [Fact]
     public void AndroidNamesAreTheEnumConstantsOfTheShippedLibrary()
     {
-        var constants = Fixture("android-7.6.1-SpanStatus.txt").Split('\n', StringSplitOptions.RemoveEmptyEntries)
+        var constants = Fixture("android-7.7.0-SpanStatus.txt").Split('\n', StringSplitOptions.RemoveEmptyEntries)
             .Where(l => !l.StartsWith("//", StringComparison.Ordinal)).Select(l => l.Trim()).ToArray();
         Assert.Equal(6, constants.Length);
         var mapped = Enum.GetValues<BugseeSpanStatus>().Select(s => SpanStatusTable.AndroidName(s)).ToArray();
@@ -69,6 +69,6 @@ public class SpanStatusTableTests
         {
             return; // native not fetched on this machine: the fixture test above still pins the values
         }
-        Assert.Equal(IosMembers(Fixture("ios-7.1.0-BGSSpanStatus.txt")), IosMembers(File.ReadAllText(header)).Take(6));
+        Assert.Equal(IosMembers(Fixture("ios-7.2.0-BGSSpanStatus.txt")), IosMembers(File.ReadAllText(header)).Take(6));
     }
 }

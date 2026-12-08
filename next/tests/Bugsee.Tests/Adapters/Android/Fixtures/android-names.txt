@@ -1,4 +1,4 @@
-# Names and constants the Android adapter relies on, extracted by script from the pinned Android SDK (git tag v7.6.1).
+# Names and constants the Android adapter relies on, extracted by script from the pinned Android SDK (git tag v7.7.0).
 # Script: extract_names.py (this folder; python3 extract_names.py <out> [<sdk clone>] or env BUGSEE_ANDROID_SDK_CLONE). Never hand-edit; re-run it when the pin moves.
 LogLevel Error
 LogLevel Warning
