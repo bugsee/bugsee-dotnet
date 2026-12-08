@@ -343,6 +343,22 @@ public class DiscoveryTests
     }
 
     [Fact]
+    public void Subdirectories_inside_a_dsym_dwarf_directory_count_against_the_entry_cap_too()
+    {
+        using var t = new TempDir();
+        t.WriteFile("Big.dSYM/Contents/Resources/DWARF/App", Builders.MachO(Builders.Uuid(1)));
+        for (var i = 0; i < 20; i++)
+        {
+            Directory.CreateDirectory(t.Combine("Big.dSYM", "Contents", "Resources", "DWARF", "d" + i.ToString("D2")));
+        }
+
+        var r = SymbolDiscovery.Run(new DiscoveryOptions(new[] { t.Path }, Array.Empty<string>(), new HashSet<SymbolKind> { SymbolKind.AppleDsym }, MaxEntriesPerRoot: 10));
+
+        Assert.True(r.Truncated);
+        Assert.Empty(r.Included);
+    }
+
+    [Fact]
     public void An_explicitly_named_dsym_over_the_entry_cap_is_reported_as_an_explicit_skip()
     {
         // Truncated alone names no file: an explicitly named bundle that is dropped must be a file problem for the run.
