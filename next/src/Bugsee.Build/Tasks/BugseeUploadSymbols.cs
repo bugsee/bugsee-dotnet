@@ -141,12 +141,9 @@ public sealed class BugseeUploadSymbols : Microsoft.Build.Utilities.Task, ICance
             log.Error(UploadService.CliContractRefusal);
             return true;
         }
-        var untyped = kinds.Where(k => !types.ContainsKey(k)).ToList();
-        if (untyped.Count > 0)
-        {
-            log.Error(UploadService.MissingTypeRefusal(untyped));
-            return true;
-        }
+        // A missing upload type is NOT checked here against the configured kinds: like the waiting path, the child decides
+        // after discovery, so a kind with no file on disk (dsym in a pdb-only project) needs no type. Its refusal is in
+        // the child's log, whose path the build log prints.
 
         var logFile = string.IsNullOrWhiteSpace(LogFile) ? PrivateTempLog("bugsee-symbols-upload.log") : System.IO.Path.GetFullPath(LogFile);
         try { var logDir = System.IO.Path.GetDirectoryName(logFile); if (!string.IsNullOrEmpty(logDir)) System.IO.Directory.CreateDirectory(logDir); }

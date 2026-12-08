@@ -127,7 +127,12 @@ internal static class UploadService
         var missingType = items.Where(i => i.CliType == null && request.Transport == TransportKind.Cli).Select(i => i.Kind).Distinct().ToList();
         if (missingType.Count > 0)
         {
-            return Refuse(report, log, MissingTypeRefusal(missingType));
+            // Visible, not a quiet BSYMR line: the user configured an upload and nothing is sent. A warning-level line
+            // (a normal-importance BSYMW message by default, so -warnaserror is unaffected; a warning with FailOnError).
+            report.Exit = ToolExit.Refused;
+            report.RunNote = MissingTypeRefusal(missingType);
+            log.Warn(report.RunNote);
+            return report;
         }
 
         // ---- upload ----

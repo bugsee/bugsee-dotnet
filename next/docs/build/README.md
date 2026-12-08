@@ -109,7 +109,9 @@ remaining files are **not** attempted, so a rejected token is not hammered), 413
 unknown, so it is not guessed (open question 8).
 
 The MSBuild task **never fails a build unless `BugseeSymbolUploadFailOnError=true`** (16.18): a failed upload, a refusal
-and an unexpected exception are never errors; a refusal or exception (`BSYMR`) is a low-importance message (so `-warnaserror` is unaffected; visible at `-v:d`), and every other task message (`BSYMW`: a failed launch, a per-file upload failure, no symbol files found, a discovery problem) and a skip is a normal-importance message, so none of them can trip `-warnaserror`; with `FailOnError` the `BSYMW` messages are real warnings. With `FailOnError` a failed upload logs `BSYME` with the outcome name before the task fails. On Windows the upload CLI is resolved through PATH/PATHEXT; a `.cmd`/`.bat` (npm style) runs through `cmd.exe /c` with every argument quoted, and an argument containing a quote, `%` or a line break is refused rather than passed.
+and an unexpected exception are never errors; a refusal or exception (`BSYMR`) is a low-importance message, except a
+missing upload type for a kind that was found, which is a `BSYMW` line (normal importance; a warning with `FailOnError`;
+in a detached upload it is in the upload's log, whose path the build log prints) (so `-warnaserror` is unaffected; visible at `-v:d`), and every other task message (`BSYMW`: a failed launch, a per-file upload failure, no symbol files found, a discovery problem) and a skip is a normal-importance message, so none of them can trip `-warnaserror`; with `FailOnError` the `BSYMW` messages are real warnings. With `FailOnError` a failed upload logs `BSYME` with the outcome name before the task fails. On Windows the upload CLI is resolved through PATH/PATHEXT; a `.cmd`/`.bat` (npm style) runs through `cmd.exe /c` with every argument quoted, and an argument containing a quote, `%` or a line break is refused rather than passed.
 
 ## MSBuild integration
 
@@ -133,7 +135,7 @@ task path (the tests do).
 | `BugseeEndpoint` | empty | else `BUGSEE_ENDPOINT`; host only, no version |
 | `BugseeUploadCli` | `bugsee-cli` | prefer an absolute path: Xcode's `PATH` is `/usr/bin:/bin:/usr/sbin:/sbin` (16.14) |
 | `BugseeUploadCliTokenVariable`, `BugseeUploadCliEndpointVariable` | empty | what the CLI reads: unspecified, so unset refuses |
-| `@(BugseeSymbolUploadType)` | none | items named by kind with `Type` metadata, the CLI `--type` value |
+| `@(BugseeSymbolUploadType)` | none | items named by kind with `Type` metadata, the CLI `--type` value; only kinds whose files were actually found need one (checked after discovery, the same in the waiting and the detached path) |
 
 Targets: `BugseeSymbols_Upload` (after `Build`, gated), `BugseeSymbols_Find` (on demand, no network), and
 `BugseeSymbols_AddBlock` / `BugseeSymbols_RemoveBlock` (project-file edits, **only ever run on purpose**; a normal build never edits
