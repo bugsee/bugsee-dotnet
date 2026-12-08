@@ -30,7 +30,7 @@ internal static class ProjectFileEditor
     private static readonly string[] AllowedExtensions = { ".csproj", ".props", ".targets" };
     private static readonly UTF8Encoding StrictUtf8 = new(false, true);
 
-    public static FileEditOutcome Run(string path, EditAction action, SymbolsOptions? options, bool dryRun, Secret guardSecret, Action? beforeSwap = null)
+    public static FileEditOutcome Run(string path, EditAction action, SymbolsOptions? options, bool dryRun, Secret guardSecret, Action? beforeSwap = null, Action<string>? afterStage = null)
     {
         var name = Path.GetFileName(path);
         var ext = Path.GetExtension(path);
@@ -104,7 +104,7 @@ internal static class ProjectFileEditor
         }
 
         var newBytes = Encode(result.Text, hasBom);
-        var failure = SafeReplace(path, original, newBytes, beforeSwap);
+        var failure = SafeReplace(path, original, newBytes, beforeSwap, afterStage);
         if (failure != null)
         {
             return Refused("'" + name + "': " + failure);
@@ -125,13 +125,14 @@ internal static class ProjectFileEditor
         return all;
     }
 
-    private static string? SafeReplace(string path, byte[] expectedOriginal, byte[] newBytes, Action? beforeSwap)
+    private static string? SafeReplace(string path, byte[] expectedOriginal, byte[] newBytes, Action? beforeSwap, Action<string>? afterStage)
     {
         var dir = Path.GetDirectoryName(Path.GetFullPath(path))!;
         var temp = Path.Combine(dir, ".bugsee-edit-" + Guid.NewGuid().ToString("N") + ".tmp");
         try
         {
             File.WriteAllBytes(temp, newBytes);
+            afterStage?.Invoke(temp); // test seam: the staged copy, before its final mode is applied
             if (!OperatingSystem.IsWindows())
             {
                 File.SetUnixFileMode(temp, File.GetUnixFileMode(path));

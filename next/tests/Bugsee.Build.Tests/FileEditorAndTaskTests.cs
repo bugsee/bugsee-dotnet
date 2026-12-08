@@ -100,6 +100,26 @@ public class ProjectFileEditorTests
     }
 
     [Fact]
+    public void The_staged_copy_of_a_private_project_is_never_readable_by_others()
+    {
+        // The whole new project is written to the temp file before the swap; a 0600 project must not be staged as
+        // 0644 (umask 022) for that interval. The final file keeps the original mode.
+        if (OperatingSystem.IsWindows()) return;
+        using var t = new TempDir();
+        var path = Write(t, "App.csproj", Utf8(Project));
+        var owner = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        File.SetUnixFileMode(path, owner);
+        UnixFileMode? staged = null;
+
+        var outcome = ProjectFileEditor.Run(path, EditAction.Apply, On, false, default, afterStage: temp => staged = OperatingSystem.IsWindows() ? null : File.GetUnixFileMode(temp));
+
+        Assert.Equal(EditStatus.Applied, outcome.Status);
+        Assert.NotNull(staged);
+        Assert.Equal(UnixFileMode.None, staged!.Value & ~owner);
+        Assert.Equal(owner, File.GetUnixFileMode(path));
+    }
+
+    [Fact]
     public void The_file_mode_is_kept()
     {
         if (OperatingSystem.IsWindows()) return;
