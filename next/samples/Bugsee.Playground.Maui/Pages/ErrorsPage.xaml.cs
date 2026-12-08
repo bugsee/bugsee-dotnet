@@ -1,3 +1,4 @@
+using BugseePlayground.Session;
 using Bugsee.Playground.Core;
 using BugseePlugin;
 using BugseePlayground.Errors;
@@ -36,14 +37,23 @@ public partial class ErrorsPage : ContentPage
     {
         InitializeComponent();
         var log = Result.Log;
+        ReportHandlers.UseLog(log.Add);
 
         HandledSection.Add(new ActionButton(LogException, log).ReturnsAsync(async () =>
         {
             try { throw new InvalidOperationException("pg-handled"); }
-            catch (Exception ex) { return await Bugsee.LogException(ex, "Pg.Handled"); }
+            catch (Exception ex)
+            {
+                ReportHandlers.Install();
+                return await ReportHandlers.Tagger.LogAsync(ErrorsActions.HandledTag, () => Bugsee.LogException(ex, "Pg.Handled"));
+            }
         }));
         HandledSection.Add(new ActionButton(LogExceptionInner, log).ReturnsAsync(() =>
-            Bugsee.LogException(new InvalidOperationException("pg-outer", new IOException("pg-inner")))));
+        {
+            ReportHandlers.Install();
+            return ReportHandlers.Tagger.LogAsync(ErrorsActions.InnerTag, () =>
+                Bugsee.LogException(new InvalidOperationException("pg-outer", new IOException("pg-inner"))));
+        }));
         HandledSection.Add(new ActionButton(LogUnhandled, log).ReturnsAsync(() =>
             Bugsee.LogUnhandledException(new InvalidOperationException("pg-logged-unhandled"))));
         HandledSection.Add(new ActionButton(Assert, log).Does(() => Bugsee.Assert(false, "pg assert", "ErrorsPage.cs")));

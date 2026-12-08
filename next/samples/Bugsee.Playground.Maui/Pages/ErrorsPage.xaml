@@ -9,7 +9,7 @@
             <ui:NotLaunchedBanner />
             <Label Style="{StaticResource PageTitle}" Text="Errors" />
             <ui:Section x:Name="HandledSection" Title="Handled exceptions"
-                        Description="Reports without a crash. The API takes an exception and an optional domain; there are no labels, severity or includeVideo parameters on LogException in this facade." />
+                        Description="Reports without a crash. The API takes an exception and an optional domain; LogException has no labels, severity or includeVideo parameters, so the two labelled demos set labels and severity in a report handler." />
             <ui:Section x:Name="HandlersSection" Title="Exception handlers"
                         Description="Which unhandled-exception hooks report to Bugsee. The defaults are AppDomain and Platform." />
             <ui:Section x:Name="CrashSection" Title="Crashes and hangs"

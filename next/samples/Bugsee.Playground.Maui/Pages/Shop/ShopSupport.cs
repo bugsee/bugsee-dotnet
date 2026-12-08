@@ -1,3 +1,4 @@
+using BugseePlayground.Session;
 using Bugsee.Playground.Core;
 using BugseePlayground.Ui;
 using BugseePlugin;
@@ -14,7 +15,15 @@ internal sealed class AppShopBugsee : IShopBugsee
     public bool SetAttribute(string name, object value) => Bugsee.SetAttribute(name, value);
     public void AddBreadcrumb(string message, string category) => Bugsee.AddBreadcrumb(new BugseeBreadcrumb(message, category));
     public bool Event(string name, IDictionary<string, object>? parameters) => Bugsee.Event(name, parameters);
-    public Task<bool> LogException(Exception error, string? domain) => Bugsee.LogException(error, domain);
+    public Task<bool> LogException(Exception error, string? domain, ExceptionReportTag? tag)
+    {
+        if (tag == null)
+        {
+            return Bugsee.LogException(error, domain);
+        }
+        ReportHandlers.Install();
+        return ReportHandlers.Tagger.LogAsync(tag, () => Bugsee.LogException(error, domain));
+    }
     public void SetNetworkEventFilter(Func<BugseeNetworkEventInfo, BugseeNetworkEventInfo?>? filter) => Bugsee.SetNetworkEventFilter(filter);
 }
 

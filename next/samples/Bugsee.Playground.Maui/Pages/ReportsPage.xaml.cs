@@ -129,8 +129,8 @@ public partial class ReportsPage : ContentPage
             HandlerSection.Add(row);
         }
         var presets = () => _presetRows.Where(r => r.Value.IsToggled).Aggregate(ReportHandlerPreset.None, (acc, r) => acc | r.Key);
-        HandlerSection.Add(Button("reports.handler").Does(() => Bugsee.SetReportHandler(new PresetReportHandler(presets(), Result.Log.Add))));
-        HandlerSection.Add(Button("reports.handler.off").Does(() => Bugsee.SetReportHandler(null)));
+        HandlerSection.Add(Button("reports.handler").Does(() => { ReportHandlers.Inner = new PresetReportHandler(presets(), Result.Log.Add); ReportHandlers.Install(); }));
+        HandlerSection.Add(Button("reports.handler.off").Does(() => { ReportHandlers.Inner = null; ReportHandlers.Install(); }));
         HandlerSection.Add(Button("reports.handler.attach").Does(() =>
             Bugsee.Upload("pg-handler", "Handler presets are applied after creation.", BugseeSeverityLevel.Low, new[] { "pg-handler" })));
 

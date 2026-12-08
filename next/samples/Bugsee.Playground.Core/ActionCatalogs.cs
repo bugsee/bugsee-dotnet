@@ -31,9 +31,9 @@ public static class ReportsActions
             "Logs null when the SDK needs longer than 1 ms (usual); a report object when it was fast enough. Nothing is uploaded."),
 
         // Handlers
-        D("reports.handler", "Install report handler (presets above)", "Bugsee.SetReportHandler(new PresetReportHandler(presets, log))",
+        D("reports.handler", "Install report handler (presets above)", "Bugsee.SetReportHandler(tagger)  // tagger forwards to new PresetReportHandler(presets, log)",
             "Every later report is edited after creation by the presets switched on (labels playground and handler, attachments, strip). The log shows each AddAttachment result. On iOS the proxy reads Labels as empty, so AddLabels replaces existing labels."),
-        D("reports.handler.off", "Remove report handler", "Bugsee.SetReportHandler(null)", "Later reports are not edited by the Playground handler."),
+        D("reports.handler.off", "Remove report handler", "Bugsee.SetReportHandler(tagger)  // the presets are dropped; the tagger of the labelled LogException demos stays installed (one handler only)", "Later reports are not edited by the presets. Reports of the labelled LogException demos (Errors tab, shop declined) still get their labels and severity."),
         D("reports.handler.attach", "Upload a report to run the handler",
             "Bugsee.Upload(\"pg-handler\", \"Handler presets are applied after creation.\", BugseeSeverityLevel.Low, new[] { \"pg-handler\" })  // then the handler runs report.AddAttachment(bytes, name, mime) / ClearAttachments()",
             "The log shows handler before and after lines and, per attachment, accepted (true) or refused (false: over 3 MiB or past the 5th file). The report on the dashboard carries only the accepted files."),
