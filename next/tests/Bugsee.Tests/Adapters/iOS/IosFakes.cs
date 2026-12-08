@@ -155,6 +155,8 @@ internal sealed class FakeIosReport : IIosReportNative
     public readonly List<IReadOnlyList<string>> LabelSets = new();
     public readonly List<string> Attachments = new();
     public bool Refuse { get; set; }
+    /// <summary>What +[Bugsee reportHandlerCompletionAwaited] answered when the callback arrived (default: a live report).</summary>
+    public bool CompletionAwaited { get; set; } = true;
 
     public void ReplaceLabels(IReadOnlyList<string> labels) => LabelSets.Add(labels);
     public void ClearLabels() { }

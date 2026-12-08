@@ -36,10 +36,11 @@ public class ReportHandlerPolicyTests
     }
 
     [Fact]
-    public void LiveHandlersAreOffMainOnAndroidAndOnMainOnIos()
+    public void LiveHandlersAreOffMainOnBothPlatforms()
     {
+        // iOS 7.2.0 (bugsee-cocoa#135): live handlers moved from the main thread to a serial background queue of the SDK.
         Assert.Equal(HandlerThread.DedicatedHandlerThread, ReportHandlerPolicy.Get(NativePlatform.Android, ReportPath.Live).Thread);
-        Assert.Equal(HandlerThread.Main, ReportHandlerPolicy.Get(NativePlatform.Ios, ReportPath.Live).Thread);
+        Assert.Equal(HandlerThread.SerialBackgroundQueue, ReportHandlerPolicy.Get(NativePlatform.Ios, ReportPath.Live).Thread);
     }
 
     [Fact]
@@ -111,8 +112,11 @@ public class ReportHandlerPolicyTests
     }
 
     [Fact]
-    public void IosLiveNoteWarnsThatAHungMainThreadBlocksIt()
+    public void IosLiveNoteSaysAHangReportsHandlerRunsWhileMainIsBlocked()
     {
-        Assert.Contains("hang", ReportHandlerPolicy.Get(NativePlatform.Ios, ReportPath.Live).Note);
+        var note = ReportHandlerPolicy.Get(NativePlatform.Ios, ReportPath.Live).Note;
+        Assert.Contains("hang", note);
+        Assert.DoesNotContain("Cannot run while", note);
+        Assert.Contains("reportHandlerCompletionAwaited", note);
     }
 }

@@ -73,12 +73,12 @@ public class ReportHookBridgesTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void IosTellsTheLivePathFromTheRecoveredOneByTheThread(bool onMain)
+    public void IosTellsTheLivePathFromTheRecoveredOneByTheSdksCompletionSignal(bool awaited)
     {
-        var expected = onMain ? ReportPath.Live : ReportPath.Recovered;
+        var expected = awaited ? ReportPath.Live : ReportPath.Recovered;
         var sink = new RecordingSink();
-        var bridge = new IosReportHookBridge(sink, () => onMain);
-        var proxy = new IosReportProxy(new FakeIosReport());
+        var bridge = new IosReportHookBridge(sink);
+        var proxy = new IosReportProxy(new FakeIosReport { CompletionAwaited = awaited });
         bridge.OnBefore(proxy, () => { });
         bridge.OnAfter(proxy, () => { });
         Assert.Equal(new[] { "before", "after" }, sink.Calls);
@@ -87,14 +87,32 @@ public class ReportHookBridgesTests
     }
 
     [Fact]
-    public void IosCompletesAtOnceWhenTheThreadProbeThrows()
+    public void IosCompletesAtOnceWhenTheCompletionSignalProbeThrows()
     {
         var sink = new RecordingSink();
         var done = 0;
-        new IosReportHookBridge(sink, () => throw new InvalidOperationException("SECRET")).OnAfter(new IosReportProxy(new FakeIosReport()), () => done++);
+        new IosReportHookBridge(sink).OnAfter(new IosReportProxy(new ThrowingSignalReport()), () => done++);
         Assert.Empty(sink.Calls);
         Assert.Equal(1, done);
     }
+}
+
+internal sealed class ThrowingSignalReport : IIosReportNative
+{
+    private readonly FakeIosReport _inner = new();
+    public bool CompletionAwaited => throw new InvalidOperationException("SECRET");
+    public string ReportId => _inner.ReportId;
+    public string ReportType => _inner.ReportType;
+    public string? Summary { get => _inner.Summary; set => _inner.Summary = value; }
+    public string? Description { get => _inner.Description; set => _inner.Description = value; }
+    public string? Email { get => _inner.Email; set => _inner.Email = value; }
+    public int Severity { get => _inner.Severity; set => _inner.Severity = value; }
+    public int AttachmentCount => _inner.AttachmentCount;
+    public void ReplaceLabels(System.Collections.Generic.IReadOnlyList<string> labels) => _inner.ReplaceLabels(labels);
+    public void ClearLabels() { }
+    public bool AddAttachmentFromFile(string path, string name, string? mimeType, bool move) => false;
+    public bool AddAttachmentFromBytes(byte[] data, string name, string? mimeType) => false;
+    public void ClearAttachments() { }
 }
 
 public class IosReportProxyAdapterTests
