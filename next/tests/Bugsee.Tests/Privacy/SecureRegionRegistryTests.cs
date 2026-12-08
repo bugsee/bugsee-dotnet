@@ -440,6 +440,19 @@ public class SecureRegionRegistryTests
         Assert.Equal(1, registry.GetSnapshot(0).Count);
     }
 
+    [Fact]
+    public void ATokenIssuedByAnotherRegistryIsRejected()
+    {
+        var (first, _, foreign) = New();      // "main", generation 1 in the first registry
+        var (registry, _, main) = New();      // "main", generation 1 here too
+        registry.Update(main, "a", 0, L(R(0, 0, 10, 10)));
+        Assert.False(registry.IsCurrent(foreign));
+        Assert.False(registry.ReleaseLane(foreign));
+        Assert.False(registry.Update(foreign, "x", 0, L(R(50, 50, 60, 60))));
+        Assert.Equal(new[] { new IntRect(0, 0, 10, 10) }, registry.GetSnapshot(0).Rectangles.ToArray());
+        Assert.True(first.IsCurrent(foreign));
+    }
+
     // ---- fail closed on metrics failure ----
 
     [Fact]
