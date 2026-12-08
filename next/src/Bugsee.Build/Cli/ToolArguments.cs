@@ -72,7 +72,9 @@ internal sealed class ToolArguments
             string? Value()
             {
                 if (inline != null) return inline;
-                if (i + 1 < argv.Count) return argv[++i];
+                // A separate token that is itself an option is never taken as the value: "--x --dry-run" must not
+                // silently drop --dry-run. A literal value starting with "--" can still be given inline (--x=--v).
+                if (i + 1 < argv.Count && !argv[i + 1].StartsWith("--", StringComparison.Ordinal)) return argv[++i];
                 return null;
             }
 
