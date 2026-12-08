@@ -93,6 +93,19 @@ public class MsBuildIntegrationTests : IDisposable
     }
 
     [Fact]
+    public void A_core_msbuild_older_than_the_net8_sdk_skips_the_upload_with_one_message_instead_of_loading_the_net8_task()
+    {
+        // MSBuildVersion is reserved, so the guard reads BugseeMSBuildVersion (defaulting from it); 17.4 is the .NET 7 SDK's MSBuild.
+        var env = new Dictionary<string, string?> { ["BUGSEE_APP_TOKEN"] = Fake.Token, ["BUGSEE_ENDPOINT"] = Fake.Endpoint };
+        var (exit, output) = Dotnet(Fixture(), env, "-p:Configuration=Release", "-p:BugseeMSBuildVersion=17.4.1",
+            "-p:BugseeBuildTaskAssembly=" + Path.Combine(_work.Path, "missing.dll"));
+        Assert.True(exit == 0, output);
+        Assert.Equal(1, Count(output, "Bugsee symbol upload was skipped: this MSBuild (17.4.1) is older than 17.8 (the .NET 8 SDK)"));
+        Assert.Equal(0, Count(output, "Bugsee symbol upload was skipped: this MSBuild is not .NET Core MSBuild"));
+        Assert.DoesNotContain("MSB4062", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void The_on_demand_targets_are_also_guarded_to_core_msbuild()
     {
         var xml = File.ReadAllText(Path.Combine(_buildDir, "Bugsee.Symbols.targets"));
