@@ -436,7 +436,7 @@ public class MsBuildTaskTests
     }
 
     [Fact]
-    public void A_detached_launch_with_an_unconfigured_cli_contract_or_missing_type_starts_nothing_and_says_so_in_the_build_log()
+    public void A_detached_launch_with_an_unconfigured_cli_contract_starts_nothing_and_says_so_in_the_build_log()
     {
         using var t = new TempDir();
         var engine = new FakeEngine();
@@ -448,14 +448,93 @@ public class MsBuildTaskTests
         Assert.Contains("BSYMR", engine.All, StringComparison.Ordinal);
         Assert.Empty(engine.Warnings); // a warning would fail -warnaserror builds
         Assert.Empty(engine.Errors);
+    }
 
-        var engine2 = new FakeEngine();
-        var task2 = Detached(engine2, t, GoodEnv(), launcher, new FakeRunner());
-        task2.UploadTypes = Array.Empty<ITaskItem>();
-        Assert.True(task2.Execute());
-        Assert.Empty(launcher.Started);
-        Assert.Empty(engine2.Warnings);
-        Assert.Contains("BSYMR", engine2.All, StringComparison.Ordinal);
+    /// <summary>
+    /// The SAME configuration through both paths: default kinds (pdb;dsym;mapping), an upload type for only some kinds,
+    /// and a root holding one mapping file. The waiting path runs in the task; the detached path is the launch the
+    /// task makes plus the child (bugsee-symbols upload) run with exactly the arguments and environment it was given.
+    /// </summary>
+    private static (bool Uploaded, string Log, FakeEngine Engine) WaitingRun(TempDir t, ITaskItem[] types)
+    {
+        var engine = new FakeEngine();
+        var runner = new FakeRunner();
+        var task = new BugseeUploadSymbols
+        {
+            BuildEngine = engine, Roots = Items(t.Path), UploadTypes = types, Wait = true,
+            CliTokenEnvironmentVariable = "FAKE_TOKEN_VAR", CliEndpointEnvironmentVariable = "FAKE_ENDPOINT_VAR",
+            EnvironmentOverride = GoodEnv(),
+            ServicesOverride = new UploadServices { ProcessRunner = runner, Delayer = new NoDelay() },
+        };
+        Assert.True(task.Execute());
+        return (runner.Specs.Count == 1, engine.All, engine);
+    }
+
+    private static (bool Launched, bool Uploaded, string Log, FakeEngine Engine) DetachedRun(TempDir t, ITaskItem[] types)
+    {
+        var engine = new FakeEngine();
+        var launcher = new FakeLauncher();
+        var task = new BugseeUploadSymbols
+        {
+            BuildEngine = engine, Roots = Items(t.Path), UploadTypes = types,
+            CliTokenEnvironmentVariable = "FAKE_TOKEN_VAR", CliEndpointEnvironmentVariable = "FAKE_ENDPOINT_VAR",
+            LogFile = t.Combine("logs/detached-" + Guid.NewGuid().ToString("N") + ".log"),
+            EnvironmentOverride = GoodEnv(),
+            ServicesOverride = new UploadServices { Launcher = launcher, Delayer = new NoDelay() },
+        };
+        Assert.True(task.Execute());
+        if (launcher.Started.Count == 0) return (false, false, engine.All, engine);
+
+        var spec = Assert.Single(launcher.Started);
+        var childEnv = new DictionaryEnvironment().Set("BUGSEE_TOOL_DEAD_ENDPOINT_ONLY", "1");
+        foreach (var kv in spec.Environment) childEnv.Set(kv.Key, kv.Value);
+        var runner = new FakeRunner();
+        Bugsee.Build.SymbolTool.RunCore(spec.Arguments.ToArray(), TextWriter.Null, TextWriter.Null, childEnv,
+            new UploadServices { ProcessRunner = runner, Delayer = new NoDelay() });
+        var childLog = File.ReadAllText(spec.Arguments[spec.Arguments.ToList().IndexOf("--log-file") + 1]);
+        return (true, runner.Specs.Count == 1, childLog, engine);
+    }
+
+    private static ITaskItem[] TypeFor(string kind) => new ITaskItem[] { new TaskItem(kind, new Dictionary<string, string> { ["Type"] = "tp" }) };
+
+    [Fact]
+    public void Detached_and_waiting_uploads_agree_when_only_the_kinds_present_have_a_type()
+    {
+        // Default kinds pdb;dsym;mapping, a type only for mapping, and only a mapping file on disk: nothing is missing.
+        using var t = new TempDir();
+        t.WriteText("out/mapping.txt", Builders.Mapping("agree1"));
+
+        var waiting = WaitingRun(t, TypeFor("mapping"));
+        var detached = DetachedRun(t, TypeFor("mapping"));
+
+        Assert.True(waiting.Uploaded, waiting.Log);
+        Assert.True(detached.Launched, detached.Log);   // not refused up front for the absent dsym and pdb kinds
+        Assert.True(detached.Uploaded, detached.Log);
+        Assert.Equal(waiting.Uploaded, detached.Uploaded);
+    }
+
+    [Fact]
+    public void Detached_and_waiting_uploads_refuse_alike_and_visibly_when_a_kind_that_is_present_has_no_type()
+    {
+        // A type only for pdb, but the file on disk is a mapping file: both paths refuse, after discovery, with the same text.
+        using var t = new TempDir();
+        t.WriteText("out/mapping.txt", Builders.Mapping("agree2"));
+        var refusal = UploadService.MissingTypeRefusal(new[] { Bugsee.Build.Discovery.SymbolKind.AndroidMapping });
+
+        var waiting = WaitingRun(t, TypeFor("pdb"));
+        var detached = DetachedRun(t, TypeFor("pdb"));
+
+        Assert.False(waiting.Uploaded);
+        Assert.False(detached.Uploaded);
+        Assert.True(detached.Launched, detached.Log); // the child decides, like the waiting path
+        Assert.Contains(refusal, detached.Log, StringComparison.Ordinal);
+        Assert.Contains("Its log:", detached.Engine.All, StringComparison.Ordinal);
+        // Visible in the build log (Normal importance, a warning with FailOnError), never a low-importance-only line;
+        // and never a plain warning by default, which would fail -warnaserror builds.
+        var line = Assert.Single(waiting.Engine.ImportedMessages, m => m.Text.Contains(refusal, StringComparison.Ordinal));
+        Assert.NotEqual(MessageImportance.Low, line.Importance);
+        Assert.StartsWith("BSYMW", line.Text, StringComparison.Ordinal);
+        Assert.Empty(waiting.Engine.Warnings);
     }
 
     [Fact]
