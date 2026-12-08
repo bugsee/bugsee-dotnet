@@ -72,7 +72,13 @@ public static class EndpointValidator
         return text.Substring(start, (end < 0 ? text.Length : end) - start).Contains('@');
     }
 
-    // The Android emulator reaches the host's loopback through 10.0.2.2.
+    /// <summary>
+    /// The hosts that may use plain http. Must equal the &lt;domain&gt; entries of the Android network_security_config.xml
+    /// (a test enforces it), otherwise Setup would accept an endpoint the platform then blocks. 10.0.2.2 is the Android
+    /// emulator's alias of the host's loopback.
+    /// </summary>
+    public static IReadOnlyCollection<string> CleartextHosts { get; } = new[] { "localhost", "127.0.0.1", "10.0.2.2" };
+
     private static bool IsLoopback(Uri uri) => uri.IsLoopback || uri.Host == "10.0.2.2";
 
     private static EndpointResult Fail(EndpointError error, string message) => new() { Ok = false, Error = error, Message = message };

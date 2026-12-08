@@ -43,4 +43,19 @@ public class AndroidNetworkSecurityTests
         Assert.All(domains, e => Assert.NotEqual("true", (string?)e.Attribute("includeSubdomains")));
         Assert.Equal(new[] { "10.0.2.2", "127.0.0.1", "localhost" }, domains.Select(e => e.Value.Trim()).OrderBy(v => v, StringComparer.Ordinal));
     }
+
+    [Fact]
+    public void The_cleartext_domains_equal_the_hosts_EndpointValidator_accepts_over_http()
+    {
+        // A host in only one of the two lists means Setup accepts an endpoint Android then blocks, or the reverse.
+        var config = XDocument.Load(Path.Combine(AndroidDir(), "Resources", "xml", "network_security_config.xml")).Root!;
+        var domains = config.Descendants("domain").Select(e => e.Value.Trim()).OrderBy(v => v, StringComparer.Ordinal).ToList();
+        var allowed = Bugsee.Playground.Core.EndpointValidator.CleartextHosts.OrderBy(v => v, StringComparer.Ordinal).ToList();
+
+        Assert.Equal(domains, allowed);
+        foreach (var host in domains)
+        {
+            Assert.True(Bugsee.Playground.Core.EndpointValidator.Validate("http://" + host + ":8196").Ok, host);
+        }
+    }
 }
