@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Build-time pieces for Bugsee on .NET: symbol discovery and upload (workbook Part 16), the safe project-file editor
+    (Part 17), and the MSBuild tasks that expose both. The tasks assembly is net8.0 only (repo rule); see
+    docs/build/README.md for the Visual Studio (full MSBuild) caveat.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>Bugsee.Build</RootNamespace>
+    <AssemblyName>Bugsee.Build</AssemblyName>
+    <IsPackable>false</IsPackable>
+    <!-- MSBuild loads the task assembly in-process: no extra runtime files may be required next to it. -->
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Compile-time only: MSBuild supplies these at run time. -->
+    <PackageReference Include="Microsoft.Build.Utilities.Core" Version="17.11.48" PrivateAssets="all" ExcludeAssets="runtime" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Bugsee.Build.Tests" />
+  </ItemGroup>
+</Project>
