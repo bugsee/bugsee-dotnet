@@ -39,6 +39,36 @@ public static class QrScanFlow
     /// Runs <paramref name="scanOnce"/> until it yields a Bugsee app token payload, a cancel or a failure. A value that is not an app token
     /// calls <paramref name="showMessage"/> with "Not a Bugsee app token" and scans again; an empty value scans again silently.
     /// </summary>
-    public static Task<ScanResult> RunAsync(Func<Task<QrScanAttempt>> scanOnce, Action<string> showMessage)
-        => throw new NotImplementedException();
+    public static async Task<ScanResult> RunAsync(Func<Task<QrScanAttempt>> scanOnce, Action<string> showMessage)
+    {
+        while (true)
+        {
+            QrScanAttempt attempt;
+            try
+            {
+                attempt = await scanOnce().ConfigureAwait(false);
+            }
+            catch (Exception)
+            {
+                return new ScanResult(null, MessageFor(QrScanFailure.Failed));
+            }
+            if (attempt.Cancelled)
+            {
+                return ScanResult.Cancelled;
+            }
+            if (attempt.Failure is { } failure)
+            {
+                return new ScanResult(null, MessageFor(failure));
+            }
+            if (string.IsNullOrWhiteSpace(attempt.Value))
+            {
+                continue;
+            }
+            if (QrPayload.Parse(attempt.Value).Ok)
+            {
+                return new ScanResult(attempt.Value, null);
+            }
+            showMessage(QrPayload.NotAppTokenMessage);
+        }
+    }
 }
