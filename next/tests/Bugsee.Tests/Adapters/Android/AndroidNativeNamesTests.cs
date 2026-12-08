@@ -18,6 +18,18 @@ public class AndroidNativeNamesTests
     }
 
     [Fact]
+    public void TheFixtureHeaderAppearsVerbatimInTheExtractScript()
+    {
+        var script = System.IO.File.ReadAllText(NamesFixture.ScriptPath);
+        var header = System.IO.File.ReadAllLines(NamesFixture.Path).Take(2).ToList();
+        Assert.All(header, line => Assert.StartsWith("# ", line));
+        foreach (var line in header)
+        {
+            Assert.Contains("\"" + line + "\"", script);
+        }
+    }
+
+    [Fact]
     public void ManagedLogSourcesAreAllKnownToTheSdk()
     {
         var sdk = NamesFixture.Of("LogSource");

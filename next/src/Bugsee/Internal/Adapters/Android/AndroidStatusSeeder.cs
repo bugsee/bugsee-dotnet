@@ -25,6 +25,9 @@ internal sealed class AndroidStatusSeeder
     /// <summary>Test seam: runs after the "no transition yet" check and before the seed is written, where a real event can race in.</summary>
     internal Action? BetweenCheckAndWrite { get; set; }
 
+    /// <summary>Test seam: runs after the newer transition was read and before it is re-applied, where another event can race in.</summary>
+    internal Action? BeforeReapply { get; set; }
+
     // The constant names of com.bugsee.library.contracts.lifecycle.BugseeStatus (SDK 7.6.1). Pinned against the AAR by
     // AndroidStatusNamesPinTests in the bindings tests; deliberately NOT the lifecycle event names, which merely look alike.
     internal const string NativeLaunching = "Launching";
@@ -82,6 +85,7 @@ internal sealed class AndroidStatusSeeder
             if (_transitionSeen) newer = _lastTransition;
         }
         // A real event slipped in between the check and the write: the event wins over the seed.
+        BeforeReapply?.Invoke();
         if (newer.HasValue) _holder.SetStatus(newer.Value);
         return true;
     }

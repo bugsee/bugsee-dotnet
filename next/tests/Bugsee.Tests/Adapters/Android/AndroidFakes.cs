@@ -235,6 +235,9 @@ internal static class NamesFixture
     public static string Path { get; } =
         System.IO.Path.Combine(RepoPaths.NextRoot, "tests", "Bugsee.Tests", "Adapters", "Android", "Fixtures", "android-names.txt");
 
+    public static string ScriptPath { get; } =
+        System.IO.Path.Combine(System.IO.Path.GetDirectoryName(Path)!, "extract_names.py");
+
     public static IReadOnlyList<string> Of(string kind)
         => File.ReadAllLines(Path)
             .Where(l => l.Length > 0 && l[0] != '#' && l.StartsWith(kind + " ", StringComparison.Ordinal))
