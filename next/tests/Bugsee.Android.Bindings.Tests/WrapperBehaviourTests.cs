@@ -35,7 +35,7 @@ public class WrapperBehaviourTests
         var core = Path.Combine(Paths.MavenCache, "core", "classes.jar");
         Assert.True(File.Exists(core), "run the binding build first: " + core);
 
-        var outDir = Path.Combine(Path.GetTempPath(), "bugsee-android-harness-" + Guid.NewGuid().ToString("N"));
+        var outDir = Path.Combine(Path.GetTempPath(), "bugsee android harness-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(outDir);
         try
         {
