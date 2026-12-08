@@ -324,6 +324,25 @@ public class DiscoveryTests
     }
 
     [Fact]
+    public void The_files_inside_a_dsym_count_against_the_per_root_entry_cap()
+    {
+        using var t = new TempDir();
+        for (var i = 0; i < 20; i++)
+        {
+            t.WriteFile("Big.dSYM/Contents/Resources/DWARF/Part" + i.ToString("D2"), Builders.MachO(Builders.Uuid((byte)i)));
+        }
+
+        var r = SymbolDiscovery.Run(new DiscoveryOptions(new[] { t.Path }, Array.Empty<string>(), new HashSet<SymbolKind> { SymbolKind.AppleDsym }, MaxEntriesPerRoot: 10));
+
+        Assert.True(r.Truncated);
+        Assert.Empty(r.Included); // never a partially measured bundle
+
+        var roomy = SymbolDiscovery.Run(new DiscoveryOptions(new[] { t.Path }, Array.Empty<string>(), new HashSet<SymbolKind> { SymbolKind.AppleDsym }, MaxEntriesPerRoot: 21));
+        Assert.False(roomy.Truncated);
+        Assert.Equal(20, Assert.Single(roomy.Included).DebugId!.Split(',').Length);
+    }
+
+    [Fact]
     public void Explicit_files_must_exist_and_be_a_known_kind()
     {
         using var t = new TempDir();
