@@ -1,6 +1,6 @@
 # What the iOS binding exposes, and why
 
-Pinned SDK: Bugsee iOS 7.1.0 (`native.json`). The rule is "bind only what the new SDK requires".
+Pinned SDK: Bugsee iOS 7.2.0 (`native.json`). The rule is "bind only what the new SDK requires".
 `tests/Bugsee.iOS.Bindings.Tests/BindingSurfaceTests.cs` parses this file: the **Bound types** and
 **Block types** tables must list exactly the interfaces and delegates in `ApiDefinition*.cs`, and
 nothing under **Deliberately not bound** may appear there. Every type is `[Internal]`; the customer
@@ -111,6 +111,7 @@ thread and an asynchronous hop otherwise; appearance is the one synchronous exce
 | `addSecureWebView:` | main (async off main) | K4 secure views (group 2) | Adds privacy interception to a WKWebView |
 | `setAppearanceValue:forName:` | main, bounded sync | H1 appearance (group 2) | Sets a `report*` or `feedback*` theme property by name; sync so set then get agree |
 | `appearanceValueForName:` | main, bounded sync | H1 appearance (group 2) | Reads one theme property |
+| `reportHandlerCompletionAwaited` | `+[Bugsee reportHandlerCompletionAwaited]` (BugseeSPI.h, 7.2.0) | report hooks | YES while the calling thread is inside a report-handler call whose completion the SDK waits for (live). Live handlers no longer run on main (7.2.0), so this, not the thread, tells live from recovered |
 | `mainSyncTimeoutSeconds` | none | H1 appearance (group 2) | Bound of the synchronous hop, default 2 s, clamped to 0.05 ... 10 |
 | `setMainSyncTimeoutSeconds:` | none | H1 appearance (group 2) | Setter of the bound (tests and tuning) |
 

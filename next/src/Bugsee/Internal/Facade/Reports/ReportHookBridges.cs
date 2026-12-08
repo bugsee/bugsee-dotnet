@@ -52,17 +52,15 @@ namespace BugseePlugin.Internal.Facade.Reports
     internal sealed class IosReportHookBridge : IIosReportHook
     {
         private readonly INativeReportHookSink _sink;
-        private readonly Func<bool> _isMainThread;
 
-        public IosReportHookBridge(INativeReportHookSink sink, Func<bool> isMainThread)
+        public IosReportHookBridge(INativeReportHookSink sink)
         {
             _sink = sink;
-            _isMainThread = isMainThread;
         }
 
         public void OnBefore(IosReportProxy report, Action complete)
         {
-            if (TryContext(out var context))
+            if (TryContext(report, out var context))
             {
                 _sink.OnBefore(new IosReportProxyAdapter(report), context, complete);
             }
@@ -74,7 +72,7 @@ namespace BugseePlugin.Internal.Facade.Reports
 
         public void OnAfter(IosReportProxy report, Action complete)
         {
-            if (TryContext(out var context))
+            if (TryContext(report, out var context))
             {
                 _sink.OnAfter(new IosReportProxyAdapter(report), context, complete);
             }
@@ -84,12 +82,13 @@ namespace BugseePlugin.Internal.Facade.Reports
             }
         }
 
-        // The SDK runs live handlers on the main thread and recovered ones off it (ReportHandlerPolicy); a dying process never arrives.
-        private bool TryContext(out ReportHookContext context)
+        // iOS 7.2.0 runs NO handler on the main thread: the SDK says per call whether it waits for the completion (live) or not
+        // (recovered). A dying process never arrives (ReportHandlerPolicy).
+        private static bool TryContext(IosReportProxy report, out ReportHookContext context)
         {
             try
             {
-                context = new ReportHookContext(false, _isMainThread() ? ReportPath.Live : ReportPath.Recovered);
+                context = new ReportHookContext(false, report.CompletionAwaited ? ReportPath.Live : ReportPath.Recovered);
                 return true;
             }
             catch (Exception)

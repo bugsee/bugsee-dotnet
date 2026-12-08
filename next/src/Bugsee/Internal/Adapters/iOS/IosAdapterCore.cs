@@ -47,7 +47,7 @@ namespace BugseePlugin.Internal.Adapters.Ios
             Identity = new IdentityHolder(WrapperIdentity.Bootstrap(bridge.WrapperVersion));
             _metrics = new IosDisplayMetrics(screen, main);
             SecureRegions = new SecureRegionRegistry(NativeUnit.Points, _metrics);
-            ReportHandlers = new IosReportHandlerRouter(main, scheduler);
+            ReportHandlers = new IosReportHandlerRouter(scheduler);
             NativeChannel = new IosWrapperChannel(bridge);
             Launcher = new IosLaunchCoordinator(bridge, TryAttachChannel);
             Callbacks = new IosWrapperCallbacks(Lifecycle, new IosDataRequestRouter(), new IosSecureRectanglesBridge(SecureRegions), ReportHandlers);

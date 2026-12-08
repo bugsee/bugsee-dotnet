@@ -34,6 +34,8 @@ namespace BugseePlugin.Internal.Adapters.Ios
             _limiter = new AttachmentLimiter(Math.Max(0, native.AttachmentCount));
         }
 
+        /// <summary>True for a live report (the SDK waits for the completion), false for a recovered one (see <see cref="IIosReportNative.CompletionAwaited"/>).</summary>
+        public bool CompletionAwaited => _native.CompletionAwaited;
         public string ReportId => _native.ReportId;
         public string ReportType => _native.ReportType;
 
@@ -95,7 +97,6 @@ namespace BugseePlugin.Internal.Adapters.Ios
         /// <summary>Fraction of the policy budget after which the router completes on its own.</summary>
         public const double DeadlineFraction = 0.9;
 
-        private readonly IIosMainThread _main;
         private readonly IDeadlineScheduler _scheduler;
         private readonly ReportDeliveryGuard _guard;
         private IIosReportHook? _hook;
@@ -103,9 +104,8 @@ namespace BugseePlugin.Internal.Adapters.Ios
         private long _faulted;
         private long _duplicates;
 
-        public IosReportHandlerRouter(IIosMainThread main, IDeadlineScheduler? scheduler = null, ReportDeliveryGuard? guard = null)
+        public IosReportHandlerRouter(IDeadlineScheduler? scheduler = null, ReportDeliveryGuard? guard = null)
         {
-            _main = main ?? throw new ArgumentNullException(nameof(main));
             _scheduler = scheduler ?? new TimerDeadlineScheduler();
             _guard = guard ?? new ReportDeliveryGuard();
         }
@@ -122,6 +122,12 @@ namespace BugseePlugin.Internal.Adapters.Ios
             return TimeSpan.FromTicks((long)(row.PerHandlerBudget.Ticks * DeadlineFraction));
         }
 
+        private static bool SafeAwaited(IIosReportNative report)
+        {
+            try { return report.CompletionAwaited; }
+            catch (Exception) { return false; }
+        }
+
         public void HandleBefore(IIosReportNative report, Action completion) => Handle(false, report, completion);
 
         public void HandleAfter(IIosReportNative report, Action completion) => Handle(true, report, completion);
@@ -130,7 +136,8 @@ namespace BugseePlugin.Internal.Adapters.Ios
         {
             if (completion == null) throw new ArgumentNullException(nameof(completion));
 
-            var path = _main.IsMain ? ReportPath.Live : ReportPath.Recovered;
+            // iOS 7.2.0: never main; the SDK's own signal decides. A report we cannot ask (null) completes natively below.
+            var path = report != null && SafeAwaited(report) ? ReportPath.Live : ReportPath.Recovered;
             // isTerminating is never forwarded by the glue (see summary): false here is a fact, not a guess.
             var roundTrip = ReportHandlerPolicy.ShouldRoundTripToManaged(NativePlatform.Ios, path, isTerminating: false);
             var hook = Volatile.Read(ref _hook);

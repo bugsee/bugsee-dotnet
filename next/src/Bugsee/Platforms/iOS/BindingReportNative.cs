@@ -10,12 +10,16 @@ namespace BugseePlugin.Platforms.Ios
     internal sealed class BindingReportNative : IIosReportNative
     {
         private readonly BGSReportContract _report;
+        private readonly bool _completionAwaited;
 
         public BindingReportNative(BGSReportContract report)
         {
             _report = report ?? throw new ArgumentNullException(nameof(report));
+            // Read here, on the SDK's callback thread, synchronously: the answer describes the calling thread only.
+            _completionAwaited = BGSNetBridge.ReportHandlerCompletionAwaited;
         }
 
+        public bool CompletionAwaited => _completionAwaited;
         public string ReportId => _report.ReportId;
         public string ReportType => _report.Type;
 

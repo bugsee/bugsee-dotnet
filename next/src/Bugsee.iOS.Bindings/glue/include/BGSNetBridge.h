@@ -1,4 +1,4 @@
-// Hand-written glue between the Bugsee iOS SDK (7.1.0) and the .NET binding.
+// Hand-written glue between the Bugsee iOS SDK (7.2.0) and the .NET binding.
 //
 // What lives here, and why it is native rather than managed:
 //   - the BGSBugseeWrapper the SDK talks to (registered BEFORE launch, from this library's own
@@ -117,6 +117,12 @@ NS_ASSUME_NONNULL_BEGIN
 // `value` is a UIColor or an NSString per the property; nil resets to the SDK default. A read-only or unknown name returns NO / nil.
 + (BOOL)setAppearanceValue:(nullable id)value forName:(NSString *)name;
 + (nullable id)appearanceValueForName:(NSString *)name;
+
+/// iOS 7.2.0 (bugsee-cocoa#135): live report handlers run on a serial background queue of the SDK, never on main, so main-ness no
+/// longer tells a live report from a recovered one. This is `+[Bugsee reportHandlerCompletionAwaited]`: YES while the CALLING
+/// thread is inside a handler call whose completion the SDK waits for (live), NO on the recovery path and on any other thread.
+/// Read it synchronously inside the report hook, before returning. The binding is exactly 7.2.0, so the selector always exists.
++ (BOOL)reportHandlerCompletionAwaited;
 
 /// The bound of the synchronous hop above, in seconds (default 2, clamped to 0.05 ... 10).
 @property(class, nonatomic) NSTimeInterval mainSyncTimeoutSeconds;

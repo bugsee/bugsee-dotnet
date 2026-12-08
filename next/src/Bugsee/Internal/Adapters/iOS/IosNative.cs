@@ -174,6 +174,13 @@ namespace BugseePlugin.Internal.Adapters.Ios
 
         void ClearLabels();
 
+        /// <summary>
+        /// What <c>+[Bugsee reportHandlerCompletionAwaited]</c> answered when this callback arrived: true for a live report (the SDK
+        /// waits for the completion), false for a recovered one. iOS 7.2.0 calls live handlers on a background queue, never on main,
+        /// so the thread no longer tells them apart. Captured when the callback arrives, on the callback thread.
+        /// </summary>
+        bool CompletionAwaited { get; }
+
         /// <summary>How many attachments the report holds now (<c>attachments.count</c>), so the 5-per-report limit counts them.</summary>
         int AttachmentCount { get; }
 

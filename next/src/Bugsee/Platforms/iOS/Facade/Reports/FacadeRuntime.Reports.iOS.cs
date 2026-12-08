@@ -52,7 +52,7 @@ namespace BugseePlugin.Platforms.Ios
         public IExtendedReportWriter Writer(object handle) => new IosReportWriter((BugseeExtendedReport)handle);
 
         public void SetHookSink(INativeReportHookSink? sink) =>
-            IosPlatformHost.EnsureStarted().ReportHandlers.SetHook(sink == null ? null : new IosReportHookBridge(sink, () => NSThread.IsMain));
+            IosPlatformHost.EnsureStarted().ReportHandlers.SetHook(sink == null ? null : new IosReportHookBridge(sink));
 
         internal static Bindings.iOS.BugseeSeverityLevel Severity(int? value) =>
             (Bindings.iOS.BugseeSeverityLevel)(ulong)(value ?? MediumSeverity);
