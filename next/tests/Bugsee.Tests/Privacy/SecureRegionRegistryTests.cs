@@ -68,13 +68,52 @@ public class SecureRegionRegistryTests
         metrics.Enqueue(new DisplayGeometry(1000, 2000, 1), hold, entered); // the slow, soon stale (portrait) read
         metrics.Enqueue(new DisplayGeometry(2000, 1000, 1));                // the newer (landscape) read
         var slow = System.Threading.Tasks.Task.Run(() => registry.GetSnapshot(0));
-        Assert.True(entered.Wait(System.TimeSpan.FromSeconds(10)));
-        var fresh = registry.GetSnapshot(0);
+        SecureSnapshot fresh;
+        try
+        {
+            Assert.True(entered.Wait(System.TimeSpan.FromSeconds(10)));
+            // bounded: a metrics read under the registry lock would block this read behind the held one
+            var second = System.Threading.Tasks.Task.Run(() => registry.GetSnapshot(0));
+            Assert.Same(second, await System.Threading.Tasks.Task.WhenAny(second, System.Threading.Tasks.Task.Delay(System.TimeSpan.FromSeconds(10))));
+            fresh = await second;
+        }
+        finally
+        {
+            hold.Set();
+        }
         Assert.Equal(new IntRect(0, 0, 2000, 1000), fresh.Rectangles.Single());
-        hold.Set();
         var stale = await slow;
         Assert.Equal(new IntRect(0, 0, 2000, 1000), stale.Rectangles.Single()); // not the portrait rectangle
         Assert.Equal(fresh.Version, stale.Version);
+    }
+
+    [Fact]
+    public async System.Threading.Tasks.Task AGeometrySampleTakenBeforeAnOriginChangeIsNotServedWithTheNewOrigin()
+    {
+        // The read samples density 1; meanwhile the density becomes 2 and the platform sets the origin it measured at
+        // density 2. Serving density 1 with the new origin leaves [120,140) uncovered.
+        var metrics = new SteppedMetrics();
+        var registry = new SecureRegionRegistry(NativeUnit.PhysicalPixels, metrics);
+        var main = registry.ClaimLane("main");
+        registry.SetOrigin(main, 0, 0);
+        registry.Update(main, "a", 0, L(R(10, 10, 20, 20)));
+        var hold = new System.Threading.ManualResetEventSlim();
+        var entered = new System.Threading.ManualResetEventSlim();
+        metrics.Enqueue(new DisplayGeometry(1000, 2000, 1), hold, entered); // sampled before the change
+        metrics.Enqueue(new DisplayGeometry(1000, 2000, 2));                // what a fresh read sees
+        var read = System.Threading.Tasks.Task.Run(() => registry.GetSnapshot(0));
+        try
+        {
+            Assert.True(entered.Wait(System.TimeSpan.FromSeconds(10)));
+            registry.SetOrigin(main, 100, 0);
+        }
+        finally
+        {
+            hold.Set();
+        }
+        var served = (await read).Rectangles.Single();
+        Assert.Equal(120, served.Left);
+        Assert.Equal(140, served.Right);
     }
 
     // ---- 6.2 version contract ----
@@ -168,25 +207,27 @@ public class SecureRegionRegistryTests
     public void FirstPublishForADisplayCrossesEvenWhenEmpty()
     {
         var (registry, _, _) = New();
-        Assert.True(registry.TryTakePublication(0, out var first));
-        Assert.Equal(0, first.Count);
-        Assert.False(registry.TryTakePublication(0, out _));
+        SecureSnapshot? first = null;
+        Assert.True(registry.TryPublish(0, x => first = x));
+        Assert.Equal(0, first!.Count);
+        Assert.False(registry.TryPublish(0, _ => { }));
     }
 
     [Fact]
     public void CrossesOnlyWhenTheDisplayUnionActuallyChanges()
     {
         var (registry, _, main) = New();
-        Assert.True(registry.TryTakePublication(0, out _));
+        Assert.True(registry.TryPublish(0, _ => { }));
         registry.Update(main, "a", 0, L(R(0, 0, 10, 10)));
-        Assert.True(registry.TryTakePublication(0, out var s));
-        Assert.Equal(1, s.Count);
+        SecureSnapshot? s = null;
+        Assert.True(registry.TryPublish(0, x => s = x));
+        Assert.Equal(1, s!.Count);
         registry.Update(main, "a", 0, L(R(0, 0, 10, 10))); // no-op
-        Assert.False(registry.TryTakePublication(0, out _));
+        Assert.False(registry.TryPublish(0, _ => { }));
         registry.Update(main, "b", 0, L(R(0, 0, 10, 10))); // same union
-        Assert.False(registry.TryTakePublication(0, out _));
+        Assert.False(registry.TryPublish(0, _ => { }));
         registry.Update(main, "b", 0, L(R(20, 20, 30, 30))); // real change
-        Assert.True(registry.TryTakePublication(0, out _));
+        Assert.True(registry.TryPublish(0, _ => { }));
     }
 
     [Fact]
@@ -194,10 +235,11 @@ public class SecureRegionRegistryTests
     {
         var (registry, _, main) = New();
         registry.Update(main, "a", 0, L(R(0, 0, 10, 10)));
-        Assert.True(registry.TryTakePublication(0, out _));
+        Assert.True(registry.TryPublish(0, _ => { }));
         registry.Update(main, "a", 0, L());
-        Assert.True(registry.TryTakePublication(0, out var clear));
-        Assert.Equal(0, clear.Count);
+        SecureSnapshot? clear = null;
+        Assert.True(registry.TryPublish(0, x => clear = x));
+        Assert.Equal(0, clear!.Count);
     }
 
     [Fact]
@@ -205,8 +247,53 @@ public class SecureRegionRegistryTests
     {
         var (registry, metrics, _) = New();
         metrics.Set(1, new DisplayGeometry(500, 500, 1.0));
-        Assert.True(registry.TryTakePublication(0, out _));
-        Assert.True(registry.TryTakePublication(1, out _));
+        Assert.True(registry.TryPublish(0, _ => { }));
+        Assert.True(registry.TryPublish(1, _ => { }));
+    }
+
+    [Fact]
+    public void AFailedCrossingIsNotRecordedAsPublished()
+    {
+        // The native call throws once (SDK mid-launch); the screen then stays unchanged, so the version never moves.
+        var (registry, _, main) = New();
+        registry.Update(main, "password", 0, L(R(0, 0, 10, 10)));
+        Assert.Throws<System.InvalidOperationException>(() =>
+            registry.TryPublish(0, _ => throw new System.InvalidOperationException()));
+        SecureSnapshot? crossed = null;
+        Assert.True(registry.TryPublish(0, s => crossed = s));
+        Assert.Equal(new[] { new IntRect(0, 0, 10, 10) }, crossed!.Rectangles.ToArray());
+        Assert.False(registry.TryPublish(0, _ => { }));
+    }
+
+    [Fact]
+    public async System.Threading.Tasks.Task CrossingsAreSerialisedSoAnOlderSetCannotLandLast()
+    {
+        var (registry, _, main) = New();
+        var landed = new System.Collections.Concurrent.ConcurrentQueue<int>();
+        var hold = new System.Threading.ManualResetEventSlim();
+        var entered = new System.Threading.ManualResetEventSlim();
+        var first = System.Threading.Tasks.Task.Run(() => registry.TryPublish(0, s =>
+        {
+            entered.Set();
+            hold.Wait(System.TimeSpan.FromSeconds(10)); // the slow crossing of the older set
+            landed.Enqueue(s.Version);
+        }));
+        System.Threading.Tasks.Task<bool>? second = null;
+        try
+        {
+            Assert.True(entered.Wait(System.TimeSpan.FromSeconds(10)));
+            registry.Update(main, "a", 0, L(R(0, 0, 10, 10)));
+            second = System.Threading.Tasks.Task.Run(() => registry.TryPublish(0, s => landed.Enqueue(s.Version)));
+            // unserialised, the newer set lands now, before the older one
+            await System.Threading.Tasks.Task.WhenAny(second, System.Threading.Tasks.Task.Delay(300));
+        }
+        finally
+        {
+            hold.Set();
+        }
+        Assert.True(await first);
+        Assert.True(await second!);
+        Assert.Equal(registry.GetSnapshot(0).Version, landed.Last());
     }
 
     // ---- 6.5.1 / 6.5.3 owners ----
@@ -440,16 +527,45 @@ public class SecureRegionRegistryTests
         Assert.Equal(1, registry.GetSnapshot(0).Count);
     }
 
+    [Fact]
+    public void ATokenIssuedByAnotherRegistryIsRejected()
+    {
+        var (first, _, foreign) = New();      // "main", generation 1 in the first registry
+        var (registry, _, main) = New();      // "main", generation 1 here too
+        registry.Update(main, "a", 0, L(R(0, 0, 10, 10)));
+        Assert.False(registry.IsCurrent(foreign));
+        Assert.False(registry.ReleaseLane(foreign));
+        Assert.False(registry.Update(foreign, "x", 0, L(R(50, 50, 60, 60))));
+        Assert.Equal(new[] { new IntRect(0, 0, 10, 10) }, registry.GetSnapshot(0).Rectangles.ToArray());
+        Assert.True(first.IsCurrent(foreign));
+    }
+
     // ---- fail closed on metrics failure ----
 
     [Fact]
-    public void MetricsFailureKeepsThePreviousSnapshotWhenNothingChanged()
+    public void MetricsFailureAfterAGoodSnapshotCoversEverythingEvenWithNoWrite()
     {
+        // No registry write is not evidence that the display did not change (rotation, resize, density): the old
+        // rectangles may be misplaced, so they are not reused.
         var (registry, metrics, main) = New();
         registry.Update(main, "a", 0, L(R(0, 0, 10, 10)));
         var good = registry.GetSnapshot(0);
         metrics.Throw = true;
-        Assert.Same(good, registry.GetSnapshot(0));
+        var failed = registry.GetSnapshot(0);
+        Assert.Equal(new[] { new IntRect(0, 0, int.MaxValue, int.MaxValue) }, failed.Rectangles.ToArray());
+        Assert.NotEqual(good.Version, failed.Version);
+        metrics.Throw = false;
+        Assert.Equal(new[] { new IntRect(0, 0, 10, 10) }, registry.GetSnapshot(0).Rectangles.ToArray());
+    }
+
+    [Fact]
+    public void UnusableGeometryMidRotationDoesNotReuseThePortraitRectangles()
+    {
+        var (registry, metrics, main) = New(NativeUnit.PhysicalPixels, 2.0);
+        registry.Update(main, "a", 0, L(R(10, 10, 20, 20)));
+        registry.GetSnapshot(0);
+        metrics.Set(0, new DisplayGeometry(0, 1000, 2.0)); // transient 0-width read while the window rotates
+        Assert.Equal(new[] { new IntRect(0, 0, int.MaxValue, int.MaxValue) }, registry.GetSnapshot(0).Rectangles.ToArray());
     }
 
     [Fact]
@@ -475,8 +591,10 @@ public class SecureRegionRegistryTests
             return t.Wait(System.TimeSpan.FromSeconds(5));
         });
         registry = new SecureRegionRegistry(NativeUnit.PhysicalPixels, metrics);
-        registry.GetSnapshot(0);
+        var served = registry.GetSnapshot(0);
         Assert.True(metrics.OtherThreadFinished);
+        // every read raced a write, so no sample was coherent: fail closed
+        Assert.Equal(new[] { new IntRect(0, 0, int.MaxValue, int.MaxValue) }, served.Rectangles.ToArray());
     }
 
     private sealed class ReentrantMetrics : IDisplayMetrics

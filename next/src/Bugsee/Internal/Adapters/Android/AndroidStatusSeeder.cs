@@ -16,6 +16,7 @@ internal sealed class AndroidStatusSeeder
     private readonly object _gate = new object();
     private bool _transitionSeen;
     private SdkStatus _lastTransition;
+    private int _generation;
 
     public AndroidStatusSeeder(ChannelHolder holder)
     {
@@ -24,6 +25,9 @@ internal sealed class AndroidStatusSeeder
 
     /// <summary>Test seam: runs after the "no transition yet" check and before the seed is written, where a real event can race in.</summary>
     internal Action? BetweenCheckAndWrite { get; set; }
+
+    /// <summary>Test seam: runs after the newer transition was read and before it is re-applied, where another event can race in.</summary>
+    internal Action? BeforeReapply { get; set; }
 
     // The constant names of com.bugsee.library.contracts.lifecycle.BugseeStatus (SDK 7.7.0). Pinned against the AAR by
     // AndroidStatusNamesPinTests in the bindings tests; deliberately NOT the lifecycle event names, which merely look alike.
@@ -55,6 +59,7 @@ internal sealed class AndroidStatusSeeder
             {
                 _transitionSeen = true;
                 _lastTransition = lifecycleEvent.StatusChange.Value;
+                _generation++;
             }
         }
         _holder.OnLifecycle(lifecycleEvent);
@@ -76,13 +81,25 @@ internal sealed class AndroidStatusSeeder
         BetweenCheckAndWrite?.Invoke();
         // No lock while the holder runs: applying a status flushes buffered items into the native channel.
         _holder.SetStatus(status.Value);
-        SdkStatus? newer = null;
-        lock (_gate)
+        // A real event may have slipped in between the check and the write: the event wins over the seed. Re-apply
+        // the latest transition until no event arrived during the apply (no lock is held across SetStatus).
+        while (true)
         {
-            if (_transitionSeen) newer = _lastTransition;
+            int generation;
+            SdkStatus latest;
+            lock (_gate)
+            {
+                if (!_transitionSeen) break;
+                generation = _generation;
+                latest = _lastTransition;
+            }
+            BeforeReapply?.Invoke();
+            _holder.SetStatus(latest);
+            lock (_gate)
+            {
+                if (_generation == generation) break;
+            }
         }
-        // A real event slipped in between the check and the write: the event wins over the seed.
-        if (newer.HasValue) _holder.SetStatus(newer.Value);
         return true;
     }
 }

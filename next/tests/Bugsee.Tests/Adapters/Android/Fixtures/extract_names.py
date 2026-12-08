@@ -13,7 +13,7 @@ def strip(src):
     return re.sub(r"//[^\n]*", "", src)
 out = []
 out.append("# Names and constants the Android adapter relies on, extracted by script from the pinned Android SDK (git tag v7.7.0).")
-out.append("# Script: extract_names.py (this folder). Never hand-edit; re-run it when the pin moves.")
+out.append("# Script: extract_names.py (this folder; python3 extract_names.py <out> [<sdk clone>] or env BUGSEE_ANDROID_SDK_CLONE). Never hand-edit; re-run it when the pin moves.")
 def enum_members(src, name):
     m = re.search(r"enum\s+"+name+r"\b[^{]*\{", src)
     i = m.end(); depth = 0; cur = ""; parts = []

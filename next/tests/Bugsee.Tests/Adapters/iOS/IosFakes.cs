@@ -1,3 +1,4 @@
+using System.IO;
 using System;
 using System.Collections.Generic;
 using BugseePlugin.Internal.Adapters.Ios;
@@ -160,7 +161,14 @@ internal sealed class FakeIosReport : IIosReportNative
 
     public void ReplaceLabels(IReadOnlyList<string> labels) => LabelSets.Add(labels);
     public void ClearLabels() { }
-    public bool AddAttachmentFromFile(string path, string name, string? mimeType, bool move) { if (Refuse) return false; Attachments.Add(name); return true; }
+    public readonly List<(string Path, bool Move, long Length)> FileAdds = new();
+    public bool AddAttachmentFromFile(string path, string name, string? mimeType, bool move)
+    {
+        FileAdds.Add((path, move, File.Exists(path) ? new FileInfo(path).Length : -1));
+        if (Refuse) return false;
+        Attachments.Add(name);
+        return true;
+    }
     public bool AddAttachmentFromBytes(byte[] data, string name, string? mimeType) { if (Refuse) return false; Attachments.Add(name); return true; }
     public void ClearAttachments() => Attachments.Clear();
 }

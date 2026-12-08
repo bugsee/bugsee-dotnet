@@ -17,7 +17,9 @@
 // A "tracked exception variable" is any identifier declared with a type whose name ends in Exception (catch
 // variables, parameters, locals, out/pattern variables; qualified (System.Exception ex) and unqualified (Exception ex)
 // spellings alike), plus simple aliases (x = v;). SafeError.Describe(...) and
-// SafeError.ClassName(...) calls are the audited sink and are removed before rules R4-R6 run.
+// SafeError.ClassName(...) calls are the audited sink and are removed before rules R4-R6 run, except the operation
+// (first) argument of Describe, which Describe copies into its result and which is therefore still checked.
+// Character literals and comments inside interpolation holes are skipped, so their braces do not end the hole.
 // It FAILS (rule UNREADABLE) on constructs it cannot read: raw string literals ("""), and, in the tree test, on any
 // native-language source (.java .kt .m .mm .h .swift .c .cpp) under src/Bugsee.
 //
@@ -116,7 +118,7 @@ internal static class RawMessageScanner
         }
 
         // R4-R6 over code with the audited sink removed.
-        var sinkless = SafeSink.Replace(NameOf.Replace(code, m => Blank(m.Value)), m => Blank(m.Value));
+        var sinkless = SafeSink.Replace(NameOf.Replace(code, m => Blank(m.Value)), BlankSink);
         foreach (var v in names)
         {
             var e = Regex.Escape(v);
@@ -198,6 +200,27 @@ internal static class RawMessageScanner
             if (text[i] == '\n') line++;
         }
         return line;
+    }
+
+    // Blanks an audited sink call, except the operation (first) argument of Describe: Describe copies it into its
+    // result, so whatever it concatenates must still be checked by R4-R6.
+    private static string BlankSink(Match m)
+    {
+        var s = m.Value;
+        if (!Regex.IsMatch(s, @"^SafeError\s*\.\s*Describe\b"))
+        {
+            return Blank(s);
+        }
+        var open = s.IndexOf('(');
+        var end = s.Length - 1; // the closing parenthesis
+        var depth = 0;
+        for (var i = open + 1; i < s.Length - 1; i++)
+        {
+            if (s[i] == '(') depth++;
+            else if (s[i] == ')') depth--;
+            else if (s[i] == ',' && depth == 0) { end = i; break; }
+        }
+        return Blank(s.Substring(0, open + 1)) + s.Substring(open + 1, end - open - 1) + Blank(s.Substring(end));
     }
 
     private static string Blank(string s) => new string(s.Select(c => c == '\n' ? '\n' : ' ').ToArray());
@@ -302,6 +325,24 @@ internal static class RawMessageScanner
                                 text.Append(' ');
                                 o.Append(' ');
                                 i++;
+                                continue;
+                            }
+                            if (h == '\'' || (h == '/' && i + 1 < src.Length && (src[i + 1] == '*' || src[i + 1] == '/')))
+                            {
+                                // a character literal or a comment inside a hole: its braces do not count
+                                var end = h == '\'' ? '\'' : src[i + 1] == '*' ? '*' : '\n';
+                                text.Append(' ');
+                                o.Append(' ');
+                                i += h == '\'' ? 1 : 2;
+                                if (h != '\'') { text.Append(' '); o.Append(' '); }
+                                while (i < src.Length)
+                                {
+                                    if (end == '\'' && src[i] == '\\') { text.Append(' '); o.Append(' '); i++; }
+                                    else if (src[i] == end && (end != '*' || (i + 1 < src.Length && src[i + 1] == '/'))) break;
+                                    if (i < src.Length) { text.Append(src[i] == '\n' ? '\n' : ' '); o.Append(src[i] == '\n' ? '\n' : ' '); if (src[i] == '\n') line++; i++; }
+                                }
+                                if (end == '\'') { text.Append(' '); o.Append(' '); i++; }
+                                else if (end == '*') { text.Append("  "); o.Append("  "); i += 2; }
                                 continue;
                             }
                             if (h == '{') depth++;

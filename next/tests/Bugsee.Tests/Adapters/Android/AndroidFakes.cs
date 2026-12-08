@@ -79,6 +79,7 @@ internal sealed class FakeWrapperNative : IAndroidWrapperNative
     public bool ThrowOnStatus { get; set; }
     public bool ThrowOnGetChannel { get; set; }
     public bool ThrowOnPublish { get; set; }
+    public Action<int, int[]?>? OnPublish { get; set; }
     public bool ThrowOnReady { get; set; }
     public bool ThrowOnRefine { get; set; }
 
@@ -110,8 +111,9 @@ internal sealed class FakeWrapperNative : IAndroidWrapperNative
 
     public void PublishSecureRectangles(int display, int[]? buffer)
     {
+        OnPublish?.Invoke(display, buffer);
         if (ThrowOnPublish) throw new InvalidOperationException("native secret text");
-        Published.Add((display, buffer));
+        lock (Published) Published.Add((display, buffer));
         Order.Add("publish");
     }
 
@@ -234,6 +236,9 @@ internal static class NamesFixture
 {
     public static string Path { get; } =
         System.IO.Path.Combine(RepoPaths.NextRoot, "tests", "Bugsee.Tests", "Adapters", "Android", "Fixtures", "android-names.txt");
+
+    public static string ScriptPath { get; } =
+        System.IO.Path.Combine(System.IO.Path.GetDirectoryName(Path)!, "extract_names.py");
 
     public static IReadOnlyList<string> Of(string kind)
         => File.ReadAllLines(Path)

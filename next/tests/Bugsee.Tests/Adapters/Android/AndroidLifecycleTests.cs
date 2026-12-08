@@ -137,6 +137,24 @@ public class AndroidLifecycleTests
     }
 
     [Fact]
+    public void ANewerEventBetweenTheReadAndTheReapply_IsNotOverwritten()
+    {
+        var holder = new ChannelHolder();
+        var native = new FakeWrapperNative { StatusName = "Launching" };
+        var seeder = new AndroidStatusSeeder(holder);
+        seeder.BetweenCheckAndWrite = () => seeder.OnEvent(LifecycleDispatcher.Classify("Launched", null));
+        var fired = false;
+        seeder.BeforeReapply = () =>
+        {
+            if (fired) return;
+            fired = true;
+            seeder.OnEvent(LifecycleDispatcher.Classify("Stopped", null));
+        };
+        Assert.True(seeder.Seed(native));
+        Assert.Equal(SdkStatus.Stopped, holder.Status);
+    }
+
+    [Fact]
     public void AThrowingStatusGetterDoesNotBreakStartup()
     {
         var h = new Harness();

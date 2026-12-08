@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Threading;
 using BugseePlugin.Internal.Reports;
 using BugseePlugin.Internal.Safety;
@@ -28,8 +29,11 @@ namespace BugseePlugin.Internal.Adapters.Ios
         private readonly IIosReportNative _native;
         private readonly AttachmentLimiter _limiter;
 
-        public IosReportProxy(IIosReportNative native)
+        private readonly string _snapshotDirectory;
+
+        public IosReportProxy(IIosReportNative native, string? snapshotDirectory = null)
         {
+            _snapshotDirectory = snapshotDirectory ?? Path.GetTempPath();
             _native = native ?? throw new ArgumentNullException(nameof(native));
             _limiter = new AttachmentLimiter(Math.Max(0, native.AttachmentCount));
         }
@@ -59,10 +63,13 @@ namespace BugseePlugin.Internal.Adapters.Ios
 
         public bool AddAttachmentFile(string path, string name, string? mimeType = null, bool move = false)
         {
-            using var reservation = _limiter.TryReserveFile(path, out _);
+            // The limiter copies the file into a snapshot this wrapper owns; the SDK takes the snapshot over (move: true) and
+            // an uncommitted reservation deletes it. The caller's own file is only removed when they asked for a move.
+            using var reservation = _limiter.TryReserveFile(path, _snapshotDirectory, out _);
             if (reservation == null) return false;
-            if (!_native.AddAttachmentFromFile(path, name, mimeType, move)) return false;
+            if (!_native.AddAttachmentFromFile(reservation.Path ?? path, name, mimeType, move: true)) return false;
             reservation.Commit();
+            if (move) AttachmentLimiter.DeleteQuietly(path);
             return true;
         }
 
