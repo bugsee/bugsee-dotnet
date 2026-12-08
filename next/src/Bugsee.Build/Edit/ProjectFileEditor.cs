@@ -181,7 +181,9 @@ internal static class ProjectFileEditor
     {
         var a = XmlLineScanner.Scan(before).Lines;
         var b = XmlLineScanner.Scan(after).Lines;
-        bool Same(XmlLine x, XmlLine y) => x.Text == y.Text && x.Terminator == y.Terminator;
+        // The report is about content: a surviving line whose terminator changed only because a removed line between
+        // its CR and an LF let them join is not an edit of that line (the bytes written are unaffected by this).
+        bool Same(XmlLine x, XmlLine y) => x.Text == y.Text;
         var i = 0;
         while (i < a.Count && i < b.Count && Same(a[i], b[i])) i++;
         var ja = a.Count - 1;
