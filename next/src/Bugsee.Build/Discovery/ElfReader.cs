@@ -74,18 +74,16 @@ internal static class ElfReader
                 return new ElfInfo(true, false, false, false, null);
             }
 
-            string NameOf(uint at)
+            // Exact match of one known name at a name-table offset: only the name's bytes and its terminator (a NUL,
+            // or the end of the table) are looked at, so a table without NULs cannot make every lookup scan it.
+            bool NameIs(uint at, ReadOnlySpan<byte> want)
             {
                 if (at >= names.Length)
                 {
-                    return string.Empty;
+                    return false;
                 }
-                var end = Array.IndexOf(names, (byte)0, (int)at);
-                if (end < 0)
-                {
-                    end = names.Length;
-                }
-                return Encoding.ASCII.GetString(names, (int)at, end - (int)at);
+                var rest = names.AsSpan((int)at);
+                return rest.StartsWith(want) && (rest.Length == want.Length || rest[want.Length] == 0);
             }
 
             bool symtab = false, debug = false;
@@ -93,16 +91,15 @@ internal static class ElfReader
             for (var i = 0; i < shnum; i++)
             {
                 var sec = Section(i);
-                var name = NameOf(sec.Name);
-                if (name == ".symtab" && sec.Size > 0)
+                if (NameIs(sec.Name, ".symtab"u8) && sec.Size > 0)
                 {
                     symtab = true;
                 }
-                else if (name == ".debug_info" && sec.Size > 0)
+                else if (NameIs(sec.Name, ".debug_info"u8) && sec.Size > 0)
                 {
                     debug = true;
                 }
-                else if (name == ".note.gnu.build-id" && sec.Size >= 16 && sec.Size <= 1024)
+                else if (NameIs(sec.Name, ".note.gnu.build-id"u8) && sec.Size >= 16 && sec.Size <= 1024)
                 {
                     if (sec.Offset < 0 || sec.Offset > s.Length)
                     {
