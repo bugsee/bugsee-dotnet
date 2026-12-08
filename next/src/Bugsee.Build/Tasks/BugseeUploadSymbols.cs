@@ -20,7 +20,10 @@ namespace Bugsee.Build.Tasks;
 /// </summary>
 public sealed class BugseeUploadSymbols : Microsoft.Build.Utilities.Task, ICancelableTask
 {
-    public void Cancel() { }
+    private readonly System.Threading.CancellationTokenSource _cancel = new();
+
+    /// <summary>Called by MSBuild on Ctrl+C or a cancelled job: stops the waiting upload and kills the spawned CLI.</summary>
+    public void Cancel() => _cancel.Cancel();
 
     public ITaskItem[] Roots { get; set; } = Array.Empty<ITaskItem>();
     public ITaskItem[] Files { get; set; } = Array.Empty<ITaskItem>();
@@ -104,7 +107,7 @@ public sealed class BugseeUploadSymbols : Microsoft.Build.Utilities.Task, ICance
                 TimeSpan.FromSeconds(ToolDefaults.DefaultAttemptSeconds), TimeSpan.FromSeconds(Math.Max(1, TimeoutSeconds)),
                 AllowEmpty: true, StrictCredentials: false);
 
-            var report = UploadService.RunAsync(request, guarded, log, System.Threading.CancellationToken.None).GetAwaiter().GetResult();
+            var report = UploadService.RunAsync(request, guarded, log, _cancel.Token).GetAwaiter().GetResult();
             if (report.Exit == ToolExit.Ok || !FailOnError)
             {
                 return true;
@@ -145,7 +148,7 @@ public sealed class BugseeUploadSymbols : Microsoft.Build.Utilities.Task, ICance
             return true;
         }
 
-        var logFile = string.IsNullOrWhiteSpace(LogFile) ? System.IO.Path.Combine(System.IO.Path.GetTempPath(), "bugsee-symbols-upload.log") : System.IO.Path.GetFullPath(LogFile);
+        var logFile = string.IsNullOrWhiteSpace(LogFile) ? PrivateTempLog("bugsee-symbols-upload.log") : System.IO.Path.GetFullPath(LogFile);
         try { var logDir = System.IO.Path.GetDirectoryName(logFile); if (!string.IsNullOrEmpty(logDir)) System.IO.Directory.CreateDirectory(logDir); }
         catch (Exception e) when (e is System.IO.IOException || e is UnauthorizedAccessException || e is NotSupportedException) { } // the child falls back to a temp-dir log
         var args = new List<string> { "upload", "--allow-empty", "--log-file", logFile, "--max-bytes", MaxFileBytes.ToString(System.Globalization.CultureInfo.InvariantCulture),
@@ -171,6 +174,10 @@ public sealed class BugseeUploadSymbols : Microsoft.Build.Utilities.Task, ICance
         log.Info("Symbol upload started in the background; the build does not wait for it. Its log: " + logFile);
         return true;
     }
+
+    /// <summary>A file in a freshly created, unpredictably named directory (mode 0700 on Unix), never a fixed name in the shared temp folder.</summary>
+    private static string PrivateTempLog(string name) =>
+        System.IO.Path.Combine(System.IO.Directory.CreateTempSubdirectory("bugsee-symbols-").FullName, name);
 
     private static string KindName(SymbolKind k) => k switch
     {

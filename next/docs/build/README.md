@@ -126,7 +126,7 @@ task path (the tests do).
 | `BugseeSymbolUploadDryRun` | `false` | plan only, nothing sent, no token or endpoint needed |
 | `BugseeSymbolUploadWait` | `false` | `false`: the upload is a detached `bugsee-symbols upload` process, the build does not wait (16.12); `true`: wait, bounded by the timeout |
 | `BugseeSymbolsTool` | `bugsee-symbols` | the standalone tool a detached upload starts (name on PATH or absolute path); unverified packaging |
-| `BugseeSymbolUploadLog` | `$(IntermediateOutputPath)bugsee-symbols-upload.log` | where the detached upload writes its log (`--log-file`); the build log only says it started. The file is opened exclusively (so read it after the run ends); if another upload still holds it, a sibling `bugsee-symbols-upload.<pid>.log` is used |
+| `BugseeSymbolUploadLog` | `$(IntermediateOutputPath)bugsee-symbols-upload.log` | where the detached upload writes its log (`--log-file`); the build log only says it started. Where no path is configured, or the configured directory cannot be created, the log goes in a freshly created private directory `bugsee-symbols-<random>/` under the temp folder (never a fixed name in it); the build log prints the path. The file is opened exclusively (so read it after the run ends); if another upload still holds it, a sibling `bugsee-symbols-upload.<pid>.log` is used |
 | `BugseeSymbolUploadFailOnError` | `false` | see above; `true` also waits, since a failure can only fail the build if the build has the result |
 | `BugseeSymbolUploadTimeoutSeconds` | `300` | overall budget |
 | `BugseeTokenVariable` | `BUGSEE_APP_TOKEN` | **name** of the variable holding the token |

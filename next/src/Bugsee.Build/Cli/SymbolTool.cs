@@ -76,10 +76,24 @@ public static class SymbolTool
     {
         // The directory is created first (a configured logs/bugsee/upload.log must not lose the upload); when the
         // path still cannot be opened, the same name in the temp directory is tried rather than dropping the upload.
-        return OpenIn(path) ?? OpenIn(Path.Combine(Path.GetTempPath(), Path.GetFileName(path)));
+        return OpenIn(path, FileMode.Create) ?? OpenInPrivateTemp(Path.GetFileName(path));
     }
 
-    private static StreamWriter? OpenIn(string path)
+    /// <summary>The fallback never uses a predictable name in the shared temp folder (a planted symlink there would be followed and truncated): it is a fresh private directory, and the file is created new.</summary>
+    private static StreamWriter? OpenInPrivateTemp(string fileName)
+    {
+        try
+        {
+            var dir = Directory.CreateTempSubdirectory("bugsee-symbols-").FullName;
+            return OpenIn(Path.Combine(dir, fileName), FileMode.CreateNew);
+        }
+        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is NotSupportedException)
+        {
+            return null;
+        }
+    }
+
+    private static StreamWriter? OpenIn(string path, FileMode mode)
     {
         var dir = Path.GetDirectoryName(path) ?? "";
         var stem = Path.GetFileNameWithoutExtension(path);
@@ -98,7 +112,7 @@ public static class SymbolTool
             var candidate = attempt == 0 ? path : Path.Combine(dir, stem + "." + pid + (attempt == 1 ? "" : "." + attempt) + ext);
             try
             {
-                return new StreamWriter(new FileStream(candidate, FileMode.Create, FileAccess.Write, FileShare.None)) { AutoFlush = true };
+                return new StreamWriter(new FileStream(candidate, mode, FileAccess.Write, FileShare.None)) { AutoFlush = true };
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
             {
