@@ -58,6 +58,7 @@ public sealed class ShopFlow
     private IBugseeTransaction? _transaction;
     private IBugseeSpan? _step;
     private ShopStep? _stepKind;
+    private Action? _restoreFilter;
 
     public ShopFlow(IShopBugsee bugsee) => _bugsee = bugsee;
 
@@ -71,6 +72,7 @@ public sealed class ShopFlow
         Abandon();
         Cart.Clear();
         _transaction = _bugsee.StartTransaction(TransactionName, TransactionOperation);
+        _restoreFilter = _bugsee.SaveNetworkEventFilter();
         _bugsee.SetNetworkEventFilter(ShopFilters.RedactPassword);
     }
 
@@ -142,7 +144,8 @@ public sealed class ShopFlow
         _transaction = null;
         _step = null;
         _stepKind = null;
-        _bugsee.SetNetworkEventFilter(null);
+        _restoreFilter?.Invoke();
+        _restoreFilter = null;
     }
 }
 

@@ -24,8 +24,8 @@ internal sealed class AppShopBugsee : IShopBugsee
         ReportHandlers.Install();
         return ReportHandlers.Tagger.LogAsync(tag, () => Bugsee.LogException(error, domain));
     }
-    public void SetNetworkEventFilter(Func<BugseeNetworkEventInfo, BugseeNetworkEventInfo?>? filter) => Bugsee.SetNetworkEventFilter(filter);
-    public Action SaveNetworkEventFilter() => () => Bugsee.SetNetworkEventFilter(null);
+    public void SetNetworkEventFilter(Func<BugseeNetworkEventInfo, BugseeNetworkEventInfo?>? filter) => PlaygroundNetworkFilter.Set(filter);
+    public Action SaveNetworkEventFilter() => PlaygroundNetworkFilter.Save();
 }
 
 /// <summary>Entry to the shop from Home, and the state the four shop pages share.</summary>
@@ -129,4 +129,34 @@ public abstract class ShopPage : ContentPage
     }
 
     protected static Label Muted(string text) => Theme.Text(text, size: 13, muted: true);
+}
+
+/// <summary>
+/// The network filter is process-wide and cannot be read back, so every Playground change goes through here: the Capture tab sets and clears
+/// it, and the shop saves whatever is in force before it installs its own and puts that back when it finishes.
+/// </summary>
+public static class PlaygroundNetworkFilter
+{
+    private static Action _reapply = () => Bugsee.ClearNetworkEventFilter();
+
+    public static void Set(Func<BugseeNetworkEventInfo, BugseeNetworkEventInfo?>? filter)
+    {
+        Bugsee.SetNetworkEventFilter(filter);
+        _reapply = () => Bugsee.SetNetworkEventFilter(filter);
+    }
+
+    public static void Set(Action<IBugseeNetworkEvent, Action<IBugseeNetworkEvent?>> handler)
+    {
+        Bugsee.SetNetworkEventFilter(handler);
+        _reapply = () => Bugsee.SetNetworkEventFilter(handler);
+    }
+
+    public static void Clear()
+    {
+        Bugsee.ClearNetworkEventFilter();
+        _reapply = () => Bugsee.ClearNetworkEventFilter();
+    }
+
+    /// <summary>The action that re-installs the filter in force now.</summary>
+    public static Action Save() => _reapply;
 }

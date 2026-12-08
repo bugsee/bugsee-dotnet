@@ -198,10 +198,10 @@ public partial class CapturePage : ContentPage
 
     private void BuildNetworkFilters()
     {
-        NetFilterSection.Add(Button(CaptureActions.NetFilterSet).Does(() => Bugsee.SetNetworkEventFilter(PlaygroundFilters.RedactAuthorization)));
-        NetFilterSection.Add(Button(CaptureActions.NetFilterDrop).Does(() => Bugsee.SetNetworkEventFilter(PlaygroundFilters.DropSecretUrl)));
-        NetFilterSection.Add(Button(CaptureActions.NetFilterAsync).Does(() => Bugsee.SetNetworkEventFilter((e, done) => done(e))));
-        NetFilterSection.Add(Button(CaptureActions.NetFilterClear).Does(() => Bugsee.ClearNetworkEventFilter()));
+        NetFilterSection.Add(Button(CaptureActions.NetFilterSet).Does(() => PlaygroundNetworkFilter.Set(PlaygroundFilters.RedactAuthorization)));
+        NetFilterSection.Add(Button(CaptureActions.NetFilterDrop).Does(() => PlaygroundNetworkFilter.Set(PlaygroundFilters.DropSecretUrl)));
+        NetFilterSection.Add(Button(CaptureActions.NetFilterAsync).Does(() => PlaygroundNetworkFilter.Set((e, done) => done(e))));
+        NetFilterSection.Add(Button(CaptureActions.NetFilterClear).Does(() => PlaygroundNetworkFilter.Clear()));
         NetFilterSection.Add(Button(CaptureActions.AddEvent).Returns(() => Bugsee.AddNetworkEvent(new BugseeNetworkEventInfo("pg-1")
         {
             Url = "https://pg.example/x",
