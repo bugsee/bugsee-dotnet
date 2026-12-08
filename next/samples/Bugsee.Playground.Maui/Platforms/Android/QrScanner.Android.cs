@@ -1,5 +1,5 @@
 using Android.Gms.Common;
-using Android.Gms.Extensions;
+using Android.Gms.Tasks;
 using Android.Widget;
 using Bugsee.Playground.Core;
 using Xamarin.Google.MLKit.Vision.Barcode.Common;
@@ -21,12 +21,10 @@ public sealed partial class QrScanner
                 .SetBarcodeFormats(Barcode.FormatQrCode)
                 .Build();
             var scanner = GmsBarcodeScanning.GetClient(Platform.CurrentActivity ?? Android.App.Application.Context, options);
-            var barcode = (Barcode?)await scanner.StartScan().AsAsync<Java.Lang.Object>();
-            return QrScanAttempt.Read(barcode?.RawValue);
-        }
-        catch (Exception e) when (IsCancel(e))
-        {
-            return QrScanAttempt.Cancel;
+            // Not AsAsync: on a closed scanner it throws ArgumentNullException on a Java callback thread, which ends the app.
+            var listener = new ScanListener();
+            scanner.StartScan().AddOnSuccessListener(listener).AddOnFailureListener(listener).AddOnCanceledListener(listener);
+            return await listener.Result.Task;
         }
         catch (Exception)
         {
@@ -34,9 +32,18 @@ public sealed partial class QrScanner
         }
     }
 
-    // The scanner reports a closed UI as a canceled task or as a Java exception that says "cancel" (CODE_SCANNER_CANCELLED).
-    private static bool IsCancel(Exception e)
-        => e is OperationCanceledException || (e.Message?.Contains("cancel", StringComparison.OrdinalIgnoreCase) ?? false);
+    private sealed class ScanListener : Java.Lang.Object, IOnSuccessListener, IOnFailureListener, IOnCanceledListener
+    {
+        public TaskCompletionSource<QrScanAttempt> Result { get; } = new();
+
+        public void OnSuccess(Java.Lang.Object? result) => Result.TrySetResult(QrScanAttempt.Read((result as Barcode)?.RawValue));
+
+        public void OnCanceled() => Result.TrySetResult(QrScanAttempt.Cancel);
+
+        // A closed scanner UI is reported as a failure that says "cancel" by some Play services versions.
+        public void OnFailure(Java.Lang.Exception e)
+            => Result.TrySetResult(e.Message?.Contains("cancel", StringComparison.OrdinalIgnoreCase) == true ? QrScanAttempt.Cancel : QrScanAttempt.Fail(QrScanFailure.Failed));
+    }
 
     private static partial void ShowRejected(string message)
         => MainThread.BeginInvokeOnMainThread(() => Toast.MakeText(Android.App.Application.Context, message, ToastLength.Long)?.Show());
