@@ -27,7 +27,7 @@ namespace BugseePlugin.Internal.Facade.Exceptions
         private readonly INativeExceptions _native;
         private int _aborted;
 
-        public ExceptionHookRouter(ExceptionService service, INativeExceptions native)
+        public ExceptionHookRouter(ExceptionService service, INativeExceptions native, Func<bool>? abortAfterRecord = null)
         {
             _service = service;
             _native = native;

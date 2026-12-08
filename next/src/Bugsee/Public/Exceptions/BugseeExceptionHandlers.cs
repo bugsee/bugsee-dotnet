@@ -29,6 +29,9 @@ namespace BugseePlugin
         /// </summary>
         Platform = 4,
 
+        /// <summary>Not yet implemented.</summary>
+        DoNotAbort = 8,
+
         /// <summary>What <c>Bugsee.InstallExceptionHandlers</c> installs without arguments: <see cref="AppDomain"/> and <see cref="Platform"/>.</summary>
         Default = AppDomain | Platform,
 

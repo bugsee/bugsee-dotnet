@@ -177,4 +177,49 @@ public class ExceptionHookRouterTests
         router.OnUnobservedTask(null!);
         router.OnPlatformUnhandled(null!, true);
     }
+
+    [Fact]
+    public void WithTheAbortOptedOutTheExceptionIsStillRecordedButTheProcessIsNotAborted()
+    {
+        var native = new FakeNativeExceptions();
+        var router = new ExceptionHookRouter(new ExceptionService(native), native, () => false);
+        router.OnAppDomainUnhandled(Thrown(), true);
+        var call = Assert.Single(native.Calls);
+        Assert.True(call.Unhandled);
+        Assert.True(call.Terminating);
+        Assert.Equal(0, native.FakeTerminator.Aborts);
+    }
+
+    [Fact]
+    public void WithTheAbortOptedOutLaterSubscribersOfTheEventStillRun()
+    {
+        var native = new FakeNativeExceptions();
+        var router = new ExceptionHookRouter(new ExceptionService(native), native, () => false);
+        var order = new System.Collections.Generic.List<string>();
+        System.UnhandledExceptionEventHandler chain = (_, e) => router.OnAppDomainUnhandled(e.ExceptionObject, e.IsTerminating);
+        chain += (_, _) => order.Add("later");
+        chain(this, new UnhandledExceptionEventArgs(Thrown(), true));
+        Assert.Equal(new[] { "later" }, order);
+        Assert.Equal(0, native.FakeTerminator.Aborts);
+    }
+
+    [Fact]
+    public void TheOptOutIsReadWhenTheExceptionArrivesNotWhenTheRouterIsBuilt()
+    {
+        var native = new FakeNativeExceptions();
+        var abort = true;
+        var router = new ExceptionHookRouter(new ExceptionService(native), native, () => abort);
+        abort = false;
+        router.OnAppDomainUnhandled(Thrown(), true);
+        Assert.Equal(0, native.FakeTerminator.Aborts);
+    }
+
+    [Fact]
+    public void AnOptOutThatThrowsFallsBackToTheDefaultAbort()
+    {
+        var native = new FakeNativeExceptions();
+        var router = new ExceptionHookRouter(new ExceptionService(native), native, () => throw new InvalidOperationException("SECRET-VALUE-123"));
+        router.OnAppDomainUnhandled(Thrown(), true);
+        Assert.Equal(1, native.FakeTerminator.Aborts);
+    }
 }
