@@ -7,8 +7,8 @@ namespace BugseePlugin.Internal.Options;
 /// <summary>
 /// Typed constants for the <c>com.bugsee.option.*</c> keys the new SDK wrapper needs (workbook 9.1), plus the two
 /// non-prefixed iOS keys. NEVER hand-edit a string here without the tests: every constant, its platforms, its
-/// Android module and its value type are checked against tables extracted from the pinned SDKs (Android 7.6.1 source
-/// at tag v7.6.1; iOS 7.1.0 published options manifest) by OptionKeysTests, and a key the SDK drops fails the build
+/// Android module and its value type are checked against tables extracted from the pinned SDKs (Android 7.7.0 source
+/// at tag v7.7.0; iOS 7.2.0 published options manifest) by OptionKeysTests, and a key the SDK drops fails the build
 /// (workbook 9.6.3: a dropped key is silently ignored by the SDK, so nothing else would tell).
 ///
 /// JUSTIFICATION for what is exposed (nothing else is, 9.6.1 / "bind only what the new SDK requires"): the keys the
@@ -47,6 +47,8 @@ internal static class OptionKeys
     public static readonly OptionKey DetectHang = Shared("detect.hang", OptionValueType.Boolean);
     public static readonly OptionKey DetectExit = Shared("detect.exit", OptionValueType.Boolean);
     public static readonly OptionKey DetectExitBackgroundLowMemoryAsError = AndroidOnly("detect.exit.bg_low_memory_as_error", OptionValueType.Boolean);
+    /// <summary>Android 7.7.0: exits killed by the Android 17 Memory Limiter are reported as AppExit::MemoryLimit (native default true, only while exit detection runs). Reachable through SetCustomOption; there is no typed launch property (docs/sdk-upgrade/7.7.0-7.2.0.md).</summary>
+    public static readonly OptionKey DetectExitMemoryLimit = AndroidOnly("detect.exit.memory_limit", OptionValueType.Boolean);
     /// <summary>Android NDK module only: native crash detection.</summary>
     public static readonly OptionKey DetectCrashNdk = new(Prefix + "detect.crash-ndk", OptionValueType.Boolean, OptionPlatforms.Android, AndroidModule.Ndk, false);
 

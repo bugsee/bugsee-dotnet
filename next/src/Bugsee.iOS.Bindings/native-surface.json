@@ -73,16 +73,16 @@
   "headers": {
     "BGSSpan.h": "325c94f1e77d6bdd402fc185c234010fe0ea7286f96854e9d8667719db475522",
     "BGSTransaction.h": "1124f596876b823c5b7841ba42d5b92f1617f8591f1a31bf57e12fbd7b65bc3b",
-    "Bugsee.h": "0b6a72688d8e964697959ef963e2f8dad25391139f6db3d95d4e924eed0f0d68",
+    "Bugsee.h": "78ac9848f180acdc343a878adfd05fadd2d94cecbaedb07b513f03b7cf02ac07",
     "BugseeAttachment.h": "3b63f32eb8865628bf81c0be6d91f6325e7f6c70b9756a10c15ad4339e31f3ee",
     "BugseeConstants.h": "216f0f761c50985a6157a21b663d263ddf8a0c83bf00a5356b40a3ec29e73205",
     "BugseeExchange.h": "b3e348eaa470ade61cad84b349b21e05cd8e8a6d5b49760bcef2a02961529f79",
-    "BugseeExtendedReport.h": "801e4bf305f5f6773041b10a511a4c81e57b6b202a0afe5c6ac7c97c4c4712d8",
+    "BugseeExtendedReport.h": "eac964e477177b4cf47ae4a006783e9ee098485a4069a3854b463f24fa5df394",
     "BugseeLogEvent.h": "fa081182b329580027afd81f039583dc879f68ddc4f4d5d0cab1079b49d230ae",
     "BugseeLogger.h": "acc6ea9e11639aa8a0741949454c05d2ac44e0bb29bf3fa2915e5164ecec2616",
     "BugseeNetworkEvent.h": "4665398a8af2f635bd3d57cb76982530a9e382adba77a692c842b268bfe4ec21",
     "BugseeOptions.h": "0f27c373d21ddfae98b75bbac195f0a03d1519d7ca45ea2f28da0a64fab78472",
-    "BugseeSPI.h": "c0d1ca66a78d32e1157dea0d148a29c1ed87b393376aa6b688d09e9b93f26dcc",
+    "BugseeSPI.h": "0220b70acb5cb8aead5048000102844456d613ef835c69b7d5db9b3e2142489f",
     "BugseeTheme.h": "3df928761d29fed585b83d43bdd9e0bdc1059375f1732cb97bcb17314c6f4b63"
   },
   "lifecycleEventPrefix": "com.bugsee.lifecycle.",
@@ -335,11 +335,13 @@
         "setScreenshot:displayId:completion:",
         "setSeverity:",
         "setSummary:",
+        "setVideoIncluded:",
         "severity",
         "summary",
         "type",
         "updateFromReport:",
-        "updateFromReport:completion:"
+        "updateFromReport:completion:",
+        "videoIncluded"
       ]
     },
     "BGSSpan": {
@@ -436,10 +438,13 @@
         "log:level:",
         "log:level:requiresFiltering:",
         "logError:",
+        "logError:options:",
         "logException:completion:",
         "logException:domain:skipFrames:completion:",
+        "logException:options:completion:",
         "logException:reason:completion:",
         "logException:reason:domain:skipFrames:completion:",
+        "logException:reason:options:completion:",
         "logUnhandledException:completion:",
         "logUnhandledException:reason:completion:",
         "notifyWithTitle:",
@@ -477,7 +482,8 @@
         "uploadReport:completion:",
         "uploadWithSummary:description:",
         "uploadWithSummary:description:severity:",
-        "uploadWithSummary:description:severity:labels:"
+        "uploadWithSummary:description:severity:labels:",
+        "uploadWithSummary:description:severity:labels:options:"
       ],
       "instance": [
         "delegate",
@@ -520,8 +526,10 @@
         "setScreenshot:",
         "setSeverity:",
         "setSummary:",
+        "setVideoIncluded:",
         "severity",
-        "summary"
+        "summary",
+        "videoIncluded"
       ]
     },
     "BugseeLogEvent": {

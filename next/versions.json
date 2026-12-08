@@ -2,8 +2,8 @@
   "_comment": "Single source of truth for every pinned native version. build/Versions.props must match (tests/Bugsee.Tests/VersionPinsTests.cs). Re-derive the option surface from each SDK whenever a pin moves (workbook 9.6).",
   "checkedOn": "2026-11-30",
   "android": {
-    "sdk": "7.6.1",
-    "feedbackSdk": "7.6.1",
+    "sdk": "7.7.0",
+    "feedbackSdk": "7.7.0",
     "minimumSdk": "7.5.0",
     "gradlePlugin": "4.1.1",
     "minimumGradlePlugin": "4.0.7",
@@ -14,22 +14,22 @@
       "feedback": "com.bugsee:bugsee-android-feedback",
       "okhttp": "com.bugsee:bugsee-android-okhttp"
     },
-    "source": "Maven Central maven-metadata.xml, release 7.6.1 (lastUpdated 2026-11-26)"
+    "source": "Maven Central maven-metadata.xml, release 7.7.0 (lastUpdated 2026-12-07)"
   },
   "ios": {
-    "sdk": "7.1.0",
-    "feedbackSdk": "7.1.0",
+    "sdk": "7.2.0",
+    "feedbackSdk": "7.2.0",
     "feedbackSource": {
       "repository": "https://github.com/bugsee/feedback-spm",
-      "tag": "7.1.0",
-      "tagCommit": "879875ed3b02e6e20f03cb1336868472ea3cbe95",
-      "tarballSha256": "de453cfa130493958af67873d5b2b1a70b962fce29de63ec0d4a55d33f4cb820",
+      "tag": "7.2.0",
+      "tagCommit": "79dd0a15fcb0b5f814711ce9fdb7871a4cfdcbf2",
+      "tarballSha256": "c4db6ffcf85cd260ab873e6aee6a2d8b635af238d9f5b6a295bb5f17486b318e",
       "note": "Swift source package: built by src/Bugsee.Feedback.iOS.Bindings/scripts/build-feedback.sh into our own xcframework against the pinned core (its Package.swift pins the core exactly)"
     },
     "minimumSdk": "7.0.0",
     "deploymentTarget": "15.0",
     "distribution": "SPM github.com/bugsee/spm (feedback: github.com/bugsee/feedback-spm)",
-    "source": "tags on bugsee/spm, 7.1.0 = bugsee-cocoa release branch b65bdca0"
+    "source": "tags on bugsee/spm, 7.2.0 = bugsee-cocoa tag 7.2.0 (b1a7440e)"
   },
   "dotnet": {
     "sdk": "8.0.428",
