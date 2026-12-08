@@ -12,7 +12,7 @@ public class BuildFileTests
     public void EveryEntryOfTheJavacSourceListIsQuoted()
     {
         // javac splits @argfile contents on whitespace; quoting @"file" does not protect the entries inside it
-        Assert.Contains("Lines=\"@(_JavacSource->'&quot;", Csproj());
+        Assert.Contains("->'&quot;%(Identity)&quot;')", Csproj());
     }
 
     [Fact]
