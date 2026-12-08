@@ -451,6 +451,59 @@ public class MsBuildTaskTests
         Assert.Empty(engine.Warnings);
     }
 
+    /// <summary>The path the build log names must be the file the detached child really writes: the child opens what it is given.</summary>
+    private static void AssertThePrintedLogIsTheOneTheChildWrites(FakeEngine engine, FakeLauncher launcher)
+    {
+        const string marker = "Its log: ";
+        var line = Assert.Single(engine.Messages, m => m.Contains(marker, StringComparison.Ordinal));
+        var printed = line.Substring(line.IndexOf(marker, StringComparison.Ordinal) + marker.Length);
+        var spec = Assert.Single(launcher.Started);
+        var given = spec.Arguments[spec.Arguments.ToList().IndexOf("--log-file") + 1];
+        Assert.Equal(printed, given);
+        string actual;
+        using (var child = Bugsee.Build.SymbolTool.OpenLog(given)) // the same call the child makes
+        {
+            Assert.NotNull(child);
+            actual = ((FileStream)child!.BaseStream).Name;
+        }
+        try { Assert.Equal(printed, actual); }
+        finally
+        {
+            var dir = Path.GetDirectoryName(actual)!;
+            if (Path.GetFileName(dir).StartsWith("bugsee-symbols-", StringComparison.Ordinal)) Directory.Delete(dir, recursive: true); // a private temp fallback
+        }
+    }
+
+    [Fact]
+    public void The_printed_detached_log_is_the_file_the_upload_writes_when_an_earlier_upload_still_holds_the_configured_one()
+    {
+        using var t = new TempDir();
+        var engine = new FakeEngine();
+        var launcher = new FakeLauncher();
+        var task = Detached(engine, t, GoodEnv(), launcher, new FakeRunner());
+        using var earlier = Bugsee.Build.SymbolTool.OpenLog(task.LogFile); // a previous build's upload is still running
+        Assert.NotNull(earlier);
+
+        Assert.True(task.Execute());
+
+        AssertThePrintedLogIsTheOneTheChildWrites(engine, launcher);
+    }
+
+    [Fact]
+    public void The_printed_detached_log_is_the_file_the_upload_writes_when_the_configured_directory_cannot_be_created()
+    {
+        using var t = new TempDir();
+        File.WriteAllText(t.Combine("blocker"), "x"); // a file where the directory would have to be
+        var engine = new FakeEngine();
+        var launcher = new FakeLauncher();
+        var task = Detached(engine, t, GoodEnv(), launcher, new FakeRunner());
+        task.LogFile = t.Combine("blocker/sub/upload.log");
+
+        Assert.True(task.Execute());
+
+        AssertThePrintedLogIsTheOneTheChildWrites(engine, launcher);
+    }
+
     [Fact]
     public void A_detached_launch_with_no_token_starts_nothing_and_logs_one_skip_line()
     {
