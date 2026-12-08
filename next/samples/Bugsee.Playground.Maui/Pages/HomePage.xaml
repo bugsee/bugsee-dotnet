@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:ui="clr-namespace:BugseePlayground.Ui"
+             x:Class="BugseePlayground.HomePage"
+             Title="Home">
+    <ScrollView>
+        <VerticalStackLayout Style="{StaticResource PageStack}">
+            <ui:NotLaunchedBanner />
+            <Label Style="{StaticResource PageTitle}" Text="Bugsee Playground" />
+
+            <ui:Section Title="Status">
+                <Label x:Name="StatusLabel" FontFamily="{OnPlatform Android=monospace, iOS=Menlo}" FontSize="13" />
+                <Label x:Name="VersionLabel" FontFamily="{OnPlatform Android=monospace, iOS=Menlo}" FontSize="12"
+                       TextColor="{AppThemeBinding Light=#5F6B76, Dark=#9AA5B1}" />
+            </ui:Section>
+
+            <ui:Section Title="Launch options in use" Description="The saved Setup values. Edit them in Setup, then relaunch.">
+                <Label x:Name="OptionsLabel" FontFamily="{OnPlatform Android=monospace, iOS=Menlo}" FontSize="12" />
+            </ui:Section>
+
+            <ui:Section Title="Session" x:Name="SessionActions" />
+
+            <ui:Section Title="Launch on next start">
+                <ui:ToggleRow x:Name="AutoLaunchRow" Text="Auto-launch on next start"
+                              Detail="Launches Bugsee from the saved config before the first page. Crash recovery flows need this." Toggled="OnAutoLaunchToggled" />
+            </ui:Section>
+
+            <ui:Section Title="Delete collected data" x:Name="DeleteActions" />
+
+            <ui:Section Title="Lifecycle log" Description="Status changes and lifecycle events, newest first.">
+                <Label x:Name="LifecycleLabel" FontFamily="{OnPlatform Android=monospace, iOS=Menlo}" FontSize="12" />
+            </ui:Section>
+
+            <ui:Section Title="Demo shop">
+                <Border Padding="12" StrokeThickness="1" Stroke="{AppThemeBinding Light=#D5DAE0, Dark=#3A4048}"
+                        BackgroundColor="{AppThemeBinding Light=#F3F5F7, Dark=#23272D}">
+                    <Border.StrokeShape><RoundRectangle CornerRadius="8" /></Border.StrokeShape>
+                    <VerticalStackLayout Spacing="8">
+                        <Label Text="Try the demo shop" FontAttributes="Bold" />
+                        <Label Text="A small shop with sign in, products and checkout: see what Bugsee captures from an ordinary app." FontSize="13" />
+                        <Button Text="Open the demo shop" AutomationId="home.shop" Clicked="OnOpenShop" />
+                    </VerticalStackLayout>
+                </Border>
+            </ui:Section>
+
+            <ui:ResultLogView x:Name="Result" />
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:ui="clr-namespace:BugseePlayground.Ui"
+             x:Class="BugseePlayground.PerfPage"
+             Title="Perf">
+    <ScrollView>
+        <VerticalStackLayout Style="{StaticResource PageStack}">
+            <ui:NotLaunchedBanner />
+            <Label Style="{StaticResource PageTitle}" Text="Perf" />
+            <ui:Banner Kind="Info" Text="Spans need PerformanceEnabled in the launch options (Setup, advanced). Without it the calls return no-op spans." />
+            <ui:Section x:Name="ScenarioSection" Title="Scenarios" Description="Whole flows with child spans." />
+            <ui:Section x:Name="ManualSection" Title="Manual spans" Description="Start a transaction or span, edit it, inspect it, finish it. One current span at a time." />
+            <ui:Section x:Name="HttpSection" Title="Spans around network calls" Description="Uses the demo API selected on the Capture tab." />
+            <ui:ResultLogView x:Name="Result" />
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

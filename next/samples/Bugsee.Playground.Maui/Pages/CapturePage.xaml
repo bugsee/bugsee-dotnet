@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:ui="clr-namespace:BugseePlayground.Ui"
+             x:Class="BugseePlayground.CapturePage"
+             Title="Capture">
+    <ScrollView>
+        <VerticalStackLayout Style="{StaticResource PageStack}">
+            <ui:NotLaunchedBanner />
+            <Label Style="{StaticResource PageTitle}" Text="Capture" />
+            <ui:Section x:Name="LogSection" Title="Logging: Bugsee.Log" Description="Lines written through the SDK. Check them in the report Logs." />
+            <ui:Section x:Name="ConsoleSection" Title="Console and Trace" Description="Captured only while the matching switch is on." />
+            <ui:Section x:Name="ILoggerSection" Title="ILogger (Bugsee.Extensions.Logging)" Description="LoggerFactory.Create(b => b.AddBugsee(...)). Pick the minimum level, then log one line per level." />
+            <ui:Section x:Name="NativeSection" Title="Native logs and a burst" />
+            <ui:Section x:Name="LogFilterSection" Title="Log filters" Description="Log the SECRET and Verbose lines first, then turn a filter on and log them again." />
+            <ui:Section x:Name="DemoSection" Title="Network: demo API" Description="Offline uses an in-process mock, so every scenario works without a network. Online uses the neutral public echo https://httpbin.org (optional)." />
+            <ui:Section x:Name="ScenarioSection" Title="Network: HttpClient scenarios" Description="Each call goes through the Bugsee handler chosen above." />
+            <ui:Section x:Name="NetFilterSection" Title="Network filters and events" />
+            <ui:Section x:Name="SocketSection" Title="WebSocket and native requests" />
+            <ui:ResultLogView x:Name="Result" />
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

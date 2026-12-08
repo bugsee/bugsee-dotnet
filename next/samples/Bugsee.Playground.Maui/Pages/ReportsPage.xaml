@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:ui="clr-namespace:BugseePlayground.Ui"
+             x:Class="BugseePlayground.ReportsPage"
+             Title="Reports">
+    <ScrollView>
+        <VerticalStackLayout Style="{StaticResource PageStack}">
+            <ui:NotLaunchedBanner />
+            <Label Style="{StaticResource PageTitle}" Text="Reports" />
+            <ui:Section x:Name="DialogSection" Title="Report dialog and upload"
+                        Description="Fill the fields, or use the fixed buttons. Blank fields are sent as null." >
+                <Entry x:Name="SummaryEntry" Placeholder="Summary" AutomationId="reports.field.summary" />
+                <Editor x:Name="DescriptionEditor" Placeholder="Description" AutoSize="TextChanges" AutomationId="reports.field.description" />
+                <Picker x:Name="SeverityPicker" Title="Severity" AutomationId="reports.field.severity" />
+                <Entry x:Name="LabelsEntry" Placeholder="Labels (comma separated)" AutomationId="reports.field.labels" />
+            </ui:Section>
+            <ui:Section x:Name="CreateSection" Title="CreateReport, edit, upload"
+                        Description="The switches choose what the callback edits on the report. Attachment limits: 5 per report, 3 MiB each, applied at Upload." />
+            <ui:Section x:Name="HandlerSection" Title="Report handler presets"
+                        Description="Install a handler that edits every report after it is created. A handler cannot cancel a report (the SDK has no such call), so Strip clears attachments and labels instead." />
+            <ui:Section x:Name="ViewSection" Title="View hierarchy" />
+            <ui:Section x:Name="NotifySection" Title="Notify and e-mail" />
+            <ui:Section x:Name="AppearanceSection" Title="Appearance (report dialog and feedback UI)"
+                        Description="Presets and every property. Open the report dialog or the feedback UI afterwards to see the result." />
+            <ui:Section x:Name="FeedbackSection" Title="Feedback (Bugsee.Feedback package)"
+                        Description="Listener events appear in the result log below." />
+            <ui:ResultLogView x:Name="Result" />
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

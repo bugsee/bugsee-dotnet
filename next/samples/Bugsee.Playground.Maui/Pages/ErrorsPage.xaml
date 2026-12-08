@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:ui="clr-namespace:BugseePlayground.Ui"
+             x:Class="BugseePlayground.ErrorsPage"
+             Title="Errors">
+    <ScrollView>
+        <VerticalStackLayout Style="{StaticResource PageStack}">
+            <ui:NotLaunchedBanner />
+            <Label Style="{StaticResource PageTitle}" Text="Errors" />
+            <ui:Section x:Name="HandledSection" Title="Handled exceptions"
+                        Description="Reports without a crash. The API takes an exception and an optional domain; LogException has no labels, severity or includeVideo parameters, so the two labelled demos set labels and severity in a report handler." />
+            <ui:Section x:Name="HandlersSection" Title="Exception handlers"
+                        Description="Which unhandled-exception hooks report to Bugsee. The defaults are AppDomain and Platform." />
+            <ui:Section x:Name="CrashSection" Title="Crashes and hangs"
+                        Description="Run these on an emulator or simulator only. Every one asks for confirmation, then runs 300 ms after the tap. Crashes end the app: reopen it to send the report. Auto-launch on next start (Home) is needed to recover the report." />
+            <ui:ResultLogView x:Name="Result" />
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

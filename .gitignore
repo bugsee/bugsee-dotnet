@@ -318,3 +318,6 @@ Bugsee.Android.Bindings/Jars/bugsee-android.aar
 dependencies/dynamic
 # Real device ids allowed by next/scripts/device/device_guard.py (never commit; see devices.local.example.json)
 next/scripts/device/devices.local.json
+
+# Playground build-time config (real tokens): copy bugsee.config.example.json to bugsee.config.json
+next/samples/Bugsee.Playground.Maui/bugsee.config.json

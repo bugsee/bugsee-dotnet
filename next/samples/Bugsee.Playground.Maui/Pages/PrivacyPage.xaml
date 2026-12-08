@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:ui="clr-namespace:BugseePlayground.Ui"
+             x:Class="BugseePlayground.PrivacyPage"
+             Title="Privacy">
+    <ScrollView>
+        <VerticalStackLayout Style="{StaticResource PageStack}">
+            <ui:NotLaunchedBanner />
+            <Label Style="{StaticResource PageTitle}" Text="Privacy" />
+            <ui:Section x:Name="BlackoutSection" Title="Blackout"
+                        Description="While blackout is on, video frames are black and the managed view tree is not captured. Lifecycle events BlackoutStarted and BlackoutEnded fire." />
+            <ui:Section x:Name="AttachedSection" Title="Secure views (BugseeSecure.IsSecure)"
+                        Description="The first entry is plain, the others are marked secure. Type in each, then open a report: only the plain text is visible in the video." />
+            <ui:Section x:Name="NativeSection" Title="Native secure views" />
+            <ui:Section x:Name="RectSection" Title="Secure rectangles"
+                        Description="Coordinates are screen dp (Android) or points (iOS). The target turns red while its rectangle is registered." />
+            <ui:Section x:Name="HierarchySection" Title="View hierarchy" />
+            <ui:ResultLogView x:Name="Result" />
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

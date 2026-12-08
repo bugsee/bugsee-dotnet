@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Plain http only for an endpoint on the development machine (exactly EndpointValidator.CleartextHosts; a test keeps the two in sync;
+     10.0.2.2 is the emulator's host loopback). Other loopback forms such as [::1] and 127.0.0.2 are not listed on purpose. Everything else stays https-only, like NSAllowsLocalNetworking on iOS. -->
+<network-security-config>
+  <base-config cleartextTrafficPermitted="false" />
+  <domain-config cleartextTrafficPermitted="true">
+    <domain includeSubdomains="false">localhost</domain>
+    <domain includeSubdomains="false">127.0.0.1</domain>
+    <domain includeSubdomains="false">10.0.2.2</domain>
+  </domain-config>
+</network-security-config>

@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:ui="clr-namespace:BugseePlayground.Ui"
+             x:Class="BugseePlayground.SetupPage"
+             Title="Setup">
+    <ScrollView x:Name="Scroller">
+        <VerticalStackLayout Style="{StaticResource PageStack}">
+            <Label Style="{StaticResource PageTitle}" Text="Set up Bugsee" />
+            <Label x:Name="Intro" />
+
+            <ui:Banner x:Name="StorageBanner" Kind="Warning" />
+            <ui:Banner x:Name="MismatchBanner" Kind="Warning" />
+
+            <ui:Section x:Name="TokenSection" Title="App token">
+                <Entry x:Name="TokenEntry" Placeholder="00000000-0000-4000-8000-000000000001" AutomationId="setup.token"
+                       Keyboard="Plain" IsSpellCheckEnabled="False" IsTextPredictionEnabled="False" ClearButtonVisibility="WhileEditing"
+                       TextChanged="OnTokenChanged" />
+                <Label x:Name="TokenMessage" FontSize="12" TextColor="{AppThemeBinding Light=#B42318, Dark=#FF8A80}" />
+                <HorizontalStackLayout Spacing="8">
+                    <Button x:Name="ScanButton" Text="Scan QR" AutomationId="setup.scan" Clicked="OnScan" />
+                    <Button Text="Paste" AutomationId="setup.paste" Clicked="OnPaste" />
+                </HorizontalStackLayout>
+                <Label x:Name="ScanMessage" FontSize="12" TextColor="{AppThemeBinding Light=#B42318, Dark=#FF8A80}" />
+            </ui:Section>
+
+            <ui:Section Title="Endpoint (optional)">
+                <Entry x:Name="EndpointEntry" Placeholder="Leave empty for Bugsee cloud" AutomationId="setup.endpoint"
+                       Keyboard="Url" IsSpellCheckEnabled="False" IsTextPredictionEnabled="False" ClearButtonVisibility="WhileEditing"
+                       TextChanged="OnEndpointChanged" />
+                <Label Text="Leave empty for Bugsee cloud. Example: https://bugsee.example.com (no /v2 suffix)." FontSize="12"
+                       TextColor="{AppThemeBinding Light=#5F6B76, Dark=#9AA5B1}" />
+                <Label x:Name="EndpointMessage" FontSize="12" TextColor="{AppThemeBinding Light=#B42318, Dark=#FF8A80}" />
+            </ui:Section>
+
+            <ui:Section Title="Launch options" Description="Unset numbers are not sent: the native default applies.">
+                <ui:ToggleRow x:Name="VideoRow" Text="Video" Detail="VideoEnabled" Toggled="OnOptionToggled" />
+                <ui:ToggleRow x:Name="NetworkRow" Text="Network" Detail="MonitorNetwork" Toggled="OnOptionToggled" />
+                <ui:ToggleRow x:Name="LogsRow" Text="Logs" Detail="CaptureLogs" Toggled="OnOptionToggled" />
+                <ui:ToggleRow x:Name="BreadcrumbsRow" Text="Breadcrumbs" Detail="CaptureBreadcrumbs" Toggled="OnOptionToggled" />
+                <ui:ToggleRow x:Name="CrashRow" Text="Crash reports" Detail="CrashReport" Toggled="OnOptionToggled" />
+                <ui:ToggleRow x:Name="HangRow" Text="Hang detection" Detail="DetectHang" Toggled="OnOptionToggled" />
+                <ui:ToggleRow x:Name="WifiRow" Text="Wi-Fi only upload" Detail="WifiOnlyUpload" Toggled="OnOptionToggled" />
+                <VerticalStackLayout x:Name="LogLevelPanel" Spacing="4">
+                    <Label Text="Log level (Android only)" FontSize="13" />
+                    <Picker x:Name="LogLevelPicker" SelectedIndexChanged="OnLogLevelChanged" />
+                </VerticalStackLayout>
+                <Label Text="Max recording time, seconds" FontSize="13" />
+                <Entry x:Name="DurationEntry" Placeholder="default" Keyboard="Numeric" AutomationId="setup.duration" TextChanged="OnNumberChanged" />
+                <Label Text="Max data size, MB" FontSize="13" />
+                <Entry x:Name="MaxDataEntry" Placeholder="default" Keyboard="Numeric" AutomationId="setup.maxdata" TextChanged="OnNumberChanged" />
+                <Label x:Name="NumberMessage" FontSize="12" TextColor="{AppThemeBinding Light=#B42318, Dark=#FF8A80}" />
+            </ui:Section>
+
+            <ui:Section Title="Advanced custom options"
+                        Description="Raw key and value pairs passed to SetCustomOption, for example com.bugsee.option.some_key. Values are read as true/false, a number, or text.">
+                <VerticalStackLayout x:Name="AdvancedRows" Spacing="8" />
+                <Button Text="Add option" AutomationId="setup.advanced.add" Clicked="OnAddAdvanced" />
+            </ui:Section>
+
+            <!-- The launch error sits right above the button that caused it: at the top of this long page it was out of sight. -->
+            <ui:Banner x:Name="ErrorBanner" Kind="Error" />
+            <Button x:Name="LaunchButton" Text="Launch Bugsee" AutomationId="setup.launch" FontAttributes="Bold" Clicked="OnLaunch" />
+            <Button x:Name="CancelButton" Text="Close" IsVisible="False" Clicked="OnCancel" />
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>
