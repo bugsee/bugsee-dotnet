@@ -145,17 +145,16 @@ internal static class FileWalker
         while (stack.Count > 0)
         {
             var (dir, depth) = stack.Pop();
-            IEnumerable<FileSystemInfo> children;
+            List<FileSystemInfo> sorted;
             try
             {
-                children = new DirectoryInfo(dir).EnumerateFileSystemInfos();
+                // Materialized inside the catch: the listing is lazy, and consuming it can fail too.
+                sorted = new List<FileSystemInfo>(new DirectoryInfo(dir).EnumerateFileSystemInfos());
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
             {
                 continue;
             }
-
-            var sorted = new List<FileSystemInfo>(children);
             sorted.Sort((a, b) => string.CompareOrdinal(a.Name, b.Name));
             foreach (var child in sorted)
             {
