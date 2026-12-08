@@ -63,6 +63,27 @@ public class ProjectFileEditorTests
     }
 
     [Fact]
+    public void Removing_stray_markers_around_customer_lines_reports_only_the_marker_lines()
+    {
+        // Two stray begin markers surround the customer's own group. Remove deletes the two marker lines only; the
+        // report must not claim the customer's lines were removed and re-added (it would print their values), and a
+        // surviving value that equals the credential must not make the marker-only removal look like a token write.
+        using var t = new TempDir();
+        const string privateValue = "tok-customer-private-777";
+        var text = "<Project>\n  <!-- bugsee:begin symbols v1 -->\n  <PropertyGroup>\n    <Signing>" + privateValue + "</Signing>\n  </PropertyGroup>\n  <!-- bugsee:begin symbols v1 -->\n</Project>\n";
+        var path = Write(t, "App.csproj", Utf8(text));
+
+        var outcome = ProjectFileEditor.Run(path, EditAction.Remove, null, true, default);
+
+        Assert.Equal(EditStatus.Removed, outcome.Status);
+        Assert.Empty(outcome.AddedLines);
+        Assert.Equal(new[] { "  <!-- bugsee:begin symbols v1 -->", "  <!-- bugsee:begin symbols v1 -->" }, outcome.RemovedLines);
+
+        var guarded = ProjectFileEditor.Run(path, EditAction.Remove, null, true, new Secret(privateValue));
+        Assert.Equal(EditStatus.Removed, guarded.Status);
+    }
+
+    [Fact]
     public void A_change_made_while_editing_is_never_clobbered()
     {
         using var t = new TempDir();
