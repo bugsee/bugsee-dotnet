@@ -129,6 +129,11 @@ internal static class SymbolsRecipe
         {
             return new EditResult(EditStatus.Unchanged, text, "The symbols block is already current.");
         }
+        if (CustomerDeclares(scan, block))
+        {
+            // 17.5 holds on the update path too: a declaration outside our block is the customer's, and we stop.
+            return new EditResult(EditStatus.Unchanged, text, "The project declares " + PropUpload + " or " + PropKinds + " outside the Bugsee block; the block was left as it is.");
+        }
         var begin = scan.Lines[block.Value.BeginIndex];
         var replacement = string.Concat(Render(options, parsed.Value.Indent, parsed.Value.Unit).Select(l => l + begin.Terminator));
         var from = LineOffset(scan, block.Value.BeginIndex);
