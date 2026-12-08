@@ -168,9 +168,11 @@
     <WriteLinesToFile File="$(_WrapGen)WrapperVersion.java" Lines="@(_VersionLine)" Overwrite="true" />
     <ItemGroup>
       <_JavacSource Include="@(BugseeJavaSource);$(_WrapGen)WrapperVersion.java" />
+      <_JavacSourceFull Include="@(_JavacSource->'%(FullPath)')" />
     </ItemGroup>
-    <WriteLinesToFile File="$(_WrapGen)sources.txt" Lines="@(_JavacSource->'%(FullPath)')" Overwrite="true" />
-    <Exec Command="&quot;$(_Javac)&quot; -Xlint:-options -source 8 -target 8 -d &quot;$(_WrapClasses)&quot; -classpath &quot;$(_AndroidJar):$(_CoreDir)classes.jar&quot; @&quot;$(_WrapGen)sources.txt&quot;" />
+    <!-- javac splits @argfile contents on whitespace: quote every entry, forward slashes so backslashes are not escapes -->
+    <WriteLinesToFile File="$(_WrapGen)sources.txt" Lines="@(_JavacSourceFull->Replace('\','/')->'&quot;%(Identity)&quot;')" Overwrite="true" />
+    <Exec Command="&quot;$(_Javac)&quot; -Xlint:-options -source 8 -target 8 -d &quot;$(_WrapClasses)&quot; -classpath &quot;$(_AndroidJar)$([System.IO.Path]::PathSeparator)$(_CoreDir)classes.jar&quot; @&quot;$(_WrapGen)sources.txt&quot;" />
     <ZipDirectory SourceDirectory="$(_WrapClasses)" DestinationFile="$(_WrapStage)classes.jar" Overwrite="true" />
     <Copy SourceFiles="Native/AndroidManifest.xml;Native/proguard.txt" DestinationFolder="$(_WrapStage)" />
     <WriteLinesToFile File="$(_WrapStage)R.txt" Lines="" Overwrite="true" />

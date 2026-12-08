@@ -59,6 +59,10 @@ public class RawMessageScannerTests
     [InlineData("R5", "using System; class A { string F() { try { return \"\"; } catch (Exception ex) { return string.Format(\"{0}\", ex); } } }")]
     [InlineData("R6", "using System; class A { void F() { try { } catch (Exception ex) { Log(ex); } } void Log(object o) { } }")]
     [InlineData("R2", "using System; class A { string F() { try { return \"\"; } catch (Exception ex) { return ex.ToString(); } } }")]
+    // the operation argument of the audited sink is copied into its result, so it is still checked
+    [InlineData("R4", "using Bugsee.Internal.Safety; class A { string F() { try { return \"\"; } catch (System.Exception error) { return SafeError.Describe(\"op \" + error, error); } } }")]
+    // a brace in a character literal inside a hole does not end the hole
+    [InlineData("R1", "class A { string F(System.Exception ex) => $\"{'}' + ex.Message}\"; }")]
     public void HostileFixtureIsFlagged(string rule, string source)
     {
         var findings = RawMessageScanner.Scan("hostile.cs", source);
