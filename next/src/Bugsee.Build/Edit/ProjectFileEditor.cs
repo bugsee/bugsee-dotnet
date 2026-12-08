@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
@@ -168,16 +169,46 @@ internal static class ProjectFileEditor
     {
         var a = XmlLineScanner.Scan(before).Lines;
         var b = XmlLineScanner.Scan(after).Lines;
+        bool Same(XmlLine x, XmlLine y) => x.Text == y.Text && x.Terminator == y.Terminator;
         var i = 0;
-        while (i < a.Count && i < b.Count && a[i].Text == b[i].Text && a[i].Terminator == b[i].Terminator) i++;
+        while (i < a.Count && i < b.Count && Same(a[i], b[i])) i++;
         var ja = a.Count - 1;
         var jb = b.Count - 1;
-        while (ja >= i && jb >= i && a[ja].Text == b[jb].Text && a[ja].Terminator == b[jb].Terminator) { ja--; jb--; }
-        var removed = new string[Math.Max(0, ja - i + 1)];
-        for (var k = 0; k < removed.Length; k++) removed[k] = a[i + k].Text;
-        var added = new string[Math.Max(0, jb - i + 1)];
-        for (var k = 0; k < added.Length; k++) added[k] = b[i + k].Text;
-        return (added, removed);
+        while (ja >= i && jb >= i && Same(a[ja], b[jb])) { ja--; jb--; }
+        var midA = a.Skip(i).Take(Math.Max(0, ja - i + 1)).ToList();
+        var midB = b.Skip(i).Take(Math.Max(0, jb - i + 1)).ToList();
+        // The recipe either inserts/rewrites one contiguous run or only deletes lines (stray markers, possibly far
+        // apart). For a pure deletion (or insertion) the shorter side survives in order inside the longer one: report
+        // just the lines that are not part of it, never the customer's own lines between two deleted ones.
+        if (midB.Count > 0 && midA.Count > midB.Count && Unmatched(midA, midB, Same) is { } removedOnly)
+        {
+            return (Array.Empty<string>(), removedOnly.Select(l => l.Text).ToArray());
+        }
+        if (midA.Count > 0 && midB.Count > midA.Count && Unmatched(midB, midA, Same) is { } addedOnly)
+        {
+            return (addedOnly.Select(l => l.Text).ToArray(), Array.Empty<string>());
+        }
+        return (midB.Select(l => l.Text).ToArray(), midA.Select(l => l.Text).ToArray());
+    }
+
+    /// <summary>The lines of <paramref name="longer"/> left over when <paramref name="shorter"/> is matched in order
+    /// inside it, or null when it is not a subsequence (a real rewrite).</summary>
+    private static List<XmlLine>? Unmatched(List<XmlLine> longer, List<XmlLine> shorter, Func<XmlLine, XmlLine, bool> same)
+    {
+        var rest = new List<XmlLine>();
+        var k = 0;
+        foreach (var line in longer)
+        {
+            if (k < shorter.Count && same(line, shorter[k]))
+            {
+                k++;
+            }
+            else
+            {
+                rest.Add(line);
+            }
+        }
+        return k == shorter.Count ? rest : null;
     }
 
     private static FileEditOutcome Refused(string note) =>
