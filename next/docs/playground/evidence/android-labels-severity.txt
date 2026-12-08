@@ -1,0 +1,5 @@
+Labels and severity in the bundles received by the loopback mock (Android emulator, Pixel_7_Pro API 33, SDK 7.6.1). severity 3 = High, 1 = Low.
+type	labels	severity	call
+error	['pg-errors', 'handled']	3	LogException(ex, Pg.Handled) via the Errors tab
+error	['pg-errors', 'inner']	1	LogException(outer, inner) via the Errors tab
+error	['shop', 'payment-declined']	3	LogException(ShopPaymentDeclinedException, shop.payment) via the shop, Declined

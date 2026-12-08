@@ -76,7 +76,15 @@ Call the facade (`Bugsee.X`, with the alias above) directly, never the native bi
 
 ## QR scanning (the dependency decision)
 
-`ZXing.Net.Maui.Controls` is pinned to **0.4.0**: the newest stable release that targets net7/net8. 0.5.0 and later target net9 and net10 only (their
-packages carry `Microsoft.Maui.Controls` 9.0.40 or 10.0.0), which cannot be used with the `Microsoft.Maui.Controls` 8.0.100 floor of this repository. The
-package is old (2023) and effectively unmaintained for .NET 8, so scanning sits behind `IQrScanner` (`Scanning/`); replacing the implementation (native
-`AVCaptureMetadataOutput` and ML Kit, or a newer ZXing once the floor moves) touches one class and no page.
+ZXing.Net.Maui.Controls (0.4.0, 2023, newest for net8) was dropped: unmaintained, and 0.5.0+ need net9. The scanners are native, behind `IQrScanner`:
+
+- **Android: Google code scanner**, `Xamarin.GooglePlayServices.Code.Scanner` from dotnet/android-libraries. Versions 116.1.0.8 to 116.1.0.13 target `net8.0-android34.0`;
+  116.1.0.14 and later (including the newest, 116.1.0.17) target net9.0-android35.0 and net10 only and do not restore with this repository's net8 floor
+  (NU1202). **116.1.0.8 is pinned**: 116.1.0.13 (the newest for net8) needs more AndroidX lifting (collection 1.5, Core.Ktx 1.16) and was not made to build. The
+  package needs `minSdk` 23 and its AndroidX 1.4+/2.8+ libraries duplicate classes with MAUI 8.0.100's older `*.Ktx` packages (D8: "defined multiple times"),
+  so the Playground csproj pins those Ktx packages to the same version as their base package. Rejected: (b) ML Kit barcode + CameraX bindings (a camera view, permission handling and
+  several heavy packages for the same result), (c) Camera2 + ML Kit (more code to maintain).
+- **iOS: AVFoundation** (`AVCaptureMetadataOutput`), no package.
+
+Result handling (accept only `BGSAPT:<uuid>`, loop on a foreign code, cancel, failure messages) is `QrScanFlow` in Core with unit tests; both platform files only
+produce a raw value, a cancel or a failure.

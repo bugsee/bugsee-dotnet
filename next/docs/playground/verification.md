@@ -44,8 +44,7 @@ mock is 503 (the SDK retries the same bundle with growing delays); with `upload=
 | Crash: native ABRT; the relaunch uploads a `crash` report whose `crash.json` has signal `SIGABRT` | VERIFIED |
 | Hang: 6 s main-thread hang produced two `error` reports whose `crash.json` mentions a hang | VERIFIED (type and text only, not inspected further) |
 | Crash: SEGV, background-thread crash | NOT VERIFIED (not run; SEGV is outside the default crash mask by design) |
-| Scan QR opens the scan page after the camera permission is granted (`pm grant`), the camera device is opened (`dumpsys media.camera`) | VERIFIED (`android-scan-page.png`); the preview area is black in the screenshot |
-| Decoding a QR code with the camera (virtual scene poster) | NOT VERIFIED: the emulator was not configured with a QR poster in its virtual scene, and the preview stayed black. The `BGSAPT:<uuid>` parsing (`QrPayload`) is covered by unit tests only |
+| Scan QR (ZXing, old) | superseded: the ZXing scanner was removed, see "QR scanner and labels/severity" below |
 | Paste button reads the clipboard | NOT VERIFIED (no clipboard injection); typing a token by hand is VERIFIED |
 | Reports tab: dialog actions, appearance, feedback, handler presets, attachments, CreateReport, view-hierarchy provider actions, Stop and the after-Stop demo | NOT VERIFIED (not exercised one by one; only Upload report from fields) |
 
@@ -69,3 +68,19 @@ The shop pass reported that Launch disabled itself and returned to Setup without
 `ActionCoverageTests`: every action id of `ApiCoverage.Entries` and `ApiCoverage.ExtraEntries` (Capture, Privacy, Errors, Reports, Data, Perf) is implemented by an
 `ActionDescriptor` in `ActionIndex`; descriptor ids are unique. `NoBugseeHostsTests`: no Playground file (app, core, tests, docs) names a host operated by Bugsee,
 `bugsee.example.com` aside. Home, Setup and Shop ids map to controls, not descriptors, and are exempt.
+
+## QR scanner and labels/severity (Android emulator Pixel_7_Pro, API 33, Google Play image, SDK 7.6.1, loopback mock)
+
+| Check | Result |
+|---|---|
+| Setup shows **Scan QR** (Google Play services present) and tapping it opens the Google code scanner ("Scan code", "Scanned by Google on behalf of Bugsee Playground"), live virtual-scene camera, no camera permission requested by the app | VERIFIED (`android-google-code-scanner.png`) |
+| Closing the scanner (X) returns to Setup and the app survives | VERIFIED. An earlier build crashed here (`AsAsync` threw `ArgumentNullException` on a closed scanner); replaced by own task listeners |
+| Decoding a QR code: accepted token fills the field; a foreign code shows "Not a Bugsee app token" and reopens | NOT VERIFIED on the emulator. A QR poster was put in the virtual scene (the `poster.png` of the emulator, restored afterwards), but the virtual camera looks at the room, not the poster wall, and moving it needs the emulator window (headless here; `sensor set orientation` only jitters the scene). The decision logic (accept, reject and rescan, cancel, failures) is covered by `QrScanFlowTests` only |
+| iOS AVFoundation scanner | NOT VERIFIED: it compiles (`net8.0-ios`, 0 warnings); the simulator has no camera, so it was not run |
+| Scan button hidden without Google Play services | NOT VERIFIED (no emulator without Play services was run); by code, `IsAvailable` is `IsGooglePlayServicesAvailable == Success` |
+| Errors "Log handled exception" / "Log exception with inner exception": the report received by the mock has labels `pg-errors, handled` + severity 3 (High), and `pg-errors, inner` + severity 1 (Low) | VERIFIED (`android-labels-severity.txt`) |
+| Shop checkout, Pay outcome Declined: the report has labels `shop, payment-declined` and severity 3 (High) | VERIFIED (same file) |
+| The handler is invoked for LogException reports (Type Error) on Android, with the Reports-tab preset handler chained after the tagger (labels `playground, handler` added on top) | VERIFIED in the app log of the Reports tab |
+| Announcement lifetime: with the announcement ending when `LogException` returned, the tags were NOT applied (the handler runs after the call completes); with a 30 s lifetime they are | VERIFIED (first run lost them, second run has them) |
+| A handler cannot cancel or drop a report | By API: `IBugseeReportProxy` has no cancel member and the handler methods return `ValueTask`; nothing to run. The "strip" preset (clear attachments and labels) is what exists |
+| iOS: labels and severity through the handler | NOT VERIFIED (not run). Known: the iOS proxy reads `Labels` as empty (P5 doc), so on iOS the tagger's labels replace the existing ones |

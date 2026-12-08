@@ -104,17 +104,26 @@ launched), so a user can see how calls behave before launch.
 
 ## 5. QR scanning
 
-`ZXing.Net.Maui.Controls` **0.4.0** (the newest stable targeting net7/net8; later versions need net9+; see `building-pages.md`): `builder.UseBarcodeReader()` in `MauiProgram`, `CameraBarcodeReaderView` on `ScanPage`
-with `Options = new BarcodeReaderOptions { Formats = BarcodeFormats.TwoDimensional, AutoRotate = true, Multiple = false }`. The first detection is passed to
-`QrPayload.Parse`; success fills the field and pops the page, failure shows the fixed message and keeps scanning.
+No third-party scanning library. Setup talks to `IQrScanner` (`Scanning/`); the one implementation, `QrScanner`, is a partial class with a native part per platform.
+What to do with a read value is `QrScanFlow` in Core (unit tested): only an exact `BGSAPT:<uuid>` payload (`QrPayload.Parse`) is accepted; any other code shows
+"Not a Bugsee app token" and the scanner reopens; cancel ends with no result; a failure ends with a reason that points at the paste field.
+
+- **Android: Google code scanner** (`Xamarin.GooglePlayServices.Code.Scanner` 116.1.0.8 over `play-services-code-scanner`, `GmsBarcodeScanning`, QR format only).
+  Google Play services shows its own full-screen scanner, so the app needs no camera permission and no preview code. It needs Google Play services (emulators with
+  Google APIs/Play images have it); without it `IsAvailable` is false, Setup hides **Scan QR** and paste is the way in. The scanner module is downloaded by
+  Play services on first use; if that fails the scan ends with "The QR scanner could not be started. Paste the token instead." The binding package forces the
+  app's `minSdk` to 23 (the Bugsee SDK itself supports 21) and needs the `*.Ktx` AndroidX pins listed in `Bugsee.Playground.Maui.csproj`. The result tasks use own
+  listeners, not `AsAsync` (see verification.md).
+- **iOS: AVFoundation** (`AVCaptureSession`, `AVCaptureMetadataOutput` with `AVMetadataObjectType.QRCode`) in a full-screen controller with a Cancel button and a
+  message label. Camera permission is requested before the controller opens.
 
 Permissions (a camera is needed only for scanning):
 
 - **iOS** `Platforms/iOS/Info.plist`: `NSCameraUsageDescription` = "Used only to scan the Bugsee app token QR code from the dashboard."
-- **Android** `Platforms/Android/AndroidManifest.xml`: `<uses-permission android:name="android.permission.CAMERA" />` and
+- **Android** `Platforms/Android/AndroidManifest.xml`: no camera permission (the Google scanner has its own UI), and
   `<uses-feature android:name="android.hardware.camera" android:required="false" />` (the app must still install on cameraless devices and emulators).
-- At run time `Permissions.RequestAsync<Permissions.Camera>()` before showing the view; on denial, or when no camera exists, show the paste field with the
-  reason. **Simulators** have no usable camera: the paste field is the supported path there, and the Scan button hides when `ScanPage` reports no camera.
+- On iOS the camera permission is requested at run time before the scanner opens; on denial, or when no camera exists, show the paste field with the
+  reason. **Simulators** have no usable camera: the paste field is the supported path there, and the Scan button hides when there is no camera (iOS) or no Google Play services (Android).
 
 ## 6. Actions, Expect lines and the result log
 
@@ -140,10 +149,19 @@ Permissions (a camera is needed only for scanning):
 | Home | Status and lifecycle log; `GetLaunchOptions` / `GetHostLaunchOptions`; Launch / Relaunch with edited options / Stop / Pause / Resume; `WaitUntilLaunchedAsync`; `DeleteCollectedDataOnDevice(true / false)`; version info; the auto-launch switch; "Try the demo shop" card |
 | Capture | Logging: `Log` at each level, `AddLogEntry`, `CaptureConsole`, `Console.WriteLine`, `Trace` via `BugseeTraceListener`, `ILogger` via `AddBugsee` (Bugsee.Extensions.Logging), native log lines, a burst of 500 lines, `SetLogFilter` / `ClearLogFilter` (drop or rewrite). Network: `HttpClient` through `GetHttpMessageHandler()` / `BugseeHttpMessageHandler` (GET and POST with JSON, form, binary, large, no content type; 4xx; 5xx; timeout; failed DNS), `SetNetworkEventFilter` (redact a header, drop a URL), `AddNetworkEvent`. |
 | Privacy | `StartBlackout` / `EndBlackout` / `IsBlackout`; `BugseeSecure.IsSecure` around views (Bugsee.Maui); a password `Entry` next to a plain one; `AddSecureRect` with a visible overlay, `RemoveSecureRect`, `RemoveAllSecureRects`, `GetAllSecureRects`; "blackout before launch" |
-| Errors | `LogException` (domain), `LogUnhandledException`, `Assert`; `InstallExceptionHandlers` (AppDomain, UnobservedTask, Platform) / `UninstallExceptionHandlers`, `HandleTaskExceptions`; an unobserved task exception; a managed crash (null dereference); native crashes (segv, abort); a main-thread hang of 6 seconds |
-| Reports | `ShowReport` with prefill; `Upload` (summary, description, severity, labels); `CreateReport` / `CreateReportAsync` then `Upload(report)`; `Notify`; `CaptureViewHierarchy` and the MAUI tree provider; `SetReportHandler` presets (add labels, attach a file, drop the report) on and off; `SetAttachmentsHandler`. Feedback: `ShowFeedbackUI`, `SetFeedbackGreetingMessage`, `SetNewFeedbackMessagesHandler`, `BugseeFeedback.Register` / `MessageSent`, `Email`; `Appearance.Report` / `Appearance.Feedback` presets |
+| Errors | `LogException` (domain; two demos also get labels and severity from the report handler, see below), `LogUnhandledException`, `Assert`; `InstallExceptionHandlers` (AppDomain, UnobservedTask, Platform) / `UninstallExceptionHandlers`, `HandleTaskExceptions`; an unobserved task exception; a managed crash (null dereference); native crashes (segv, abort); a main-thread hang of 6 seconds |
+| Reports | `ShowReport` with prefill; `Upload` (summary, description, severity, labels); `CreateReport` / `CreateReportAsync` then `Upload(report)`; `Notify`; `CaptureViewHierarchy` and the MAUI tree provider; `SetReportHandler` presets (add labels, attach a file, strip attachments and labels) on and off (the facade's handler has no way to cancel or drop a report: the proxy has no cancel member and the handler returns `ValueTask`, not a result); `SetAttachmentsHandler`. Feedback: `ShowFeedbackUI`, `SetFeedbackGreetingMessage`, `SetNewFeedbackMessagesHandler`, `BugseeFeedback.Register` / `MessageSent`, `Email`; `Appearance.Report` / `Appearance.Feedback` presets |
 | Data | `SetUserIdentifier` / `GetUserIdentifier` / `ClearUserIdentifier`; attributes: set, get, get all, clear one, clear all, every value type and invalid values; `AddBreadcrumb` (every level, category, data); `Event` with and without parameters; `Trace(name, value)` |
 | Perf | `StartTransaction` with child spans (a fake checkout of about 1.2 s); `StartSpan`, `GetActiveSpan`, `SetName`, `SetStatus`, `SetAttribute`, `SetDescription`, `Finish`; nested spans around real `HttpClient` calls; a "slow render" action |
+
+**Labels and severity for `LogException`.** `LogException(Exception, string? domain)` has no labels or severity parameter, but the report handler can edit the
+report it creates (`IBugseeReportProxy.Labels`, `Severity`). The Playground installs one handler, `ExceptionReportTagger` (Core, tested), through
+`ReportHandlers.Install()`. A demo announces its call (`Tagger.LogAsync(tag, () => Bugsee.LogException(...))`); the proxy carries no domain or exception, so the
+handler gives the oldest unclaimed announcement (at most 30 s old, and kept until claimed because the handler runs after `LogException` completes) to the first
+report of type Error, adds the labels and sets the severity, then forwards to the Reports tab's preset handler. Tags: Errors "Log handled exception" `pg-errors,
+handled` + High; "inner exception" `pg-errors, inner` + Low; shop Declined `shop, payment-declined` + High. Limitation: an unrelated Error report arriving in that
+window could take the tag. A handler cannot cancel or discard a report in this facade (documented in `docs/facade/p5-exceptions-reports.md`: the interface has no such
+member), so the "strip" preset only clears attachments and labels.
 
 Report-handler presets are installed through `SetReportHandler` with an `IBugseeReportHandler` (`OnBeforeReportCreatedAsync` / `OnAfterReportCreatedAsync`, edits on
 `IBugseeReportProxy`: labels, `AddAttachment`, `ClearAttachments`); the choice is saved and installed before each launch.
