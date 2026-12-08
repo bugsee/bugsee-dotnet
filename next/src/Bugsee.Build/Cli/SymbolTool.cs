@@ -41,6 +41,12 @@ public static class SymbolTool
         IToolLog sink = new TextWriterLog(output, error);
         if (parsed.LogFile != null)
         {
+            if (LogAliasesAnInput(parsed))
+            {
+                // Opening the log truncates it: it must never be a file the command reads or edits.
+                error.WriteLine("error: The log file must not be one of the command's input files.");
+                return ToolExit.Usage;
+            }
             file = OpenLog(parsed.LogFile);
             if (file == null)
             {
@@ -66,6 +72,18 @@ public static class SymbolTool
             log.Error(SafeText.Describe("The command", e));
             return ToolExit.Refused;
         }
+    }
+
+    private static bool LogAliasesAnInput(Cli.ToolArguments a)
+    {
+        var log = FileWalker.ResolveReal(a.LogFile!);
+        if (log == null)
+        {
+            return false; // unresolvable: opening it fails on its own
+        }
+        var comparison = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        var inputs = a.File != null ? a.Files.Append(a.File) : a.Files;
+        return inputs.Any(i => string.Equals(FileWalker.ResolveReal(i), log, comparison));
     }
 
     /// <summary>
