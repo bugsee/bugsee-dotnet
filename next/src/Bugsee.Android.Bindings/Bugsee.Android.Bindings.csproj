@@ -1,0 +1,190 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Android binding for the Bugsee 7.x native SDK. Everything the managed SDK needs from Java is
+    either bound from the pinned Maven artefacts (Transforms/Metadata.xml removes everything by
+    default) or lives in Java/ and Native/ here (the wrapper adapter, the init provider, the manifest).
+    The surface and the reasoning are in docs/binding-surface.md.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0-android</TargetFramework>
+    <SupportedOSPlatformVersion>$(BugseeAndroidMinSdkVersion).0</SupportedOSPlatformVersion>
+    <RootNamespace>Bugsee.Android.Bindings</RootNamespace>
+    <AssemblyName>Bugsee.Android.Bindings</AssemblyName>
+    <IsPackable>false</IsPackable>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <AndroidClassParser>class-parse</AndroidClassParser>
+    <AndroidCodegenTarget>XAJavaInterop1</AndroidCodegenTarget>
+    <!--
+      Suppressed generator codes, each for a known, intended reason (never suppressed globally):
+      BG8605/BG8606  class-parse reads every class in the SDK jars, and the 99% we deliberately do not bind
+                     reference AndroidX, Kotlin and JDK 11+ types that are not on the binding's reference set.
+                     Metadata.xml removes those classes afterwards; nothing we bind needs them.
+      BG8A00         the metadata file is applied twice (by the build, then by the generator); on the second pass every
+                     remove-node has already done its work and reports "matched no nodes".
+                     The real match is asserted by Bugsee.Android.Bindings.Tests against api.xml.fixed.
+    -->
+    <NoWarn>$(NoWarn);BG8605;BG8606;BG8A00</NoWarn>
+    <!-- Version the wrapper reports natively (registered before the managed runtime exists). Compiled into
+         WrapperVersion.java at build time, so the Java adapter holds no second copy. -->
+    <BugseeWrapperVersion>0.1.0</BugseeWrapperVersion>
+    <!-- Maven Central only. See docs/binding-surface.md. -->
+    <BugseeMavenRepository>https://repo1.maven.org/maven2</BugseeMavenRepository>
+    <BugseeMavenCache>$(MSBuildProjectDirectory)/$(BaseIntermediateOutputPath)bugsee-maven/</BugseeMavenCache>
+  </PropertyGroup>
+
+  <!-- The core SDK and the NDK artefact are both declared, always. Without the NDK artefact a native crash is silently lost (workbook 1.2). -->
+  <ItemGroup>
+    <BugseeMavenAar Include="bugsee-android" />
+    <BugseeMavenAar Include="bugsee-android-ndk" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <TransformFile Include="Transforms/Metadata.xml" />
+    <!-- The SDK globs **/*.java into @(AndroidJavaSource) by default; ours is compiled by _BugseeBuildWrapperAar instead. -->
+    <AndroidJavaSource Remove="**/*.java" />
+    <BugseeJavaSource Include="Java/**/*.java" />
+    <None Include="Native/**;docs/**" />
+  </ItemGroup>
+
+  <!--
+    Verifies a downloaded AAR against (1) the SHA-256 pinned in maven-pins.json for this SDK version, an independent
+    pin committed with the project, and (2) when given, the .sha1 Central serves next to the AAR (corruption check only:
+    it comes from the same origin). On ANY failure the file and its checksum file are deleted, so the next build downloads
+    afresh instead of failing forever on a truncated or tampered cache entry (self-healing).
+  -->
+  <UsingTask TaskName="BugseeVerifyAar" TaskFactory="RoslynCodeTaskFactory"
+             AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <File ParameterType="System.String" Required="true" />
+      <Artifact ParameterType="System.String" Required="true" />
+      <Version ParameterType="System.String" Required="true" />
+      <PinsFile ParameterType="System.String" Required="true" />
+      <Sha1File ParameterType="System.String" Required="false" />
+    </ParameterGroup>
+    <Task>
+      <Using Namespace="System.IO" />
+      <Using Namespace="System.Security.Cryptography" />
+      <Using Namespace="System.Text.RegularExpressions" />
+      <Code Type="Fragment" Language="cs"><![CDATA[
+        string name = Path.GetFileName(File);
+        string hint = " The cached file was deleted: run the build again to download it afresh. If it fails again, the artefact at Maven Central no longer matches the pin in maven-pins.json.";
+        Action<string> fail = reason =>
+        {
+            try { System.IO.File.Delete(File); } catch (IOException) { }
+            if (!string.IsNullOrEmpty(Sha1File)) { try { System.IO.File.Delete(Sha1File); } catch (IOException) { } }
+            Log.LogError(reason + hint);
+        };
+
+        string pins = System.IO.File.Exists(PinsFile) ? System.IO.File.ReadAllText(PinsFile) : "";
+        Match pin = Regex.Match(pins, "\"" + Regex.Escape(Version) + "\"\\s*:\\s*\\{[^{}]*?\"" + Regex.Escape(Artifact) + "\"\\s*:\\s*\"([0-9a-fA-F]{64})\"");
+        if (!pin.Success)
+        {
+            Log.LogError("maven-pins.json has no SHA-256 pin for " + Artifact + " " + Version + ". Add one (see the comment in that file); the build never trusts an unpinned artefact.");
+            return false;
+        }
+        string expected256 = pin.Groups[1].Value.ToLowerInvariant();
+
+        byte[] bytes = System.IO.File.ReadAllBytes(File);
+        string actual256 = BitConverter.ToString(SHA256.Create().ComputeHash(bytes)).Replace("-", "").ToLowerInvariant();
+        if (actual256 != expected256)
+        {
+            fail("SHA-256 mismatch for " + name + ": the file does not match the pin in maven-pins.json.");
+            return false;
+        }
+        if (!string.IsNullOrEmpty(Sha1File) && System.IO.File.Exists(Sha1File))
+        {
+            string expected1 = System.IO.File.ReadAllText(Sha1File).Trim().Split(' ', '\t', '\r', '\n')[0].ToLowerInvariant();
+            string actual1 = BitConverter.ToString(SHA1.Create().ComputeHash(bytes)).Replace("-", "").ToLowerInvariant();
+            if (actual1 != expected1)
+            {
+                fail("SHA-1 mismatch for " + name + ": the file does not match the checksum served by the repository.");
+                return false;
+            }
+        }
+      ]]></Code>
+    </Task>
+  </UsingTask>
+
+  <!-- 0. Record the JDK and android.jar this build resolved, so the tests compile and run the Java adapter with the same ones. -->
+  <Target Name="_BugseeToolchain" DependsOnTargets="_ResolveMonoAndroidSdks">
+    <PropertyGroup>
+      <_Javac>$(JavacToolPath)/javac</_Javac>
+      <_JavaExe>$(JavaToolPath)/java</_JavaExe>
+      <_AndroidJar>$(AndroidSdkDirectory)/platforms/android-$(TargetPlatformVersion.Split('.')[0])/android.jar</_AndroidJar>
+    </PropertyGroup>
+    <MakeDir Directories="$(BugseeMavenCache)" />
+    <WriteLinesToFile File="$(BugseeMavenCache)toolchain.txt" Lines="javac=$(_Javac);java=$(_JavaExe);androidjar=$(_AndroidJar)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+  </Target>
+
+  <!-- 1. Download the pinned artefacts from Maven Central. Each is fetched to a .partial name, verified against the pin in
+          maven-pins.json (and Central's .sha1), and only then moved into place; a cached file is verified again on every
+          build, and a bad one is deleted (see BugseeVerifyAar), so an interrupted or tampered download heals on the next
+          build. Once both files are cached and verified nothing touches the network, so a cached build works offline. -->
+  <Target Name="_BugseeFetchMaven" DependsOnTargets="_BugseeToolchain">
+    <PropertyGroup>
+      <_BugseeV>$(BugseeAndroidSdkVersion)</_BugseeV>
+      <_BugseePins>$(MSBuildProjectDirectory)/maven-pins.json</_BugseePins>
+    </PropertyGroup>
+    <!-- Leftovers of an interrupted download are never trusted. -->
+    <Delete Files="$(BugseeMavenCache)%(BugseeMavenAar.Identity)-$(_BugseeV).aar.partial" />
+    <Delete Files="$(BugseeMavenCache)%(BugseeMavenAar.Identity)-$(_BugseeV).aar.sha1"
+            Condition="!Exists('$(BugseeMavenCache)%(BugseeMavenAar.Identity)-$(_BugseeV).aar')" />
+    <DownloadFile SourceUrl="$(BugseeMavenRepository)/com/bugsee/%(BugseeMavenAar.Identity)/$(_BugseeV)/%(BugseeMavenAar.Identity)-$(_BugseeV).aar"
+                  DestinationFolder="$(BugseeMavenCache)" DestinationFileName="%(BugseeMavenAar.Identity)-$(_BugseeV).aar.partial" Retries="3"
+                  Condition="!Exists('$(BugseeMavenCache)%(BugseeMavenAar.Identity)-$(_BugseeV).aar')" />
+    <DownloadFile SourceUrl="$(BugseeMavenRepository)/com/bugsee/%(BugseeMavenAar.Identity)/$(_BugseeV)/%(BugseeMavenAar.Identity)-$(_BugseeV).aar.sha1"
+                  DestinationFolder="$(BugseeMavenCache)" Retries="3"
+                  Condition="!Exists('$(BugseeMavenCache)%(BugseeMavenAar.Identity)-$(_BugseeV).aar') And !Exists('$(BugseeMavenCache)%(BugseeMavenAar.Identity)-$(_BugseeV).aar.sha1')" />
+    <BugseeVerifyAar File="$(BugseeMavenCache)%(BugseeMavenAar.Identity)-$(_BugseeV).aar.partial"
+                     Artifact="%(BugseeMavenAar.Identity)" Version="$(_BugseeV)" PinsFile="$(_BugseePins)"
+                     Sha1File="$(BugseeMavenCache)%(BugseeMavenAar.Identity)-$(_BugseeV).aar.sha1"
+                     Condition="Exists('$(BugseeMavenCache)%(BugseeMavenAar.Identity)-$(_BugseeV).aar.partial')" />
+    <Move SourceFiles="$(BugseeMavenCache)%(BugseeMavenAar.Identity)-$(_BugseeV).aar.partial"
+          DestinationFiles="$(BugseeMavenCache)%(BugseeMavenAar.Identity)-$(_BugseeV).aar"
+          Condition="Exists('$(BugseeMavenCache)%(BugseeMavenAar.Identity)-$(_BugseeV).aar.partial')" />
+    <BugseeVerifyAar File="$(BugseeMavenCache)%(BugseeMavenAar.Identity)-$(_BugseeV).aar"
+                     Artifact="%(BugseeMavenAar.Identity)" Version="$(_BugseeV)" PinsFile="$(_BugseePins)"
+                     Sha1File="$(BugseeMavenCache)%(BugseeMavenAar.Identity)-$(_BugseeV).aar.sha1" />
+  </Target>
+
+  <!-- 2. Compile the hand-written Java against the core classes and package it, with the provider manifest, as an AAR. -->
+  <Target Name="_BugseeBuildWrapperAar" DependsOnTargets="_BugseeFetchMaven"
+          Inputs="@(BugseeJavaSource);Native/AndroidManifest.xml;Native/proguard.txt;$(BugseeMavenCache)bugsee-android-$(BugseeAndroidSdkVersion).aar;$(MSBuildProjectFullPath)"
+          Outputs="$(BugseeMavenCache)dotnet-wrapper.aar">
+    <PropertyGroup>
+      <_CoreAar>$(BugseeMavenCache)bugsee-android-$(BugseeAndroidSdkVersion).aar</_CoreAar>
+      <_CoreDir>$(BugseeMavenCache)core/</_CoreDir>
+      <_WrapStage>$(BugseeMavenCache)wrapper-stage/</_WrapStage>
+      <_WrapClasses>$(BugseeMavenCache)wrapper-classes/</_WrapClasses>
+      <_WrapGen>$(BugseeMavenCache)wrapper-gen/</_WrapGen>
+    </PropertyGroup>
+    <RemoveDir Directories="$(_CoreDir);$(_WrapStage);$(_WrapClasses);$(_WrapGen)" />
+    <MakeDir Directories="$(_WrapStage);$(_WrapClasses);$(_WrapGen)" />
+    <Unzip SourceFiles="$(_CoreAar)" DestinationFolder="$(_CoreDir)" />
+    <ItemGroup>
+      <_VersionLine Include="package com.bugsee.dotnet.wrapper%3B" />
+      <_VersionLine Include="final class WrapperVersion { static final String VERSION = &quot;$(BugseeWrapperVersion)&quot;%3B private WrapperVersion() {} }" />
+    </ItemGroup>
+    <WriteLinesToFile File="$(_WrapGen)WrapperVersion.java" Lines="@(_VersionLine)" Overwrite="true" />
+    <ItemGroup>
+      <_JavacSource Include="@(BugseeJavaSource);$(_WrapGen)WrapperVersion.java" />
+      <_JavacSourceFull Include="@(_JavacSource->'%(FullPath)')" />
+    </ItemGroup>
+    <!-- javac splits @argfile contents on whitespace: quote every entry, forward slashes so backslashes are not escapes -->
+    <WriteLinesToFile File="$(_WrapGen)sources.txt" Lines="@(_JavacSourceFull->Replace('\','/')->'&quot;%(Identity)&quot;')" Overwrite="true" />
+    <Exec Command="&quot;$(_Javac)&quot; -Xlint:-options -source 8 -target 8 -d &quot;$(_WrapClasses)&quot; -classpath &quot;$(_AndroidJar)$([System.IO.Path]::PathSeparator)$(_CoreDir)classes.jar&quot; @&quot;$(_WrapGen)sources.txt&quot;" />
+    <ZipDirectory SourceDirectory="$(_WrapClasses)" DestinationFile="$(_WrapStage)classes.jar" Overwrite="true" />
+    <Copy SourceFiles="Native/AndroidManifest.xml;Native/proguard.txt" DestinationFolder="$(_WrapStage)" />
+    <WriteLinesToFile File="$(_WrapStage)R.txt" Lines="" Overwrite="true" />
+    <Delete Files="$(BugseeMavenCache)dotnet-wrapper.aar" />
+    <ZipDirectory SourceDirectory="$(_WrapStage)" DestinationFile="$(BugseeMavenCache)dotnet-wrapper.aar" Overwrite="true" />
+  </Target>
+
+  <!-- 3. Hand the three AARs to the binding. Runs before the Android SDK categorises @(AndroidLibrary). -->
+  <Target Name="_BugseeAddLibraries" BeforeTargets="_CategorizeAndroidLibraries;_GetLibraryImports" DependsOnTargets="_BugseeBuildWrapperAar">
+    <ItemGroup>
+      <AndroidLibrary Include="$(BugseeMavenCache)%(BugseeMavenAar.Identity)-$(BugseeAndroidSdkVersion).aar" Bind="true" />
+      <AndroidLibrary Include="$(BugseeMavenCache)dotnet-wrapper.aar" Bind="true" />
+    </ItemGroup>
+  </Target>
+</Project>
