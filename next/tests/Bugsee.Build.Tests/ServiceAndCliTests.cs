@@ -345,6 +345,23 @@ public class CliEntryPointTests
     }
 
     [Fact]
+    public void Two_overlapping_opens_of_one_log_never_share_the_file()
+    {
+        using var t = new TempDir();
+        var log = t.Combine("run.log");
+        using var first = SymbolTool.OpenLog(log);
+        Assert.NotNull(first);
+        first!.WriteLine("first-run-line");
+        using var second = SymbolTool.OpenLog(log); // the same call production makes, no hand-rolled FileStream
+        Assert.NotNull(second);
+        second!.WriteLine("second-run-line");
+        first.Dispose();
+        second.Dispose();
+        Assert.Equal(2, Directory.GetFiles(t.Path, "run*.log").Length);
+        Assert.Equal("first-run-line", File.ReadAllText(log, System.Text.Encoding.UTF8).Trim()); // not truncated or interleaved
+    }
+
+    [Fact]
     public void Usage_errors_exit_1()
     {
         Assert.Equal(ToolExit.Usage, Run(new DictionaryEnvironment(), null).Exit);

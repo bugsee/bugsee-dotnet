@@ -72,7 +72,7 @@ public static class SymbolTool
     /// Opens the log exclusively; when another run still holds it (two builds of one project), a sibling
     /// <c>name.&lt;pid&gt;.log</c> is used instead so that upload is not dropped and the two runs' lines never interleave.
     /// </summary>
-    private static StreamWriter? OpenLog(string path)
+    internal static StreamWriter? OpenLog(string path)
     {
         var dir = Path.GetDirectoryName(path) ?? "";
         var stem = Path.GetFileNameWithoutExtension(path);
