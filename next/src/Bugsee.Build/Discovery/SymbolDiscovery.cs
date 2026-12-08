@@ -130,7 +130,7 @@ internal static class SymbolDiscovery
             case PdbPairing.NotManaged:
                 return; // a native dll: not ours to report
             case PdbPairing.Match:
-                if (!Contained(root, pair.PdbPath!, SymbolKind.ManagedPdb, result) || !seen.Add(FileWalker.ResolveReal(pair.PdbPath!)))
+                if (!Contained(root, pair.PdbPath!, SymbolKind.ManagedPdb, result) || !seen.Add(FileWalker.ResolveReal(pair.PdbPath!) ?? FileWalker.Canonical(pair.PdbPath!)))
                 {
                     return;
                 }
@@ -163,7 +163,7 @@ internal static class SymbolDiscovery
             result.Skipped.Add(new SkippedItem(SymbolKind.AndroidMapping, Path.GetFileName(path), SkipReason.NotAMappingFile));
             return;
         }
-        if (seen.Add(FileWalker.ResolveReal(path)))
+        if (seen.Add(FileWalker.ResolveReal(path) ?? FileWalker.Canonical(path)))
         {
             result.Included.Add(new SymbolCandidate(SymbolKind.AndroidMapping, FileWalker.Canonical(path), Path.GetFileName(path),
                 FileWalker.RealLength(path), info.MapId, false, Array.Empty<string>()));
@@ -189,7 +189,7 @@ internal static class SymbolDiscovery
             result.Skipped.Add(new SkippedItem(SymbolKind.NativeSymbols, name, SkipReason.PreStrippedNative));
             return;
         }
-        if (seen.Add(FileWalker.ResolveReal(path)))
+        if (seen.Add(FileWalker.ResolveReal(path) ?? FileWalker.Canonical(path)))
         {
             result.Included.Add(new SymbolCandidate(SymbolKind.NativeSymbols, FileWalker.Canonical(path), name,
                 FileWalker.RealLength(path), elf.BuildId, false, Array.Empty<string>()));
@@ -223,14 +223,23 @@ internal static class SymbolDiscovery
         }
         long size = 0;
         var ids = new List<string>();
-        foreach (var file in new DirectoryInfo(dwarf).EnumerateFiles().OrderBy(f => f.Name, StringComparer.Ordinal))
+        try
         {
-            if (file.LinkTarget != null)
+            foreach (var file in new DirectoryInfo(dwarf).EnumerateFiles().OrderBy(f => f.Name, StringComparer.Ordinal))
             {
-                continue;
+                if (file.LinkTarget != null)
+                {
+                    continue;
+                }
+                size += file.Length;
+                ids.AddRange(MachOReader.ReadUuids(file.FullName));
             }
-            size += file.Length;
-            ids.AddRange(MachOReader.ReadUuids(file.FullName));
+        }
+        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+        {
+            // One bundle that cannot be listed or measured is that bundle's problem, not the whole scan's.
+            result.Skipped.Add(new SkippedItem(SymbolKind.AppleDsym, name, SkipReason.UnreadableFile));
+            return;
         }
         if (size == 0)
         {

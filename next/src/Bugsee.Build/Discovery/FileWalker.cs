@@ -18,8 +18,12 @@ internal static class FileWalker
         return full.Length > 1 ? full.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) : full;
     }
 
-    public static bool IsInside(string root, string path)
+    public static bool IsInside(string? root, string? path)
     {
+        if (root == null || path == null)
+        {
+            return false; // an unresolvable path is never inside anything
+        }
         var r = Canonical(root);
         var p = Canonical(path);
         if (p.Equals(r, StringComparison.Ordinal))
@@ -32,12 +36,12 @@ internal static class FileWalker
     /// <summary>
     /// realpath: resolves EVERY link in the path (file links and directory links, at any component, chained), so a
     /// candidate that reaches outside its root through a directory link is seen for what it is. An unresolvable link
-    /// (loop, depth limit, IO error) yields a path that is never inside any root.
+    /// (loop, depth limit, IO error) yields null, which <see cref="IsInside"/> treats as outside every root.
     /// </summary>
-    public static string ResolveReal(string path)
+    public static string? ResolveReal(string path)
     {
         var budget = 40;
-        return ResolveReal(Canonical(path), ref budget) ?? Path.DirectorySeparatorChar + "\0unresolvable";
+        return ResolveReal(Canonical(path), ref budget);
     }
 
     private static string? ResolveReal(string full, ref int budget)
@@ -81,7 +85,8 @@ internal static class FileWalker
     {
         try
         {
-            return new FileInfo(ResolveReal(path)).Length;
+            var real = ResolveReal(path);
+            return real == null ? long.MaxValue : new FileInfo(real).Length;
         }
         catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
         {
